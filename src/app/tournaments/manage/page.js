@@ -30,6 +30,7 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import { ManageContent as ActionsPanel } from '../my-tournaments/manage/page';
 import InvitationsPanel from '@/components/tournament-manage/InvitationsPanel';
 import SquadsPanel from '@/components/tournament-manage/SquadsPanel';
+import ImportPanel from '@/components/tournament-manage/ImportPanel';
 import StagesPanel from '@/components/tournament-manage/StagesPanel';
 import BracketEditTools from '@/components/tournament-manage/BracketEditTools';
 import BracketVisualizer from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
@@ -525,7 +526,11 @@ const ManageContent = ({ slug }) => {
               .map(t => <button key={t.id} type="button" aria-pressed={shown === t.id} className={`${styles.tabBtn} ${shown === t.id ? styles.tabBtnActive : ''}`} onClick={() => openTab(t.id)}>{tx(t.label)}</button>)}
           </div>
 
-          <div>
+          {/* Every tab's panels in one column with one gap. Each panel used to
+              bring its own margin or none, so some tabs butted two panels
+              together (CEO, 4 December 2026, inbox 612: "shouldnt there be
+              proper spacing?"). The spacing between panels is the tab's. */}
+          <div className={styles.tabBody}>
             {shown === 'actions' && <>
               <ActionsPanel slug={slug} embedded onChanged={() => load({ quiet: true })} />
               {/* Who helps run it, and with what (P7). The organiser's alone:
@@ -597,6 +602,9 @@ const ManageContent = ({ slug }) => {
                   several clubs. On this tab because it is the same job: an
                   organiser deciding who is in. */}
               <SquadsPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} onChanged={() => load({ quiet: true })} />
+              {/* Players registered somewhere else, from a file or a paste
+                  (inbox 608-8). Same job, same tab. */}
+              <ImportPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} onChanged={() => load({ quiet: true })} />
             </>}
             {shown === 'brackets' && <>
               {/* What shape the whole thing is, above the bracket it produces:

@@ -1,0 +1,204 @@
+/* The registration import. It sits on the same tab as the squads panel and the
+   invitations, so it borrows their surfaces, chips, inputs and buttons rather
+   than drawing its own: one look for one job. Filled surfaces, no strokes; a
+   row the import will add is a step lighter than one it will not. */
+
+.panel { composes: panel from './squads-panel.module.css'; }
+.title { composes: title from './squads-panel.module.css'; }
+.hint { composes: hint from './squads-panel.module.css'; }
+.muted { composes: muted from './squads-panel.module.css'; }
+.error { composes: error from './squads-panel.module.css'; }
+.kindRow { composes: kindRow from './squads-panel.module.css'; }
+.kindChip { composes: kindChip from './squads-panel.module.css'; }
+.kindChipOn { composes: kindChip kindChipOn from './squads-panel.module.css'; }
+.input { composes: input from './squads-panel.module.css'; }
+.primary { composes: primary from './squads-panel.module.css'; }
+.secondary { composes: secondary from './squads-panel.module.css'; }
+.ghost { composes: ghost from './squads-panel.module.css'; }
+
+.subtitle {
+  color: #fff;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 1rem;
+  font-weight: var(--fw-semi-bold, 600);
+  margin-top: 1.4rem;
+}
+
+.area {
+  display: block;
+  width: 100%;
+  min-height: 9rem;
+  margin-top: 0.8rem;
+  padding: 0.8rem 0.95rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #2a2b30;
+  color: #fff;
+  font-family: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  resize: vertical;
+  outline: none;
+}
+
+.area::placeholder { color: var(--ink-30, rgba(255, 255, 255, 0.3)); font-family: inherit; }
+.area:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.fileRow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.8rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.95rem;
+  border-radius: 10px;
+  background-color: #2a2b30;
+  cursor: pointer;
+}
+
+.fileRow:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+
+.fileName {
+  flex: 1 1 10rem;
+  min-width: 0;
+  color: var(--ink-72, rgba(255, 255, 255, 0.72));
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+}
+
+/* The real input covers the row, so the whole surface is the target. */
+.fileInput {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.check {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  margin-top: 0.6rem;
+  color: var(--ink-72, rgba(255, 255, 255, 0.72));
+  font-size: 0.92rem;
+  cursor: pointer;
+}
+
+.check input { width: 18px; height: 18px; accent-color: var(--v-ent-red, #ED1C24); }
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin-top: 0.8rem;
+  max-width: 28rem;
+}
+
+.fieldLabel {
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.85rem;
+}
+
+.select {
+  min-height: 46px;
+  min-width: 0;
+  padding: 0 0.8rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #33343a;
+  color: #fff;
+  font-family: inherit;
+  font-size: 0.92rem;
+  outline: none;
+}
+
+.select:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.mapList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.8rem;
+}
+
+.mapRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 15rem);
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.6rem 0.6rem 0.6rem 0.9rem;
+  border-radius: 12px;
+  background-color: #2a2b30;
+}
+
+.mapHead { display: flex; flex-direction: column; min-width: 0; }
+
+.heading {
+  color: #fff;
+  font-size: 0.95rem;
+  font-weight: var(--fw-medium, 500);
+  overflow-wrap: anywhere;
+}
+
+.sample {
+  color: var(--ink-45, rgba(255, 255, 255, 0.45));
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+
+.warn {
+  margin-top: 0.6rem;
+  padding: 0.7rem 0.9rem;
+  border-radius: 10px;
+  background-color: #33343a;
+  color: var(--v-ent-gold, #D4AF37);
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.rows {
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  max-height: 28rem;
+  overflow-y: auto;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 2.2rem minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: baseline;
+  gap: 0.6rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background-color: #26272c;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.9rem;
+}
+
+.rowGood { composes: row; background-color: #2f3036; color: #fff; }
+
+.rowNum { color: var(--ink-40, rgba(255, 255, 255, 0.4)); font-variant-numeric: tabular-nums; }
+.rowName { min-width: 0; overflow-wrap: anywhere; font-weight: var(--fw-medium, 500); }
+.rowWhat { min-width: 0; overflow-wrap: anywhere; }
+.handle { display: inline-flex; vertical-align: middle; margin-left: 0.4rem; }
+.note { color: var(--ink-45, rgba(255, 255, 255, 0.45)); }
+
+@media (max-width: 720px) {
+  .mapRow { grid-template-columns: minmax(0, 1fr); }
+  .row { grid-template-columns: 2rem minmax(0, 1fr); }
+  .rowWhat { grid-column: 2; }
+}
