@@ -6,7 +6,7 @@
   background-color: var(--overlay-gray, #212225);
   border-radius: 14px;
   padding: 1.2rem;
-  margin: 1.2rem 0;
+  /* No outer margin: the console's tab body spaces its panels (inbox 612). */
 }
 
 .title {

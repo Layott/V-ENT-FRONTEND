@@ -3,7 +3,7 @@
    than drawing its own: one look for one job. Filled surfaces, no strokes; a
    row the import will add is a step lighter than one it will not. */
 
-.panel { composes: panel from './squads-panel.module.css'; margin-top: 1rem; }
+.panel { composes: panel from './squads-panel.module.css'; }
 .title { composes: title from './squads-panel.module.css'; }
 .hint { composes: hint from './squads-panel.module.css'; }
 .muted { composes: muted from './squads-panel.module.css'; }

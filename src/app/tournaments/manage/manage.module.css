@@ -1031,3 +1031,16 @@
     min-width: 44px;
   }
 }
+
+/* The panels of the open tab: one column, one gap between them. A panel never
+   carries its own outer margin; the gap is decided here, once. */
+.tabBody {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+/* A flex child sizes to its content by default and can push the page wider
+   than the screen; a wide table inside a panel scrolls in its own box instead. */
+.tabBody > * { min-width: 0; }

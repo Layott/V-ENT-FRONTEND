@@ -526,7 +526,11 @@ const ManageContent = ({ slug }) => {
               .map(t => <button key={t.id} type="button" aria-pressed={shown === t.id} className={`${styles.tabBtn} ${shown === t.id ? styles.tabBtnActive : ''}`} onClick={() => openTab(t.id)}>{tx(t.label)}</button>)}
           </div>
 
-          <div>
+          {/* Every tab's panels in one column with one gap. Each panel used to
+              bring its own margin or none, so some tabs butted two panels
+              together (CEO, 4 December 2026, inbox 612: "shouldnt there be
+              proper spacing?"). The spacing between panels is the tab's. */}
+          <div className={styles.tabBody}>
             {shown === 'actions' && <>
               <ActionsPanel slug={slug} embedded onChanged={() => load({ quiet: true })} />
               {/* Who helps run it, and with what (P7). The organiser's alone:
