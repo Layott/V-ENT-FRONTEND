@@ -30,6 +30,7 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import { ManageContent as ActionsPanel } from '../my-tournaments/manage/page';
 import InvitationsPanel from '@/components/tournament-manage/InvitationsPanel';
 import SquadsPanel from '@/components/tournament-manage/SquadsPanel';
+import ImportPanel from '@/components/tournament-manage/ImportPanel';
 import StagesPanel from '@/components/tournament-manage/StagesPanel';
 import BracketEditTools from '@/components/tournament-manage/BracketEditTools';
 import BracketVisualizer from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
@@ -597,6 +598,9 @@ const ManageContent = ({ slug }) => {
                   several clubs. On this tab because it is the same job: an
                   organiser deciding who is in. */}
               <SquadsPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} onChanged={() => load({ quiet: true })} />
+              {/* Players registered somewhere else, from a file or a paste
+                  (inbox 608-8). Same job, same tab. */}
+              <ImportPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} onChanged={() => load({ quiet: true })} />
             </>}
             {shown === 'brackets' && <>
               {/* What shape the whole thing is, above the bracket it produces:
