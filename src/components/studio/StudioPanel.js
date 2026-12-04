@@ -564,6 +564,12 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
     method: 'POST', body: JSON.stringify({ theme: value }),
   }));
 
+  // The vertical output (B14, inbox 608-7: "TikTok might or might not"). Off,
+  // every portrait source draws nothing.
+  const setPortrait = (on) => run(() => call(`/sessions/${live.id}/`, {
+    method: 'POST', body: JSON.stringify({ portrait: on }),
+  }));
+
   // One press from the media library: point the clip graphic at this asset and
   // put it on air. A clip takes itself off when it ends, so the operator is
   // not left with a frozen last frame.
@@ -750,6 +756,35 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
               </div>
             ))}
           </div>}
+
+          {section === 'layers' && (
+            <div className={styles.layers}>
+              <div className={styles.layer}>
+              <div className={styles.layerHead}>
+                <span className={styles.layerName}>{tt('studio.portraitTitle', 'Vertical output')}</span>
+                <button type="button" className={live.portrait ? styles.layerOn : styles.layerOff}
+                        aria-pressed={!!live.portrait} disabled={busy}
+                        onClick={() => setPortrait(!live.portrait)}>
+                  {live.portrait ? tt('studio.portraitOn', 'On') : tt('studio.portraitOff', 'Off')}
+                </button>
+              </div>
+              <p className={styles.hint}>
+                {tt('studio.portraitHint', 'For a TikTok or Shorts stream. The same four layers as 1080 by 1920 browser sources: the corner layer at the top, the lower third at the bottom, a full frame in the middle, the background covering the frame. Switch it off and they all show nothing.')}
+              </p>
+              {live.portrait && Object.values(live.slots || {}).map((layer) => (
+                <div key={`p-${layer.role}`} className={styles.layerUrlRow}>
+                  <p className={styles.elUrl}>{live.portrait_slot_urls?.[layer.role]}</p>
+                  <button type="button" className={styles.copyBtn}
+                          onClick={() => copy(`pslot-${layer.role}`, live.portrait_slot_urls?.[layer.role])}>
+                    {copied === `pslot-${layer.role}`
+                      ? tt('studio.copied', 'Copied')
+                      : tt('studio.copyUrlVertical', 'Copy {layer} (vertical)').replace('{layer}', layer.label)}
+                  </button>
+                </div>
+              ))}
+              </div>
+            </div>
+          )}
 
           {section === 'graphics' && <>
           <p className={styles.hint}>

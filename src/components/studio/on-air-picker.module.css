@@ -6,7 +6,9 @@
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
-  margin: 0 0 1rem;
+  /* Space above as well as below: it sits straight under the broadcast's live
+     bar, and two filled surfaces touched (spacing pass, B14 walk). */
+  margin: 0.75rem 0 1rem;
   padding: 0.9rem 1rem;
   border-radius: 12px;
   background-color: #2a2b30;

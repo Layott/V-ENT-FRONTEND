@@ -23,6 +23,52 @@
   width: 100vw;
 }
 
+/* ------------------------------------------------------ vertical output */
+/* B14: a 1080 x 1920 browser source holding the 1920 x 1080 frame at its own
+   size, scaled. Inside it the stage fills the frame rather than the viewport,
+   because 100vw here would be 1080, not 1920. */
+
+.portrait {
+  background: transparent;
+  height: 100vh;
+  overflow: hidden;
+  position: relative;
+  width: 100vw;
+}
+
+.portraitInner {
+  height: 1080px;
+  left: 0;
+  position: absolute;
+  transform-origin: top left;
+  width: 1920px;
+}
+
+.portraitInner > .stage,
+.portraitInner > .designedStage,
+.portraitInner > .slotOverlay {
+  height: 100%;
+  width: 100%;
+}
+
+/* Scaled to the width: 1080 / 1920. */
+.portrait_top,
+.portrait_middle,
+.portrait_bottom { transform: scale(0.5625); }
+
+.portrait_top { top: 0; }
+.portrait_middle { top: calc(50vh - 303.75px); }
+.portrait_bottom { bottom: auto; top: calc(100vh - 607.5px); }
+
+/* A background covers the whole frame: scaled to the height, centred, the
+   sides cropped. */
+.portrait_cover {
+  left: 50%;
+  top: 0;
+  transform: scale(1.7778) translateX(-50%);
+  transform-origin: top left;
+}
+
 /* ------------------------------------------------------------- score bar */
 
 .scorebar {
@@ -399,7 +445,9 @@
   font-weight: 700;
   letter-spacing: -0.03em;
   line-height: 1.05;
-  max-width: 76vw;
+  /* Of the frame, not the window: the same 76 percent of 1920 in the vertical
+     output (B14), where the window is 1080 wide. */
+  max-width: 76%;
 }
 
 .titleSub {
