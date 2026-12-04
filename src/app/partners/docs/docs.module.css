@@ -180,9 +180,10 @@
 
 .copyBtn:hover { background: rgba(255, 255, 255, 0.14); color: #fff; }
 
-/* On a phone every button is at least 44px to press, so the band is too:
-   36px left the Copy button 8px over the code (measured on the live site). */
-@media (max-width: 720px) {
+/* Wherever every button is at least 44px to press (globals.css: 1023px and
+   under, or a touch screen), the band is too: 36px left the Copy button 8px
+   over the code (measured on the live site). Same condition as that floor. */
+@media (max-width: 1023px), (pointer: coarse), (hover: none) {
   .codeWrap { padding-top: calc(2.75rem + 0.4rem); }
   .codeLabel,
   .copyBtn { height: 2.75rem; min-height: 2.75rem; }
