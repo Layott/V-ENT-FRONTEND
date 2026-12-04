@@ -7,6 +7,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import TournamentAccess from '@/components/view-tournament/access/TournamentAccess';
+import VenuePanel from '@/components/tournament-manage/VenuePanel';
 import PrizePlan from '@/components/tournament-prizes/PrizePlan';
 import { LuTrophy, LuUsers, LuCalendar, LuShuffle, LuPencil, LuEye, LuTriangleAlert, LuX, LuChevronUp, LuChevronDown } from 'react-icons/lu';
 import Header from '@/components/header/Header';
@@ -325,6 +326,11 @@ const ManageContent = ({
                     tournament, and the queue waiting to be accepted. */}
                 <TournamentAccess tournamentId={tournament?.tournament_id || tournament?.id || id}
                   token={token} visibility={tournament?.tournament_visibility} />
+                {/* The venue fallback (B15): copy down before play, send back after. */}
+                {/* A quiet refresh only: a full reload remounted the panel and
+                    wiped the outcome of the send back (B15 walk). */}
+                <VenuePanel tournamentRef={tournament?.slug || tournament?.tournament_id || id} token={token}
+                  onChanged={() => { if (onChanged) onChanged(); }} />
 
                 {/* How the field is seeded, chosen before it is drawn.
                     Seeding decides who meets whom, and it used to be random
