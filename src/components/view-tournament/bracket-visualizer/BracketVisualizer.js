@@ -474,6 +474,32 @@ const PlacementSections = ({ rounds, tt, onOpen, isMine, format }) => {
 // `path` false where the page already draws the stage picture itself (the
 // organiser's console, whose planner sits above this): two copies of one
 // picture on one screen (walk, 17 October 2026).
+/**
+ * Who a feed sent, once it has sent them (build list B12, inbox 608-11:
+ * "organizers should be able to do this and in much detail also"). The line
+ * above says "places 1 to 8 go to Division 2"; this says which eight, with
+ * the place each earned, on both pages: the one they left and the one they
+ * joined. A knockout shares its places, so two read place 3 and four place 5.
+ */
+function FeedNames({ feed, tt }) {
+  const sent = (feed.qualifiers || []).filter(q => q.status === 'confirmed');
+  if (!feed.fired_at || sent.length === 0) return null;
+  return (
+    <ul className={styles.feedNames} aria-label={tt('feeds.whoWent', 'Who it sent')}>
+      {sent.map(q => (
+        <li key={q.registration_id} className={styles.feedName}>
+          <span>{q.name}</span>
+          {q.source_place != null && (
+            <span className={styles.feedPlace}>
+              {tt('feeds.placeN', 'Place {n}').replace('{n}', q.source_place)}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function BracketVisualizer({ tournamentId, token = null, tournamentRef = null,
                                            onChanged = null, path: showPath = true }) {
   const tt = useT();
@@ -676,12 +702,15 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
       {showPath && ((feedRows?.incoming || []).length > 0 || (feedRows?.outgoing || []).length > 0) && (
         <section className={styles.feeds} aria-label={tt('feeds.publicLabel', 'Places shared with other tournaments')}>
           {(feedRows.incoming || []).map(feed => (
-            <p key={`in-${feed.id}`} className={styles.feedLine}>
-              <span className={styles.feedKind}>{tt('feeds.comesFrom', 'Comes from')}</span>{' '}
-              <Link href={feedFrom(feed).href} className={styles.feedLink}>
-                {feedSentence(tt, feed, 'in')}
-              </Link>
-            </p>
+            <div key={`in-${feed.id}`}>
+              <p className={styles.feedLine}>
+                <span className={styles.feedKind}>{tt('feeds.comesFrom', 'Comes from')}</span>{' '}
+                <Link href={feedFrom(feed).href} className={styles.feedLink}>
+                  {feedSentence(tt, feed, 'in')}
+                </Link>
+              </p>
+              <FeedNames feed={feed} tt={tt} />
+            </div>
           ))}
           {/* A qualifier's own place: when they qualified and until when they
               may turn it down (P2b). Only their own, only while it is open. */}
@@ -730,12 +759,15 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
               </div>
             )))}
           {(feedRows.outgoing || []).map(feed => (
-            <p key={`out-${feed.id}`} className={styles.feedLine}>
-              <span className={styles.feedKind}>{tt('feeds.goesTo', 'Goes to')}</span>{' '}
-              <Link href={`/tournaments/${feed.target.tournament.slug}?tab=bracket`} className={styles.feedLink}>
-                {feedSentence(tt, feed, 'out')}
-              </Link>
-            </p>
+            <div key={`out-${feed.id}`}>
+              <p className={styles.feedLine}>
+                <span className={styles.feedKind}>{tt('feeds.goesTo', 'Goes to')}</span>{' '}
+                <Link href={`/tournaments/${feed.target.tournament.slug}?tab=bracket`} className={styles.feedLink}>
+                  {feedSentence(tt, feed, 'out', { labelled: true })}
+                </Link>
+              </p>
+              <FeedNames feed={feed} tt={tt} />
+            </div>
           ))}
         </section>
       )}
