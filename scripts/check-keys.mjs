@@ -64,6 +64,14 @@ const TABLE = /\bkey:\s*(?:"([^"]+)"|'([^']+)')\s*,\s*fallback:/g;
 // through apiMessage and two of the keys written for them did not exist.
 const API_MESSAGE = /\bapiMessage\(\s*\w+\s*,\s*[^,]+,\s*(?:"([^"]+)"|'([^']+)')/g;
 
+// The FOURTH shape: a key and its English closing an array, handed to tt()
+// through variables: `[['paste', 'intake.paste', 'Paste rows'], ...].map(([v, key,
+// fallback]) => tt(key, fallback))`. The import panel's three source chips were
+// English on every French and Portuguese page (translation pass, 4 December
+// 2026) while this checker read 0 missing. The English must start with a capital
+// so a file name or a CSS class beside a dotted string is not read as one.
+const PAIR = /[[,]\s*(?:"([^"\s]+)"|'([^'\s]+)')\s*,\s*(?:"[A-Z][^"]*"|'[A-Z][^']*')\s*\]/g;
+
 // A key written inside a comment is documentation, not a call. Without this
 // the checker reports its own examples as missing translations, which is how a
 // checker teaches people to ignore it.
@@ -82,7 +90,7 @@ let gaps = 0;
 let checked = 0;
 for (const file of files) {
   const src = stripComments(fs.readFileSync(file, 'utf8'));
-  for (const m of [...src.matchAll(CALL), ...src.matchAll(TABLE), ...src.matchAll(API_MESSAGE)]) {
+  for (const m of [...src.matchAll(CALL), ...src.matchAll(TABLE), ...src.matchAll(API_MESSAGE), ...src.matchAll(PAIR)]) {
     const key = m[1] ?? m[2];
     // A key is a dotted identifier with no whitespace: `ui.x.y`, `api.CODE`,
     // `tEdit.name`. A sentence caught by the regex is some other function

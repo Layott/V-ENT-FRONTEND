@@ -59,6 +59,15 @@
 
 .fileRow:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
 
+/* The file picker's button is a span inside the label, so the text needs centring
+   that a real button does on its own; it sat at the top of the box (4 December). */
+.fileButton {
+  composes: secondary;
+  align-items: center;
+  display: inline-flex;
+  justify-content: center;
+}
+
 .fileName {
   flex: 1 1 10rem;
   min-width: 0;

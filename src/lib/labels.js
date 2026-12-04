@@ -50,3 +50,18 @@ export const ssoStatusLabel = (tt, value) => lookup(tt, 'ssostatus', value);
 
 /** A manga series: ongoing, completed, hiatus. */
 export const seriesStatusLabel = (tt, value) => lookup(tt, 'seriesstatus', value);
+
+/** A dispute: open, under_review, resolved, dismissed. The players' list and the
+ *  admin console each wrote these out in English (translation pass, 4 December). */
+export const disputeStatusLabel = (tt, value) => lookup(tt, 'dstatus', value);
+
+// The session carries the short alias (decorators.ROLE_SHORT); the dictionary is
+// keyed by the stored role, which is what the admins page and invitations read.
+const ADMIN_ROLE = {
+  super: 'super_admin', finance: 'finance_admin', moderator: 'mod_admin',
+  tournaments: 'tournament_admin', marketplace: 'marketplace_admin',
+  wager: 'wager_admin', support: 'support_admin',
+};
+
+/** An admin role, by its stored name or the session's short alias. */
+export const adminRoleLabel = (tt, value) => lookup(tt, 'adminRole', value, ADMIN_ROLE);

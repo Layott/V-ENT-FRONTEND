@@ -22,6 +22,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
 import { slotsText } from '@/lib/slots';
+import { tournamentStatusLabel } from '@/lib/tournamentStatus';
 import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
@@ -37,18 +38,9 @@ const formatDateTime = d => d ? new Date(d).toLocaleString(appLocale(), {
   minute: '2-digit'
 }) : '-';
 
-// Status values are tolerant of both the mock shape and the real M1 contract.
-const STATUS_LABELS = {
-  upcoming: 'Upcoming',
-  registration_open: 'Registration Open',
-  published: 'Upcoming',
-  ongoing: 'Live',
-  live: 'Live',
-  in_progress: 'Live',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-  draft: 'Draft'
-};
+// The words come from the one tournament status model (lib/tournamentStatus),
+// which translates them; this page kept its own English copy, so the console
+// read "Registration Open" on a French page (translation pass, 4 December).
 const STATUS_BADGE_CLASS = {
   upcoming: 'status_upcoming',
   registration_open: 'status_upcoming',
@@ -255,7 +247,7 @@ const ManageContent = ({
     setPrizesOpen(true);
   };
   const status = tournamentStatus(tournament);
-  const statusLabel = STATUS_LABELS[status] || 'Upcoming';
+  const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming'));
   const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
   // As the console's Actions tab this is one panel inside a page that already
   // has a header, a sidebar and a bottom menu. Drawing its own put a second

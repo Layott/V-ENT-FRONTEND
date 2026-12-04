@@ -146,8 +146,10 @@ export default function LeagueScoring({ tournamentId, token, entrants = [] }) {
           {choices.map(choice => (
             <div key={choice.key} className={styles.row}>
               <div className={styles.rowText}>
-                <span className={styles.rowLabel}>{choice.label}</span>
-                {choice.detail && <span className={styles.rowDetail}>{choice.detail}</span>}
+                <span className={styles.rowLabel}>{tt(`scoring.opt.${choice.key}`, choice.label)}</span>
+                {/* The server writes these in English; each is keyed by its setting so a
+                    French or Portuguese page reads its own (translation pass, 4 December). */}
+                {choice.detail && <span className={styles.rowDetail}>{tt(`scoring.opt.${choice.key}.detail`, choice.detail)}</span>}
               </div>
 
               {choice.type === 'boolean' && (
@@ -163,7 +165,7 @@ export default function LeagueScoring({ tournamentId, token, entrants = [] }) {
                 <select className={styles.input} value={settings[choice.key] || ''}
                         onChange={e => save({ [choice.key]: e.target.value })}>
                   {(choice.options || []).map(o => (
-                    <option key={o.value} value={o.value}>{o.label}</option>
+                    <option key={o.value} value={o.value}>{tt(`scoring.opt.${choice.key}.${o.value}`, o.label)}</option>
                   ))}
                 </select>
               )}

@@ -10,6 +10,7 @@ import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast
 import shared from '@/components/admin/admin.module.css';
 import styles from './disputes.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { disputeStatusLabel } from '@/lib/labels';
 import { stageName } from '@/lib/formatLabel';
 import { useTx } from '@/i18n/LanguageProvider';
 import { formatDate, formatNumber } from '@/lib/datetime';
@@ -25,12 +26,6 @@ function statusBadgeClass(s) {
   if (s === 'dismissed') return shared.sDraft;
   return shared.sDraft;
 }
-const STATUS_LABELS = {
-  open: 'open',
-  under_review: 'under review',
-  resolved: 'resolved',
-  dismissed: 'dismissed'
-};
 // Which match, said so two "R1·M1" in different groups or stages can be told
 // apart (second bracket walk, 28 September 2026).
 function matchLabel(d, tt) {
@@ -220,7 +215,7 @@ function DisputesInner() {
                           </td>
                           <td>
                             <span className={`${shared.badge} ${statusBadgeClass(d.status)}`}>
-                              {STATUS_LABELS[d.status] || d.status}
+                              {disputeStatusLabel(tt, d.status)}
                             </span>
                           </td>
                           <td className={shared.hideMobile}>

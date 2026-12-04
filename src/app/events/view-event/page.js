@@ -1290,7 +1290,7 @@ export const ViewEventContent = ({
           </div>
 
           {/* Tabs */}
-          <div className={styles.tabRow} data-edge-fade="" ref={tabsRef}>
+          <div className={styles.tabRow} data-edge-fade="" suppressHydrationWarning ref={tabsRef}>
             {TABS.filter(t => (!t.needsProgramme || hasProgramme) && (!t.asks || eventAsks(event || {}, 0)[t.asks])).map(t => <button key={t.id} className={`${styles.tabBtn} ${activeTab === t.id ? styles.tabBtnActive : ''}`} aria-pressed={activeTab === t.id} onClick={() => openTab(t.id)} type="button">
                 {t.key ? tt(t.key, t.label) : tx(t.label)}
               </button>)}

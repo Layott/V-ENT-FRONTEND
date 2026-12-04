@@ -87,7 +87,7 @@ export default function VenuePanel({ tournamentRef, token, onChanged }) {
       <h4 className={styles.subtitle}>{tt('venue.sendBackTitle', 'Send the results back')}</h4>
       <label className={styles.fileRow}>
         <span className={styles.fileName}>{file ? file.name : tt('venue.noFile', 'No results file chosen')}</span>
-        <span className={styles.secondary}>{tt('venue.chooseFile', 'Choose the results file')}</span>
+        <span className={styles.fileButton}>{tt('venue.chooseFile', 'Choose the results file')}</span>
         <input type="file" accept=".json,application/json" className={styles.fileInput}
                onChange={(e) => { setFile(e.target.files?.[0] || null); setCheck(null); setDone(null); }} />
       </label>

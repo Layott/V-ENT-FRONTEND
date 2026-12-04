@@ -13,6 +13,7 @@ import { IoWalletOutline } from 'react-icons/io5';
 import logoRed from '@/images/logo_mark_red.svg';
 import styles from './AdminNav.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { adminRoleLabel } from '@/lib/labels';
 import Avatar from '@/components/avatar/Avatar';
 import { mediaUrl } from '@/lib/mediaUrl';
 // Every short role the backend can emit, and there are eight.
@@ -24,16 +25,8 @@ import { mediaUrl } from '@/lib/mediaUrl';
 // September adds, which is how it went unnoticed.
 //
 // `decorators.ROLE_SHORT` is the source of these keys.
-const ROLE_LABELS = {
-  super: 'Super Admin',
-  admin: 'Admin',
-  finance: 'Financial Manager',
-  moderator: 'Moderator',
-  tournaments: 'Tournament Organizer',
-  marketplace: 'Marketplace Manager',
-  wager: 'Wager Manager',
-  support: 'Support'
-};
+// Since 4 December the names come from labels.adminRoleLabel, translated: this
+// list was English on every French and Portuguese console.
 
 // One key per item, and it is the SAME permission name the endpoint behind it
 // is decorated with in `vent_auth/decorators.py`. `perms: null` on the
@@ -306,7 +299,7 @@ export default function AdminNav({
       {/* Role badge */}
       <div className={styles.roleRow}>
         <span className={`${styles.roleBadge} ${styles[`role_${role}`] || ''}`}>
-          {ROLE_LABELS[role] || tt('admin.roleFallback', 'Admin')}
+          {adminRoleLabel(tt, role) || tt('admin.roleFallback', 'Admin')}
         </span>
         <span className={styles.roleUsername}>{admin?.username || 'admin'}</span>
       </div>
@@ -353,7 +346,7 @@ export default function AdminNav({
           </div>
           <div className={styles.userInfo}>
             <span className={styles.username}>{admin?.username || 'admin'}</span>
-            <span className={styles.userRole}>{ROLE_LABELS[role]}</span>
+            <span className={styles.userRole}>{adminRoleLabel(tt, role)}</span>
           </div>
           <button className={styles.logoutBtn} onClick={onLogout} title={tt("ui.logout.e43d", "Logout")}>
             <MdLogout />

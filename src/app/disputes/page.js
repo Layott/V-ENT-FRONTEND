@@ -11,17 +11,12 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import { myDisputes } from '@/components/disputes/disputeApi';
 import styles from './disputes.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { disputeStatusLabel } from '@/lib/labels';
 import { useTx } from '@/i18n/LanguageProvider';
 import { appLocale } from '@/lib/appLocale';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-const STATUS_LABELS = {
-  open: 'Open',
-  under_review: 'Under review',
-  resolved: 'Resolved',
-  dismissed: 'Dismissed'
-};
 const statusClass = (status, styles) => {
   switch (status) {
     case 'under_review':
@@ -117,7 +112,7 @@ const Disputes = () => {
               </div>
               <p className={styles.emptyTitle}>{tt("ui.haven.t.filed.any.b971", "You haven’t filed any disputes")}</p>
               <p className={styles.emptySub}>
-                {tt('disputes.emptyHow', 'To raise one, open the match in its tournament and choose Raise a dispute. It then appears here so you can follow it.')}
+                {tt('disputes.emptyHow', 'To raise one, open the match in its tournament and choose Dispute this result. It then appears here so you can follow it.')}
               </p>
             </div> : <div className={styles.list}>
               {disputes.map(d => {
@@ -128,7 +123,7 @@ const Disputes = () => {
                           {d.tournament_title || 'Tournament'}
                         </Link> : <span className={styles.dTitle}>{d.tournament_title || 'Tournament'}</span>}
                       <span className={`${styles.badge} ${statusClass(d.status, styles)}`}>
-                        {STATUS_LABELS[d.status] || d.status}
+                        {disputeStatusLabel(tt, d.status)}
                       </span>
                     </div>
 
