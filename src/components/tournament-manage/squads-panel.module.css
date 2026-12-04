@@ -138,7 +138,8 @@
 
 .ghost {
   flex: 0 0 auto;
-  min-height: 40px;
+  /* 44, the tap target every control here meets; it was 40 (walk, 4 December). */
+  min-height: 44px;
   padding: 0 0.9rem;
   border: none;
   border-radius: 10px;
