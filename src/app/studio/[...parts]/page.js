@@ -416,8 +416,10 @@ function Standings({ payload, data }) {
         <span className={styles.stNum}>{tt('studio.rv.colL', 'L')}</span>
         <span className={styles.stNum}>{tt('studio.rv.colDiff', '+/-')}</span>
       </div>
-      {teams.map((t) => (
-        <div key={t.tag || t.name} className={styles.stRow}>
+      {/* Keyed by place and name: two sides may share a tag (seen in the B14
+          walk), and a repeated key can drop or duplicate a row on air. */}
+      {teams.map((t, i) => (
+        <div key={`${t.place ?? i}-${t.registration_id ?? t.name ?? t.tag ?? i}`} className={styles.stRow}>
           <span className={styles.stPos}>{t.place}</span>
           <span className={styles.stTeam}>
             {t.logo && <img className={styles.stLogo} src={t.logo} alt="" />}
@@ -1596,6 +1598,39 @@ export function readAddress(parts) {
   return { token: '', kind: '', slug: null };
 }
 
+// Where a landscape graphic sits in the vertical frame (B14), by the layer it
+// is in: the corner layer at the top, the lower band at the bottom, a full
+// frame in the middle, a background covering the whole frame. A single
+// graphic's own address goes by its kind; `?anchor=` overrides either.
+const PORTRAIT_ROLE = { bug: 'top', lower: 'bottom', full: 'middle', bg: 'cover' };
+const PORTRAIT_KIND = {
+  scorebar: 'top', ticker: 'bottom', lower_third: 'bottom', desk_lower_third: 'bottom',
+  now_next: 'bottom', sponsors: 'bottom', doors: 'bottom',
+};
+const ANCHORS = ['top', 'middle', 'bottom', 'cover'];
+
+function portraitAnchor(kind, asked) {
+  if (ANCHORS.includes(asked)) return asked;
+  if (kind.startsWith('slot-')) return PORTRAIT_ROLE[kind.slice(5)] || 'middle';
+  return PORTRAIT_KIND[kind] || 'middle';
+}
+
+/**
+ * A 1080 x 1920 browser source drawing the usual 1920 x 1080 frame (build list
+ * B14, inbox 608-7). The landscape frame is drawn at its own size and scaled
+ * to the width (or, for a background, to the height), so every graphic, house
+ * or uploaded, has a vertical version without a second design.
+ */
+function PortraitFrame({ anchor, children }) {
+  return (
+    <div className={styles.portrait}>
+      <div className={`${styles.portraitInner} ${styles[`portrait_${anchor}`] || ''}`}>
+        {children}
+      </div>
+    </div>
+  );
+}
+
 export default function StudioElement(props) {
   const params = use(props.params);
   const { token, kind } = readAddress(params?.parts);
@@ -1621,6 +1656,9 @@ export default function StudioElement(props) {
     return {
       preview: q.get('preview') === '1',
       every: Number.isFinite(asked) && asked >= 1000 ? asked : POLL_MS,
+      // The vertical output (B14): this page is a 1080 x 1920 browser source.
+      portrait: q.get('shape') === 'portrait',
+      anchor: q.get('anchor') || '',
     };
   });
 
@@ -1731,6 +1769,10 @@ export default function StudioElement(props) {
   }, [show, feed, mode.preview]);
 
   if (!feed || retired) return null;
+  if (mode.portrait && !feed.session?.portrait) return null;
+  const framed = (node) => (mode.portrait && node
+    ? <PortraitFrame anchor={portraitAnchor(kind, mode.anchor)}>{node}</PortraitFrame>
+    : node);
 
   // A layer holding an uploaded file draws that file, full frame, and nothing
   // of its own. The overlay is served from its own token URL and is already
@@ -1740,7 +1782,7 @@ export default function StudioElement(props) {
   // browser sources as everything else.
   if (slotOverlay) {
     if (!show) return null;
-    return (
+    return framed(
       <iframe
         className={styles.slotOverlay}
         // Inside a broadcast it reads the broadcast's feed (B9): the match on air,
@@ -1757,7 +1799,7 @@ export default function StudioElement(props) {
   // screen, so they are not applied, and it is simply there or not.
   if (isDesigned(drawKind)) {
     if (!show) return null;
-    return (
+    return framed(
       <main className={styles.designedStage}>
         <DesignedCanvas kind={drawKind}
                         design={drawKind === 'versus_card'
@@ -1805,7 +1847,7 @@ export default function StudioElement(props) {
     !show && look.hold ? styles.held : '',
   ].filter(Boolean).join(' ');
 
-  return (
+  return framed(
     <main className={stage} style={nudge}>
       {(show || leaving) && (
         <Component payload={element.payload || {}} data={feed} element={element} />
