@@ -57,6 +57,8 @@ const HistoryContent = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.user?.sessionToken, liveTick]);
+  // Whether the address carries a filter (check-empty-blame).
+  const filtersSet = ['type', 'status', 'q', 'from', 'to'].some(k => searchParams?.get(k));
   return <div className={styles.pageContainer}>
       <Header />
       <MobileHeader />
@@ -90,7 +92,7 @@ const HistoryContent = () => {
           router.replace(`/wallets/history${qs ? `?${qs}` : ''}`, {
             scroll: false
           });
-        }} emptyText={['type', 'status', 'q', 'from', 'to'].some(k => searchParams?.get(k))
+        }} emptyText={filtersSet
           ? tt("wallet.noMatchingTransactions", "No transactions match your filters.")
           : tt("wallet.noTransactions", "No transactions yet. Top up your wallet to get started.")} />
         </div>

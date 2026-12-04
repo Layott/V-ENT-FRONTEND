@@ -70,13 +70,14 @@ const placeClass = p => {
   return styles.dnp;
 };
 const TournamentTable = ({
-  rows
+  rows,
+  filtersSet
 }) => {
   const tx = useTx();
   const tt = useT();
   const [openId, setOpenId] = useState(null);
   if (rows.length === 0) {
-    return <div className={styles.txEmpty}>{tt("ui.no.tournaments.match.filters.72a5", "No tournaments match your filters.")}</div>;
+    return <div className={styles.txEmpty}>{filtersSet ? tt("ui.no.tournaments.match.filters.72a5", "No tournaments match your filters.") : tt('activity.noTournamentsYet', 'No tournaments played yet.')}</div>;
   }
   return <>
       {/* Desktop */}
@@ -162,13 +163,14 @@ const TournamentTable = ({
     </>;
 };
 const EventTable = ({
-  rows
+  rows,
+  filtersSet
 }) => {
   const tx = useTx();
   const tt = useT();
   const [openId, setOpenId] = useState(null);
   if (rows.length === 0) {
-    return <div className={styles.txEmpty}>{tt("ui.no.events.match.filters.780b", "No events match your filters.")}</div>;
+    return <div className={styles.txEmpty}>{filtersSet ? tt("ui.no.events.match.filters.780b", "No events match your filters.") : tt('activity.noEventsYet', 'No events attended yet.')}</div>;
   }
   return <>
       <table className={styles.tx}>
@@ -258,6 +260,8 @@ const ActivityPanel = ({
       return true;
     });
   }, [data, search, statusFilter]);
+  // With nothing set, an empty table is not "no match for your filters".
+  const filtersSet = Boolean(search || statusFilter);
   const total = filtered.length;
   const start = (page - 1) * rowsPerPage;
   const end = Math.min(start + rowsPerPage, total);
@@ -315,7 +319,7 @@ const ActivityPanel = ({
         </div>
 
         <div className={styles.tableWrap}>
-          {subTab === 'tournaments' ? <TournamentTable rows={slice} /> : <EventTable rows={slice} />}
+          {subTab === 'tournaments' ? <TournamentTable rows={slice} filtersSet={filtersSet} /> : <EventTable rows={slice} filtersSet={filtersSet} />}
         </div>
 
         {total > 0 && <div className={styles.pagination}>
