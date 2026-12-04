@@ -21,6 +21,10 @@
   margin-bottom: 1.25rem;
 }
 
+/* Used as a field's explanation under its input too; it sat 2px under the
+   box (spacing pass over the admin console, inbox 629). */
+.input + .sectionSub { margin-top: 0.45rem; }
+
 .formGroup { margin-bottom: 0.85rem; }
 .label {
   display: block;
