@@ -115,7 +115,11 @@ export function measureSpacing() {
   };
   const xOverlap = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left);
   const yOverlap = (a, b) => Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
-  const related = (a, b) => a.contains(b) || b.contains(a);
+  // A dialog and the page under it are different layers, never neighbours
+  // (calibration, 4 December 2026: the help panel's heading "touched" the
+  // search box it was drawn over).
+  const layer = (el) => el.closest('[role="dialog"], [aria-modal="true"]');
+  const related = (a, b) => a.contains(b) || b.contains(a) || layer(a) !== layer(b);
   const faults = [];
   const add = (kind, a, b, gap) => {
     if (faults.length >= MAX) return;
@@ -226,6 +230,8 @@ const CASES = [
     '<nav style="padding:16px;width:240px"><a href="#" style="display:block;padding:8px 12px;color:#eee">Send feedback</a><button style="display:block;width:100%;text-align:left;padding:8px 12px;background:none;border:0;color:#eee;font:inherit">Logout</button></nav>'],
   ['a sentence on a filled button is caught however its row is padded', 'touching',
     '<div style="background:#212225;padding:16px;width:360px"><p style="margin:0;padding:0">You are already signed in.</p><a href="#" role="button" style="display:block;background:#e11;padding:10px;color:#fff">Go home</a></div>'],
+  ['a dialog drawn over a page is not touching the page', null,
+    '<div style="padding:16px"><input style="display:block;width:300px;height:40px" placeholder="Search"></div><div role="dialog" style="position:fixed;left:16px;top:16px;width:320px;background:#1b1c1f;padding:16px"><p style="margin:0 0 12px">What is this page?</p><button style="padding:10px">Close</button></div>'],
   ['zebra table rows are meant to touch', null,
     '<div style="padding:16px"><table style="border-collapse:collapse;width:300px"><tr style="background:#2a2b30"><td style="padding:10px">Row one</td></tr><tr style="background:#33343a"><td style="padding:10px">Row two</td></tr></table></div>'],
 ];
