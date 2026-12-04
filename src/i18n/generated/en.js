@@ -13915,6 +13915,12 @@ const table = {
  "partners.scope.tournaments:structure:read": "Read the stages of a tournament and their standings",
  "partners.scope.studio:accounts": "Link player accounts in your game to V-ENT accounts",
  "partners.scope.studio:sessions": "Run game sessions for V-ENT matches and report their results",
- "partners.scope.tournaments:registrations:write": "Add registrations to tournaments the key's owner runs, from any list shape, through a column mapping"
+ "partners.scope.tournaments:registrations:write": "Add registrations to tournaments the key's owner runs, from any list shape, through a column mapping",
+ "birthday.change": "Change",
+ "walletPin.saved": "Wallet PIN saved.",
+ "walletPin.changed": "Wallet PIN changed.",
+ "walletPin.active": "Active",
+ "walletPin.required": "Required",
+ "walletPin.saveFailed": "Your wallet PIN was not saved. Try again."
 };
 export default table;

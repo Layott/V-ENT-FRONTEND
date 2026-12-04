@@ -26,6 +26,25 @@ import styles from './info-tip.module.css';
 // every other string and so the same control explained in two places cannot
 // drift into two different explanations.
 
+// The stretch of the screen, left to right, where the bubble can be seen: the
+// window, narrowed by every ancestor that clips what sticks out of it. Measured
+// against the window alone, a tip on the first field of a modal slid back
+// inside the window and was still cut off by the modal, which scrolls and so
+// clips sideways too (Set wallet PIN, inbox 635, 4 December 2026).
+function visibleRange(el) {
+  let left = 0;
+  let right = window.innerWidth;
+  for (let node = el?.parentElement; node && node !== document.body; node = node.parentElement) {
+    const style = window.getComputedStyle(node);
+    if (/(hidden|auto|scroll|clip)/.test(`${style.overflowX} ${style.overflow}`)) {
+      const r = node.getBoundingClientRect();
+      left = Math.max(left, r.left);
+      right = Math.min(right, r.right);
+    }
+  }
+  return { left, right };
+}
+
 const InfoTip = ({ id, text, label, className = '' }) => {
   const t = useT();
   const tx = useTx();
@@ -86,11 +105,16 @@ const InfoTip = ({ id, text, label, className = '' }) => {
     bubbleRef.current.style.setProperty('--tip-shift', '0px');
     const box = bubbleRef.current.getBoundingClientRect();
     const margin = 12;
+    const room = visibleRange(wrapRef.current);
+    const leftEdge = room.left + margin;
+    const rightEdge = room.right - margin;
     let next = 0;
-    if (box.right > window.innerWidth - margin) {
-      next = -(box.right - (window.innerWidth - margin));
-    } else if (box.left < margin) {
-      next = margin - box.left;
+    if (box.left < leftEdge) {
+      // The start of the text is what gets read, so a bubble wider than the
+      // room keeps its left edge in view.
+      next = leftEdge - box.left;
+    } else if (box.right > rightEdge) {
+      next = Math.max(-(box.right - rightEdge), leftEdge - box.left);
     }
     setShift(next);
   }, [open, body]);

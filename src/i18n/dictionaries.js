@@ -14073,6 +14073,12 @@ export const dictionaries = {
     "partners.scope.studio:accounts": "Link player accounts in your game to V-ENT accounts",
     "partners.scope.studio:sessions": "Run game sessions for V-ENT matches and report their results",
     "partners.scope.tournaments:registrations:write": "Add registrations to tournaments the key's owner runs, from any list shape, through a column mapping",
+    "birthday.change": "Change",
+    "walletPin.saved": "Wallet PIN saved.",
+    "walletPin.changed": "Wallet PIN changed.",
+    "walletPin.active": "Active",
+    "walletPin.required": "Required",
+    "walletPin.saveFailed": "Your wallet PIN was not saved. Try again.",
   },
 
   fr: {
@@ -28130,6 +28136,12 @@ export const dictionaries = {
     "partners.scope.studio:accounts": "Relier les comptes joueurs de votre jeu aux comptes V-ENT",
     "partners.scope.studio:sessions": "Lancer des sessions de jeu pour les matchs V-ENT et en transmettre les résultats",
     "partners.scope.tournaments:registrations:write": "Ajouter des inscriptions aux tournois que gère le propriétaire de la clé, depuis une liste de n'importe quelle forme, via une correspondance de colonnes",
+    "birthday.change": "Modifier",
+    "walletPin.saved": "Code PIN du portefeuille enregistré.",
+    "walletPin.changed": "Code PIN du portefeuille modifié.",
+    "walletPin.active": "Actif",
+    "walletPin.required": "Obligatoire",
+    "walletPin.saveFailed": "Votre code PIN n'a pas été enregistré. Réessayez.",
   },
 
   pt: {
@@ -42187,5 +42199,11 @@ export const dictionaries = {
     "partners.scope.studio:accounts": "Associar as contas de jogador do seu jogo a contas V-ENT",
     "partners.scope.studio:sessions": "Realizar sessões de jogo para jogos V-ENT e comunicar os resultados",
     "partners.scope.tournaments:registrations:write": "Adicionar inscrições aos torneios que o dono da chave gere, a partir de uma lista de qualquer formato, através de um mapeamento de colunas",
+    "birthday.change": "Alterar",
+    "walletPin.saved": "PIN da carteira guardado.",
+    "walletPin.changed": "PIN da carteira alterado.",
+    "walletPin.active": "Ativo",
+    "walletPin.required": "Obrigatório",
+    "walletPin.saveFailed": "O seu PIN não foi guardado. Tente novamente.",
   },
 };

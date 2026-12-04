@@ -191,3 +191,12 @@
     min-height: 44px;
   }
 }
+
+/* A refusal from the wallet, said inside the window that caused it: a wrong
+   current PIN, a lock after five tries (inbox 636). */
+.pinError {
+  margin: 0.2rem 0 0;
+  color: #FF6B6B;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}

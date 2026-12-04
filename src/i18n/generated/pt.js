@@ -13915,6 +13915,12 @@ const table = {
  "partners.scope.tournaments:structure:read": "Ler as fases de um torneio e as respetivas classificações",
  "partners.scope.studio:accounts": "Associar as contas de jogador do seu jogo a contas V-ENT",
  "partners.scope.studio:sessions": "Realizar sessões de jogo para jogos V-ENT e comunicar os resultados",
- "partners.scope.tournaments:registrations:write": "Adicionar inscrições aos torneios que o dono da chave gere, a partir de uma lista de qualquer formato, através de um mapeamento de colunas"
+ "partners.scope.tournaments:registrations:write": "Adicionar inscrições aos torneios que o dono da chave gere, a partir de uma lista de qualquer formato, através de um mapeamento de colunas",
+ "birthday.change": "Alterar",
+ "walletPin.saved": "PIN da carteira guardado.",
+ "walletPin.changed": "PIN da carteira alterado.",
+ "walletPin.active": "Ativo",
+ "walletPin.required": "Obrigatório",
+ "walletPin.saveFailed": "O seu PIN não foi guardado. Tente novamente."
 };
 export default table;
