@@ -13921,6 +13921,17 @@ const table = {
  "walletPin.changed": "PIN da carteira alterado.",
  "walletPin.active": "Ativo",
  "walletPin.required": "Obrigatório",
- "walletPin.saveFailed": "O seu PIN não foi guardado. Tente novamente."
+ "walletPin.saveFailed": "O seu PIN não foi guardado. Tente novamente.",
+ "api.NO_SUCH_PLAYER": "Ninguém na V-ENT se chama {name}.",
+ "api.PLACE_REQUIRED": "Só o organizador ou um ajudante que inscreve jogadores pode fazer isso.",
+ "api.INVALID_EMAIL": "Isso não é um endereço de e-mail.",
+ "entrant.newHint": "Adicione-o como novo jogador e a V-ENT cria-lhe uma conta com esse nome. Se tiver o e-mail dele, adicione-o: poderá assumir a conta com ele mais tarde.",
+ "entrant.emailLabel": "O e-mail dele, se o tiver",
+ "entrant.emailPlaceholder": "nome@exemplo.com",
+ "entrant.addNew": "Adicionar {name} como novo jogador",
+ "entrant.notNow": "Agora não",
+ "entrant.added": "{who} está inscrito.",
+ "entrant.addedNew": "{who} está inscrito, com uma conta nova que pode assumir com o seu e-mail.",
+ "entrant.alreadyIn": "{who} já estava inscrito."
 };
 export default table;

@@ -13921,6 +13921,17 @@ const table = {
  "walletPin.changed": "Wallet PIN changed.",
  "walletPin.active": "Active",
  "walletPin.required": "Required",
- "walletPin.saveFailed": "Your wallet PIN was not saved. Try again."
+ "walletPin.saveFailed": "Your wallet PIN was not saved. Try again.",
+ "api.NO_SUCH_PLAYER": "Nobody on V-ENT is called {name}.",
+ "api.PLACE_REQUIRED": "Only the organiser or a helper who puts players in can do that.",
+ "api.INVALID_EMAIL": "That is not an email address.",
+ "entrant.newHint": "Add them as a new player and V-ENT makes an account for them under that name. If you have their email, add it: they take the account over with it later.",
+ "entrant.emailLabel": "Their email, if you have it",
+ "entrant.emailPlaceholder": "name@example.com",
+ "entrant.addNew": "Add {name} as a new player",
+ "entrant.notNow": "Not now",
+ "entrant.added": "{who} is in.",
+ "entrant.addedNew": "{who} is in, with a new account they can take over with their email.",
+ "entrant.alreadyIn": "{who} was already in."
 };
 export default table;

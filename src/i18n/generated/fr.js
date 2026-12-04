@@ -13921,6 +13921,17 @@ const table = {
  "walletPin.changed": "Code PIN du portefeuille modifié.",
  "walletPin.active": "Actif",
  "walletPin.required": "Obligatoire",
- "walletPin.saveFailed": "Votre code PIN n'a pas été enregistré. Réessayez."
+ "walletPin.saveFailed": "Votre code PIN n'a pas été enregistré. Réessayez.",
+ "api.NO_SUCH_PLAYER": "Personne sur V-ENT ne s'appelle {name}.",
+ "api.PLACE_REQUIRED": "Seul l'organisateur ou un assistant chargé des inscriptions peut faire cela.",
+ "api.INVALID_EMAIL": "Ce n'est pas une adresse e-mail.",
+ "entrant.newHint": "Ajoutez-le comme nouveau joueur et V-ENT lui crée un compte sous ce nom. Si vous avez son e-mail, ajoutez-le : il pourra récupérer le compte avec plus tard.",
+ "entrant.emailLabel": "Son e-mail, si vous l'avez",
+ "entrant.emailPlaceholder": "nom@exemple.com",
+ "entrant.addNew": "Ajouter {name} comme nouveau joueur",
+ "entrant.notNow": "Pas maintenant",
+ "entrant.added": "{who} est inscrit.",
+ "entrant.addedNew": "{who} est inscrit, avec un nouveau compte qu'il pourra récupérer avec son e-mail.",
+ "entrant.alreadyIn": "{who} était déjà inscrit."
 };
 export default table;
