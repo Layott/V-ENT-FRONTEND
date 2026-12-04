@@ -1743,7 +1743,9 @@ export default function StudioElement(props) {
     return (
       <iframe
         className={styles.slotOverlay}
-        src={`${API}/overlay/${slotOverlay.overlay_token || ''}/`}
+        // Inside a broadcast it reads the broadcast's feed (B9): the match on air,
+        // the clock and the MVP reach a designer's file the same as a built-in one.
+        src={`${API}/overlay/${slotOverlay.overlay_token || ''}/${token ? `?s=${encodeURIComponent(token)}` : ''}`}
         title={slotOverlay.overlay_name || 'Overlay'}
         scrolling="no"
       />
