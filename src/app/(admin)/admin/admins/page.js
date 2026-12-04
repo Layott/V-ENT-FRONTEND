@@ -60,6 +60,10 @@ function AdminsInner() {
   const [why, setWhy] = useState('');
   const [busy, setBusy] = useState(false);
   const [revoking, setRevoking] = useState(null);
+  // Invitations sent to an email with no account yet (inbox 626). The role
+  // applies when that person signs up, verifies the address and accepts.
+  const [invites, setInvites] = useState([]);
+  const [cancelling, setCancelling] = useState('');
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!token()) { setLoading(false); return; }
@@ -78,6 +82,7 @@ function AdminsInner() {
       }
       setRows(body.data.results || []);
       setRoles(body.data.roles || []);
+      setInvites(body.data.invitations || []);
       setError('');
     } catch {
       setError(tt('api.networkProblem', 'The network is not answering. Try again.'));
@@ -115,7 +120,7 @@ function AdminsInner() {
         toast.error(apiMessage(tt, body, 'api.couldNotSave', 'That did not save.'));
         return false;
       }
-      toast.success(okText);
+      toast.success(typeof okText === 'function' ? okText(body) : okText);
       setTick((t) => t + 1);
       return true;
     } catch {
@@ -128,8 +133,33 @@ function AdminsInner() {
 
   const grant = async () => {
     const ok = await send({ username: who.trim(), admin_role: role, reason: why.trim() },
-      tt('adminAdmins.granted', 'Role granted. It is in the audit log.'));
+      (body) => (body?.data?.invitation
+        ? tt('adminAdmins.invited', 'Invitation sent to {email}. The role applies when they sign up and accept.')
+            .replace('{email}', body.data.invitation.email)
+        : tt('adminAdmins.granted', 'Role granted. It is in the audit log.')));
     if (ok) { setGrantOpen(false); setWho(''); setWhy(''); }
+  };
+
+  const cancelInvite = async (invite) => {
+    setCancelling(invite.token);
+    try {
+      const res = await fetch(`${API}/auth/admin/administrators/invitations/${invite.token}/cancel/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const body = await res.json();
+      if (!res.ok || body.status !== 'success') {
+        toast.error(apiMessage(tt, body, 'api.couldNotSave', 'That did not save.'));
+        return;
+      }
+      toast.success(tt('adminAdmins.inviteCancelled', 'Invitation cancelled. The link no longer works.'));
+      setTick((t) => t + 1);
+    } catch {
+      toast.error(tt('api.networkProblem', 'The network is not answering. Try again.'));
+    } finally {
+      setCancelling('');
+    }
   };
 
   const revoke = async () => {
@@ -231,6 +261,57 @@ function AdminsInner() {
                 </div>}
           </div>
 
+          {invites.length > 0 ? <>
+            <h2 className={`${shared.sectionTitle} ${styles.rolesHeading}`}>
+              {tt('adminAdmins.invitesTitle', 'Invitations waiting for an answer')}
+            </h2>
+            <div className={shared.card}>
+              <div className={shared.tableWrap}>
+                <table className={shared.table}>
+                  <thead>
+                    <tr>
+                      <th>{tt('adminAdmins.colInvitee', 'Sent to')}</th>
+                      <th>{tt('adminAdmins.colRole', 'Role')}</th>
+                      <th className={shared.hideMobile}>{tt('adminAdmins.colSent', 'Sent')}</th>
+                      <th>{tt('adminAdmins.colDo', 'Do')}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invites.map((inv) => <tr key={inv.token}>
+                      <td>
+                        <strong>{inv.email}</strong>
+                        <p className={styles.email}>
+                          {inv.has_account
+                            ? tt('adminAdmins.inviteHasAccount', 'Has an account, has not answered yet')
+                            : tt('adminAdmins.inviteNoAccount', 'No account yet')}
+                        </p>
+                      </td>
+                      <td>
+                        <span className={`${shared.badge} ${shared.sPending}`}>{tt(`adminRole.${inv.admin_role}`, inv.role_label)}</span>
+                      </td>
+                      <td className={shared.hideMobile}>
+                        {inv.created_at ? formatDateTime(inv.created_at) : ''}
+                        {inv.invited_by ? <p className={styles.email}>
+                          {tt('adminAdmins.inviteBy', 'by @{who}').replace('{who}', inv.invited_by)}
+                        </p> : null}
+                      </td>
+                      <td>
+                        <div className={shared.actGroup}>
+                          <button type="button" className={`${shared.actBtn} ${shared.actReject}`}
+                                  disabled={cancelling === inv.token}
+                                  onClick={() => cancelInvite(inv)}>
+                            {cancelling === inv.token ? tt('adminAdmins.cancelling', 'Cancelling...')
+                              : tt('adminAdmins.cancelInvite', 'Cancel')}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>)}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </> : null}
+
           <h2 className={`${shared.sectionTitle} ${styles.rolesHeading}`}>
             {tt('adminAdmins.rolesTitle', 'What each role may do')}
           </h2>
@@ -262,7 +343,7 @@ function AdminsInner() {
         <div className={shared.modal}>
           <h3 className={shared.modalTitle}>{tt('adminAdmins.grantTitle', 'Give somebody a role')}</h3>
           <p className={shared.modalSub}>
-            {tt('adminAdmins.grantSub', 'They need an account already, and an authenticator set up before they can open the console. The grant goes in the audit log with your name on it.')}
+            {tt('adminAdmins.grantSubInvite', 'Type a username, or an email address. An address with no account gets an invitation by email, and the role applies when they sign up and accept. They set up an authenticator before they can open the console. Everything goes in the audit log with your name on it.')}
           </p>
           <div className={shared.modalPicker}>
             <UserPicker value={who} onChange={setWho} token={adminToken()} allowEmail

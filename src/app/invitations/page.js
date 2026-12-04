@@ -87,7 +87,7 @@ export default function InvitationsPage() {
                           .replace('{who}', row.invited_by || 'V-ENT').replace('{what}', whatLine(tt, row))}
                       </span>
                       <span className={styles.rowMeta}>
-                        {roleWord(tt, row.role)} · {formatDate(row.created_at)}
+                        {roleWord(tt, row.role, row.role_label)} · {formatDate(row.created_at)}
                       </span>
                     </span>
                   </Link>

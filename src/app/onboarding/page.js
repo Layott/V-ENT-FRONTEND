@@ -1,7 +1,7 @@
 'use client';
 
 import { uploadHint } from '@/lib/uploadSpecs';
-import { useState, useRef, Suspense } from 'react';
+import { useState, useRef, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import AuthHeader from '@/components/auth-header/AuthHeader';
@@ -55,6 +55,14 @@ const OnboardingContent = () => {
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
   const avatarInputRef = useRef(null);
+  // The account's own name, once the session has answered. useState above runs
+  // on the first render, before useSession has the user, so the box started
+  // empty and finishing kept nothing (walk of 4 December 2026). Never over what
+  // the person has already typed.
+  const sessionName = session?.user?.username || '';
+  useEffect(() => {
+    if (sessionName) setHandle(h => h || sessionName);
+  }, [sessionName]);
   const isLast = step === STEPS.length - 1;
   const goNext = () => setStep(s => Math.min(STEPS.length - 1, s + 1));
   const goBack = () => setStep(s => Math.max(0, s - 1));
