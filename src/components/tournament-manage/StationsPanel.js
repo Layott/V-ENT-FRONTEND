@@ -1,0 +1,246 @@
+'use client';
+
+// The stations a tournament is played on (build list B6, inbox 608-3: "a match
+// can use two or one"). The organiser names each desk, says whether it has one
+// console or two and whether the stream points at it, and names who runs it.
+// Each station has a phone page for its moderator, linked from its row.
+//
+// Built from the staff panel's surfaces: a filled panel, rows one step up,
+// filled chips with aria-pressed, no strokes, nothing moves.
+
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useT } from '@/i18n/LanguageProvider';
+import { apiMessage } from '@/lib/apiMessage';
+import { useAutoRefresh } from '@/lib/useLiveData';
+import base from './staff-panel.module.css';
+import styles from './stations-panel.module.css';
+
+const API = process.env.NEXT_PUBLIC_API_URL;
+
+const EMPTY = { name: '', consoles: 1, streamed: false, moderators: '', note: '' };
+
+function formFrom(station) {
+  return {
+    name: station.name,
+    consoles: station.consoles,
+    streamed: station.streamed,
+    moderators: (station.moderators || []).map(m => m.username).join(', '),
+    note: station.note || '',
+  };
+}
+
+export default function StationsPanel({ tournamentRef, tournamentSlug, token, showToast }) {
+  const tt = useT();
+  const [rows, setRows] = useState([]);
+  const [mayEdit, setMayEdit] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [problem, setProblem] = useState('');
+  const [editing, setEditing] = useState(null); // slug, or 'new'
+  const [form, setForm] = useState(EMPTY);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    try {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/stations/`, {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+      const body = await res.json();
+      if (!res.ok || body.status !== 'success') {
+        if (!quiet) setProblem(apiMessage(tt, body, 'stations.couldNotLoad', 'Could not load the stations.'));
+        return;
+      }
+      setRows(body.data.stations || []);
+      setMayEdit(!!body.data.may_edit);
+      // A quiet refresh never clears a refusal the organiser is still reading.
+      if (!quiet) setProblem('');
+    } catch {
+      if (!quiet) setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
+    } finally {
+      setLoading(false);
+    }
+  }, [tournamentRef, token, tt]);
+
+  useEffect(() => { load(); }, [load]);
+  // Another organiser's change shows up here without a reload; paused while
+  // the form is open so a refresh never moves the row being edited.
+  useAutoRefresh(() => load({ quiet: true }), [tournamentRef, token],
+    { interval: 30000, enabled: editing === null });
+
+  const open = (row) => {
+    setEditing(row ? row.slug : 'new');
+    setForm(row ? formFrom(row) : EMPTY);
+    setProblem('');
+  };
+
+  const save = async () => {
+    setBusy(true);
+    setProblem('');
+    const path = editing === 'new'
+      ? `${API}/tournament/${tournamentRef}/stations/`
+      : `${API}/tournament/${tournamentRef}/stations/${editing}/`;
+    try {
+      const res = await fetch(path, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: form.name.trim(),
+          consoles: form.consoles,
+          streamed: form.streamed,
+          note: form.note.trim(),
+          moderators: form.moderators.split(/[\s,]+/).map(s => s.replace(/^@/, '')).filter(Boolean),
+        }),
+      });
+      const body = await res.json();
+      if (!res.ok || body.status !== 'success') {
+        setProblem(apiMessage(tt, body, 'stations.couldNotSave', 'That did not save.'));
+        return;
+      }
+      setRows(body.data.stations || []);
+      setEditing(null);
+      showToast?.(editing === 'new' ? tt('stations.added', 'Station added.') : tt('stations.saved', 'Station saved.'));
+    } catch {
+      setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async (row) => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/stations/${row.slug}/delete/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: '{}',
+      });
+      const body = await res.json();
+      if (!res.ok || body.status !== 'success') {
+        setProblem(body?.code === 'STATION_IN_USE'
+          ? tt('stations.inUse', '{name} still has an open match. Move it to another station first.')
+            .replace('{name}', row.name)
+          : apiMessage(tt, body, 'stations.couldNotSave', 'That did not save.'));
+        return;
+      }
+      setRows(body.data.stations || []);
+      showToast?.(tt('stations.removed', 'Station removed.'));
+    } catch {
+      setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const consolesWord = (n) => (n === 2
+    ? tt('stations.twoConsoles', 'Two consoles')
+    : tt('stations.oneConsole', 'One console'));
+
+  const formBox = (
+    <div className={base.add}>
+      <p className={base.addTitle}>
+        {editing === 'new' ? tt('stations.addTitle', 'Add a station') : tt('stations.editTitle', 'Change this station')}
+      </p>
+      <div className={base.addRow}>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{tt('stations.name', 'Name')}</span>
+          <input className={styles.input} value={form.name} maxLength={40}
+                 placeholder={tt('stations.namePlaceholder', 'Station 1')}
+                 onChange={e => setForm({ ...form, name: e.target.value })} />
+        </label>
+        <label className={styles.field}>
+          <span className={styles.fieldLabel}>{tt('stations.moderators', 'Who runs it (usernames)')}</span>
+          <input className={styles.input} value={form.moderators}
+                 placeholder={tt('stations.moderatorsPlaceholder', 'ada_plays, tunde')}
+                 onChange={e => setForm({ ...form, moderators: e.target.value })} />
+        </label>
+      </div>
+      <div className={styles.choiceRow}>
+        <span className={styles.fieldLabel}>{tt('stations.consoles', 'Consoles')}</span>
+        <div className={base.chips}>
+          {[1, 2].map(n => (
+            <button key={n} type="button" aria-pressed={form.consoles === n}
+                    className={`${base.chip} ${form.consoles === n ? base.chipOn : ''}`}
+                    onClick={() => setForm({ ...form, consoles: n })}>
+              {consolesWord(n)}
+            </button>
+          ))}
+        </div>
+      </div>
+      <label className={styles.check}>
+        <input type="checkbox" checked={form.streamed}
+               onChange={e => setForm({ ...form, streamed: e.target.checked })} />
+        <span>{tt('stations.streamedLabel', 'The stream points at this station')}</span>
+      </label>
+      <label className={styles.field}>
+        <span className={styles.fieldLabel}>{tt('stations.note', 'Note for the moderator (optional)')}</span>
+        <input className={styles.input} value={form.note} maxLength={140}
+               placeholder={tt('stations.notePlaceholder', 'Left side of the stage, by the window')}
+               onChange={e => setForm({ ...form, note: e.target.value })} />
+      </label>
+      {problem && <p className={base.error} role="alert">{problem}</p>}
+      <div className={styles.actions}>
+        <button type="button" className={base.primary} disabled={busy || !form.name.trim()} onClick={save}>
+          {busy ? tt('stations.saving', 'Saving...') : tt('stations.save', 'Save station')}
+        </button>
+        <button type="button" className={base.ghost} disabled={busy} onClick={() => setEditing(null)}>
+          {tt('ui.cancel', 'Cancel')}
+        </button>
+      </div>
+    </div>
+  );
+
+  return (
+    <section className={base.panel} aria-labelledby="stations-title">
+      <h2 id="stations-title" className={base.title}>{tt('stations.title', 'Stations')}</h2>
+      <p className={base.sub}>
+        {tt('stations.sub', 'Where matches are played. Each station has one console or two, and its own page the moderator keeps open on their phone: the match being played, what is next, and the result box. Once a tournament has stations, a match can only be placed on one of them.')}
+      </p>
+
+      {loading ? <p className={base.muted}>{tt('ui.loading', 'Loading...')}</p>
+        : rows.length === 0 && !mayEdit ? <p className={base.muted}>{tt('stations.none', 'No stations set up yet.')}</p>
+        : null}
+
+      {rows.length > 0 && <ul className={styles.list}>
+        {rows.map(row => (
+          <li key={row.slug} className={base.row}>
+            {editing === row.slug ? formBox : <>
+              <div className={base.rowHead}>
+                <div className={base.rowMain}>
+                  <span className={base.rowName}>{row.name}</span>
+                  <span className={base.rowMeta}>
+                    {consolesWord(row.consoles)}
+                    {row.streamed ? ` · ${tt('stations.streamed', 'On stream')}` : ''}
+                    {row.moderators.length > 0
+                      ? ` · ${row.moderators.map(m => '@' + m.username).join(', ')}`
+                      : ` · ${tt('stations.noModerator', 'Nobody named to run it')}`}
+                  </span>
+                  {row.note && <span className={base.rowMeta}>{row.note}</span>}
+                </div>
+              </div>
+              <div className={styles.actions}>
+                <Link className={base.ghost} href={`/tournaments/${tournamentSlug}/stations/${row.slug}`}>
+                  {tt('stations.openPhone', 'Open its phone page')}
+                </Link>
+                {mayEdit && <button type="button" className={base.ghost} disabled={busy} onClick={() => open(row)}>
+                  {tt('stations.edit', 'Change')}
+                </button>}
+                {mayEdit && <button type="button" className={base.ghost} disabled={busy} onClick={() => remove(row)}>
+                  {tt('stations.remove', 'Remove')}
+                </button>}
+              </div>
+            </>}
+          </li>
+        ))}
+      </ul>}
+
+      {problem && editing === null && <p className={base.error} role="alert">{problem}</p>}
+
+      {mayEdit && (editing === 'new' ? formBox : editing === null && (
+        <button type="button" className={base.primary} onClick={() => open(null)}>
+          {tt('stations.add', 'Add a station')}
+        </button>
+      ))}
+    </section>
+  );
+}

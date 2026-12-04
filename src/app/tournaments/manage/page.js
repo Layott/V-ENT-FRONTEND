@@ -58,6 +58,7 @@ import { entryStatusLabel } from '@/lib/labels';
 import UserPicker from '@/components/user-picker/UserPicker';
 import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
+import StationsPanel from '@/components/tournament-manage/StationsPanel';
 import { authHeader } from '@/lib/authHeader';
 const API = process.env.NEXT_PUBLIC_API_URL;
 const TABS = [{
@@ -540,6 +541,11 @@ const ManageContent = ({ slug }) => {
               )}
             </>}
             {shown === 'match-control' && <>
+              {/* The stations matches are played on, and each one's phone page
+                  (build list B6). First, because placing a match reads them. */}
+              <StationsPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                             tournamentSlug={tournament.slug || tournament.tournament_id}
+                             token={token} showToast={showToast} />
               {/* Entering results, and who may. A league tie is one game per
                   seat and is decided on total goals, so it gets its own
                   screen; a knockout match is one score. Both are here, and a

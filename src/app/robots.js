@@ -58,6 +58,7 @@ export default function robots() {
           '/disputes',        // somebody's own disputes, and the other side's
           '/organizations/invites',  // somebody's own invitations
           '/organizations/*/manage', // roles, invites, and the profile form
+          '/tournaments/*/stations/', // a station's desk screen (B6), a working page
           '/circuits/*/manage',      // a circuit's organiser screen (P5); the
                                      // circuit page itself is public
           '/embed/',          // a frame for somebody else's website; the
@@ -93,7 +94,7 @@ export default function robots() {
         allow: '/',
         disallow: ['/admin', '/wallets', '/settings', '/community/dm', '/claim/',
                    '/events/*/edit', '/events/*/manage', '/events/*/attendees',
-                   '/circuits/*/manage',
+                   '/circuits/*/manage', '/tournaments/*/stations/',
                    '/events/check-in/', '/s/', '/studio/', '/embed/', '/production',
                    '/run-of-show/', '/logout', '/marketplace/create',
                    '/marketplace/dashboard', '/marketplace/purchase',

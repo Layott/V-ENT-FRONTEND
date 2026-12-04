@@ -73,6 +73,9 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
   const [when, setWhen] = useState('');
   const [station, setStation] = useState('');
   const [wave, setWave] = useState('');
+  // The tournament's stations (B6). Empty means none are set up, and the
+  // box stays free text as it always was.
+  const [stationNames, setStationNames] = useState([]);
   // A save that would clash with another match waits here: the clashes the
   // server named, and the same request again with allow_clash set.
   const [clash, setClash] = useState(null);
@@ -102,6 +105,10 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
         if (!quiet) setWhen(got.body.data.scheduled_at ? isoToLocalInput(got.body.data.scheduled_at) : '');
         if (!quiet) setStation(got.body.data.station || '');
         if (!quiet) setWave(got.body.data.wave || '');
+        if (!quiet && canRecord) {
+          const list = await call(`/tournament/${tournamentRef}/stations/`, { token });
+          if (list.ok) setStationNames((list.body.data.stations || []).map(s => s.name));
+        }
       } else {
         if (!quiet) setProblem(apiMessage(tt, got.body, 'match.loadFailed', 'This match could not be opened.'));
       }
@@ -112,7 +119,7 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
       setLoading(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [matchId, token]);
+  }, [matchId, token, canRecord, tournamentRef]);
 
   useEffect(() => { load(); }, [load]);
   // Current without a reload: on a timer, and at once after any save on this
@@ -556,8 +563,16 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
               <div className={styles.row}>
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('match.stationLabel', 'Station')}</span>
-                  <input className={styles.input} value={station} maxLength={40}
-                         onChange={e => setStation(e.target.value)} disabled={busy} />
+                  {stationNames.length > 0
+                    ? <select className={styles.input} value={station}
+                              onChange={e => setStation(e.target.value)} disabled={busy}>
+                        <option value="">{tt('match.noStation', 'No station yet')}</option>
+                        {station && !stationNames.includes(station) &&
+                          <option value={station}>{station}</option>}
+                        {stationNames.map(name => <option key={name} value={name}>{name}</option>)}
+                      </select>
+                    : <input className={styles.input} value={station} maxLength={40}
+                             onChange={e => setStation(e.target.value)} disabled={busy} />}
                 </label>
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('match.waveLabel', 'Wave')}</span>
