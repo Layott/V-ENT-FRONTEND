@@ -102,3 +102,15 @@
   background-color: rgba(237, 28, 36, 0.14);
   color: #ffb4b7;
 }
+
+/* Two fields side by side, stacking on a phone (B8). */
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.row > .field {
+  flex: 1 1 220px;
+  min-width: 0;
+}
