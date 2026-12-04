@@ -55,6 +55,7 @@ export default function DesignBinder({ ownerRef, overlayId, token }) {
         now[b.selector] = {
           field: b.field, delay: b.delay_ms || 0,
           rows: Object.fromEntries((b.row_fields || []).map(r => [r.selector, r.field])),
+          limit: b.limit,
         };
       });
       setWiring(now);
@@ -82,6 +83,7 @@ export default function DesignBinder({ ownerRef, overlayId, token }) {
       .map(e => {
         const w = wiring[e.selector];
         const b = { selector: e.selector, kind: e.kind, field: w.field, delay_ms: Number(w.delay || 0) };
+        if (e.kind === 'repeat') b.limit = Number(w.limit || e.rows || 1);
         if (e.kind === 'repeat') {
           b.row_fields = (e.row_fields || [])
             .filter(r => w.rows?.[r.selector])
@@ -191,6 +193,12 @@ export default function DesignBinder({ ownerRef, overlayId, token }) {
                   </div>
                   {e.kind === 'repeat' && w.field && (e.row_fields || []).length > 0 && (
                     <div className={own.rowWiring}>
+                      <label className={`${styles.field} ${own.delay}`}>
+                        <span className={styles.label}>{tt('design.rowsShown', 'Rows shown')}</span>
+                        <input className={styles.select} inputMode="numeric" disabled={busy}
+                               value={w.limit ?? e.rows ?? ''}
+                               onChange={ev => setOne(e.selector, { limit: ev.target.value.replace(/\D/g, '') })} />
+                      </label>
                       <span className={styles.label}>{tt('design.eachRow', 'In each row')}</span>
                       {(e.row_fields || []).map(r => (
                         <label key={r.selector} className={styles.field}>

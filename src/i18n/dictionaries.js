@@ -13115,6 +13115,7 @@ export const dictionaries = {
     "invite.role.member": "Member",
     "invite.what.organization": "join the organisation {name}",
     "invite.what.tournament": "help run the tournament {name}",
+    "design.rowsShown": "Rows shown",
     "design.saved": "Saved. The design fills from the tournament now; reload its browser source once.",
     "design.repeatSample": "A block that repeats ({rows})",
     "design.pictureSample": "A picture ({tag})",
