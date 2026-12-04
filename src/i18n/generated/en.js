@@ -12964,6 +12964,7 @@ const table = {
  "invite.role.member": "Member",
  "invite.what.organization": "join the organisation {name}",
  "invite.what.tournament": "help run the tournament {name}",
+ "invite.what.admin": "help run V-ENT from the admin console",
  "invite.what.event": "help run the event {name}",
  "invite.answerFailed": "That did not go through. Try again.",
  "invite.acceptedSaid": "Done. You are in.",

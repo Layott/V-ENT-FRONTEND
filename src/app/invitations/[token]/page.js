@@ -134,7 +134,7 @@ export default function InvitationPage() {
               </h1>
               <section className={styles.card}>
                 <span className={styles.kicker}>{tt('invite.asRole', 'Your role')}</span>
-                <span className={styles.role}>{roleWord(tt, invitation.role)}</span>
+                <span className={styles.role}>{roleWord(tt, invitation.role, invitation.role_label)}</span>
                 <p className={styles.muted}>
                   {tt('invite.sentTo', 'Sent to {email} on {date}.')
                     .replace('{email}', invitation.email_hint || '')
