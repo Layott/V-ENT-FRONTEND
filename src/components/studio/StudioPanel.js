@@ -23,6 +23,7 @@
 // worst minute of the day.
 
 import OnAirPicker from './OnAirPicker';
+import MatchDayControls from './MatchDayControls';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useT } from '@/i18n/LanguageProvider';
@@ -654,6 +655,10 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
           {kind === 'tournament' && live && (
             <OnAirPicker tournamentRef={ref} sessionId={live.id} token={token}
                          setting={live.on_air_setting} onChanged={() => load(true)} />
+          )}
+          {/* The clock and the MVP (B8), which any graphic can show. */}
+          {kind === 'tournament' && live && (
+            <MatchDayControls tournamentRef={ref} sessionId={live.id} token={token} />
           )}
 
           {/* The sections. Filled chips with `aria-pressed`, the same shape
