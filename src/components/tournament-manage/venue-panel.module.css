@@ -1,0 +1,82 @@
+/* The venue copy (B15). The same surfaces as the import panel beside it. */
+.panel { composes: panel from './squads-panel.module.css'; margin-top: 1rem; }
+.title { composes: title from './squads-panel.module.css'; }
+.hint { composes: hint from './squads-panel.module.css'; }
+.muted { composes: muted from './squads-panel.module.css'; }
+.error { composes: error from './squads-panel.module.css'; }
+.primary { composes: primary from './squads-panel.module.css'; }
+.secondary { composes: secondary from './squads-panel.module.css'; }
+
+.subtitle {
+  color: #fff;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 1rem;
+  font-weight: var(--fw-semi-bold, 600);
+  margin-top: 1.4rem;
+}
+
+.actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin-top: 0.8rem;
+}
+
+.fileRow {
+  align-items: center;
+  background-color: #2a2b30;
+  border-radius: 10px;
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  justify-content: space-between;
+  margin-top: 0.6rem;
+  min-height: 48px;
+  padding: 0.5rem 0.6rem 0.5rem 0.95rem;
+  position: relative;
+}
+
+.fileName {
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fileInput {
+  cursor: pointer;
+  inset: 0;
+  opacity: 0;
+  position: absolute;
+}
+
+.fileRow:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0.6rem 0 0;
+  padding: 0;
+}
+
+.row {
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.04);
+  border-radius: 10px;
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: minmax(7rem, auto) minmax(0, 1fr);
+  padding: 0.6rem 0.85rem;
+}
+
+.rowGood { composes: row; background-color: #2f3036; color: #fff; }
+.rowNum { color: var(--ink-45, rgba(255, 255, 255, 0.45)); font-variant-numeric: tabular-nums; }
+.rowWhat { min-width: 0; overflow-wrap: anywhere; }
+
+@media (max-width: 560px) {
+  .row { grid-template-columns: 1fr; gap: 0.2rem; }
+}
