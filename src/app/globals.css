@@ -156,6 +156,19 @@ button[class*="panelclose" i] {
   color: var(--primary-bg);
 }
 
+/* The rule above sets the brand face on every element, so a <code> inside a
+   <pre> took Clash Grotesk even where the block asked for monospace (the
+   partner docs' curl examples, seen on the emulator, 4 December 2026). Code is
+   read column by column: every pre, code, kbd and samp keeps a monospace face
+   unless a component sets one on purpose. */
+pre,
+pre *,
+code,
+kbd,
+samp {
+  font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, "Roboto Mono", "Droid Sans Mono", monospace;
+}
+
 /* Form controls ship with a browser-drawn border (buttons default to
    `2px outset`). With the platform's own strokes removed from our CSS, that
    default would surface as an outlined box - so clear it here once.
