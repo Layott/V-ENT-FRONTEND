@@ -315,3 +315,7 @@
   justify-content: flex-end;
   gap: 0.6rem;
 }
+
+/* The overview tab: stats and cards in one column, one gap. */
+.overview { display: flex; flex-direction: column; gap: 1rem; }
+.overview > .stats { margin-bottom: 0; }

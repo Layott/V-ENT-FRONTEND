@@ -423,8 +423,10 @@ function AdminEventDetailInner() {
   );
 }
 
+// One column with one gap: the Tiers and Who runs it cards sat edge to edge
+// (spacing pass over the admin console, inbox 629).
 const Overview = ({ tt, numbers, detail }) => (
-  <>
+  <div className={styles.overview}>
     <div className={styles.stats}>
       <Stat label={tt('admin.ticketsIssued', 'Tickets issued')} value={numbers.tickets} />
       <Stat label={tt('admin.ticketValid', 'Valid')} value={numbers.valid} />
@@ -490,7 +492,7 @@ const Overview = ({ tt, numbers, detail }) => (
           </li>)}
         </ul>}
     </div>
-  </>
+  </div>
 );
 
 /** Composing one, beside the record of every one already sent.
