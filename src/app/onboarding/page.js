@@ -12,6 +12,7 @@ import useGames from '@/hooks/useGames';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { COUNTRIES } from '@/constants/countries';
+import { apiMessage } from '@/lib/apiMessage';
 const STEPS = [{
   id: 'profile',
   label: 'Profile'
@@ -34,6 +35,7 @@ const OnboardingContent = () => {
   const tx = useTx();
   const tt = useT();
   const {
+    games: GAME_ROWS,
     gameTitles: GAME_CHOICES
   } = useGames();
   const router = useRouter();
@@ -43,6 +45,12 @@ const OnboardingContent = () => {
   const [step, setStep] = useState(0);
   const [handle, setHandle] = useState(session?.user?.username || session?.user?.name || '');
   const [avatarPreview, setAvatarPreview] = useState(null);
+  const [avatarFile, setAvatarFile] = useState(null);
+  const [pin, setPin] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinSaved, setPinSaved] = useState(false);
+  const [problem, setProblem] = useState('');
+  const [saving, setSaving] = useState(false);
   const [games, setGames] = useState([]);
   const [region, setRegion] = useState('');
   const [city, setCity] = useState('');
@@ -50,9 +58,115 @@ const OnboardingContent = () => {
   const isLast = step === STEPS.length - 1;
   const goNext = () => setStep(s => Math.min(STEPS.length - 1, s + 1));
   const goBack = () => setStep(s => Math.max(0, s - 1));
-  const finish = () => {
-    // Persist choices locally so the app can pick them up later. No required
-    // network call - onboarding must work in mock mode with no backend.
+  const token = session?.user?.sessionToken;
+  const call = async (path, body, isForm = false) => {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}${path}`, {
+      method: 'POST',
+      headers: isForm ? {
+        Authorization: `Bearer ${token}`
+      } : {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`
+      },
+      body: isForm ? body : JSON.stringify(body)
+    });
+    let data = null;
+    try {
+      data = await res.json();
+    } catch {}
+    if (data?.status !== 'success') throw data || {};
+    return data;
+  };
+
+  // The wallet step's Continue. A PIN typed here is set on the wallet there and
+  // then, so a mistake is shown on the step it belongs to. Both boxes empty
+  // means "later", which is what the hint has always promised.
+  //
+  // Until 4 December 2026 the four boxes were plain divs with aria-hidden: they
+  // looked like an input and took no keypress (the CEO typed a PIN into them
+  // and nothing showed, inbox 624).
+  const continueFromWallet = async () => {
+    setProblem('');
+    if (!pin && !pinConfirm) {
+      goNext();
+      return;
+    }
+    if (!/^\d{4}$/.test(pin)) {
+      setProblem(tt("msg.pinMustBeExactlyDigits", "PIN must be exactly 4 digits."));
+      return;
+    }
+    if (pin !== pinConfirm) {
+      setProblem(tt("msg.newPinAndConfirmationDo", "New PIN and confirmation do not match."));
+      return;
+    }
+    setSaving(true);
+    try {
+      await call('/auth/wallet/pin/set/', {
+        new_pin: pin
+      });
+      setPinSaved(true);
+      setPin('');
+      setPinConfirm('');
+      goNext();
+    } catch (data) {
+      setProblem(apiMessage(tt, data, "api.couldNotUpdateYourWallet", "Could not update your wallet PIN."));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  // Everything else is saved when the person finishes, through the same doors
+  // the profile editor uses. Until 4 December 2026 this wrote only to
+  // localStorage ("onboarding must work in mock mode with no backend"), so the
+  // handle, the games, the region and the photo never reached the account.
+  const saveToAccount = async () => {
+    const current = (session?.user?.username || '').replace(/^@/, '');
+    const wanted = (handle || '').trim().replace(/^@/, '');
+    const fd = new FormData();
+    let any = false;
+    if (wanted && wanted !== current) {
+      fd.append('username', wanted);
+      any = true;
+    }
+    if (region && region !== 'Other') {
+      fd.append('country', region);
+      any = true;
+    }
+    if (city.trim()) {
+      fd.append('state', city.trim());
+      any = true;
+    }
+    if (any) await call('/auth/edit-profile-info/', fd, true);
+    if (avatarFile) {
+      const af = new FormData();
+      af.append('profile_picture', avatarFile);
+      await call('/auth/upload-avatar/', af, true);
+    }
+    const picked = games.map(title => GAME_ROWS.find(g => (g.game_title || g.name) === title)).filter(Boolean).map(g => ({
+      game_id: g.game_id ?? g.id,
+      gamertag: '',
+      is_main: false
+    })).filter(g => g.game_id != null);
+    if (picked.length > 0) {
+      picked[0].is_main = true;
+      await call('/auth/update-favorite-games/', {
+        games: picked
+      });
+    }
+  };
+  const finish = async () => {
+    setProblem('');
+    if (token) {
+      setSaving(true);
+      try {
+        await saveToAccount();
+      } catch (data) {
+        setSaving(false);
+        setProblem(apiMessage(tt, data, "api.couldNotSaveProfile", "Could not save your profile. Try again, or change it later from your profile."));
+        return;
+      }
+      setSaving(false);
+    }
     try {
       localStorage.setItem('onboarding', JSON.stringify({
         handle,
@@ -69,6 +183,7 @@ const OnboardingContent = () => {
   const handleAvatar = file => {
     if (!file) return;
     const reader = new FileReader();
+    setAvatarFile(file);
     reader.onload = e => setAvatarPreview(e.target.result);
     reader.readAsDataURL(file);
   };
@@ -176,11 +291,17 @@ const OnboardingContent = () => {
               </div>
 
               <div className={styles.pinBlock}>
-                <label className={styles.label}>{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</label>
-                <div className={styles.pinRow} aria-hidden="true">
-                  {[0, 1, 2, 3].map(i => <div key={i} className={styles.pinBox} />)}
+                <div className={styles.pinRow}>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor="onboardingPin">{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</label>
+                    <input id="onboardingPin" className={`${styles.input} ${styles.pinInput}`} type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} placeholder="••••" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                  </div>
+                  <div className={styles.field}>
+                    <label className={styles.label} htmlFor="onboardingPinConfirm">{tt("ui.confirm.pin.96b3", "Confirm PIN")}</label>
+                    <input id="onboardingPinConfirm" className={`${styles.input} ${styles.pinInput}`} type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} placeholder="••••" value={pinConfirm} onChange={e => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                  </div>
                 </div>
-                <p className={styles.hint}>{tt("ui.you'll.set.digit.pin.8fdd", "You'll set a 4-digit PIN to authorize payments. You can do this later in your wallet.")}</p>
+                <p className={styles.hint}>{tt("onboarding.pinHint", "Four digits you type to approve a payment. Leave both empty to set it later in your wallet.")}</p>
               </div>
             </section>}
 
@@ -196,9 +317,11 @@ const OnboardingContent = () => {
                 <li><span>{tt("ui.handle.c039", "Handle")}</span><strong>{handle ? `@${handle.replace(/^@/, '')}` : tx("Not set")}</strong></li>
                 <li><span>{tt("ui.favorite.games.84cc", "Favorite games")}</span><strong>{games.length > 0 ? games.join(', ') : tx("None yet")}</strong></li>
                 <li><span>{tt("ui.region.0f21", "Region")}</span><strong>{region || tx("Not set")}{city ? ` · ${city}` : ''}</strong></li>
-                <li><span>{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</span><strong>{tt("ui.set.up.later.6a3a", "Set up later")}</strong></li>
+                <li><span>{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</span><strong>{pinSaved ? tt("onboarding.pinSet", "Set") : tt("ui.set.up.later.6a3a", "Set up later")}</strong></li>
               </ul>
             </section>}
+
+          {problem && <p className={styles.problem} role="alert">{problem}</p>}
 
           {/* Controls */}
           <div className={styles.controls}>
@@ -209,9 +332,9 @@ const OnboardingContent = () => {
               {!isLast && <button type="button" className={styles.ghostBtn} onClick={step === STEPS.length - 2 ? finish : goNext}>
                   {tt("ui.skip.3da4", "Skip")}
                 </button>}
-              {isLast ? <button type="button" className={`btn ${styles.primaryBtn}`} onClick={finish}>
+              {isLast ? <button type="button" className={`btn ${styles.primaryBtn}`} onClick={finish} disabled={saving}>
                   {tt("ui.go.dashboard.e5fa", "Go to dashboard")}
-                </button> : <button type="button" className={`btn ${styles.primaryBtn}`} onClick={goNext}>
+                </button> : <button type="button" className={`btn ${styles.primaryBtn}`} onClick={step === 3 ? continueFromWallet : goNext} disabled={saving}>
                   {tt("ui.continue.2e02", "Continue")}
                 </button>}
             </div>

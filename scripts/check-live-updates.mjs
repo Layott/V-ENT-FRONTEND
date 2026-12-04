@@ -247,6 +247,7 @@ const NEVER_REFRESHES = {
   // Forms and wizards. Refreshing would clobber what somebody is typing.
   'src/app/events/create-event/page.js': 'the event wizard',
   'src/app/events/edit-event/page.js': 'a form',
+  'src/app/onboarding/page.js': 'the sign-up wizard; it only saves, nothing on it changes underneath',
   // A search that is written to the audit log each time it runs: refreshing
   // it on a timer would log searches nobody made (inbox 305c).
   'src/app/(admin)/admin/location-history/page.js': 'a logged search form',

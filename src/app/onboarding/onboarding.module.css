@@ -258,16 +258,29 @@
 }
 
 .pinRow {
-  display: flex;
-  gap: 0.6rem;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+  width: 100%;
 }
 
-.pinBox {
-  width: 46px;
-  height: 52px;
-  border-radius: 8px;
-  background-color: #303136;
+.pinInput {
+  text-align: center;
+  letter-spacing: 0.55em;
+  text-indent: 0.55em;
+  font-size: 1.15rem;
+  font-weight: var(--fw-semi-bold);
+}
 
+.pinInput::placeholder {
+  letter-spacing: normal;
+  text-indent: 0;
+}
+
+.problem {
+  margin: 0;
+  font-size: var(--fs-p-size-sm-mobile);
+  color: var(--v-ent-red);
 }
 
 /* ── Done (step 5) ───────────────────────────────────────── */
