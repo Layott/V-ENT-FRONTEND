@@ -368,6 +368,8 @@ export const PRIVATE_TITLES = {
   wallets: { en: 'Wallet', fr: 'Portefeuille', pt: 'Carteira' },
   'wallet-topup-callback': { en: 'Payment', fr: 'Paiement', pt: 'Pagamento' },
   'run-of-show': { en: 'Run of show', fr: 'Conducteur', pt: 'Alinhamento' },
+  // A station's phone page (B6): a working screen for the desk, not a page to find.
+  'tournaments/[slug]/stations/[station]': { en: 'Station', fr: 'Poste', pt: 'Posto' },
   production: { en: 'Production', fr: 'Production', pt: 'Produção' },
   settings: { en: 'Settings', fr: 'Paramètres', pt: 'Definições' },
   notifications: { en: 'Notifications', fr: 'Notifications', pt: 'Notificações' },
