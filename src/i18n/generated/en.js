@@ -12964,6 +12964,8 @@ const table = {
  "invite.role.member": "Member",
  "invite.what.organization": "join the organisation {name}",
  "invite.what.tournament": "help run the tournament {name}",
+ "prizes.coinsAnnounced": "{money} ({n} VC)",
+ "prizes.totalAnnounced": "{money} ({total} VENT COINS) goes out to {n} winners.",
  "feeds.toLineLabelled": "{tournament}: {line}",
  "feeds.whoWent": "Who it sent",
  "feeds.placeN": "Place {n}",

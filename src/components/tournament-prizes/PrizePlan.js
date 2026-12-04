@@ -231,7 +231,12 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
                 )}
               </span>
               <span className={styles.amount}>
-                {tt('prizes.coins', '{n} VC').replace('{n}', row.amount)}
+                {/* In the money it was announced in, with the coins that pay it
+                    (B13): a naira tournament reads "₦500,000 (500 VC)". */}
+                {row.announced
+                  ? tt('prizes.coinsAnnounced', '{money} ({n} VC)')
+                    .replace('{money}', row.announced).replace('{n}', formatNumber(row.amount))
+                  : tt('prizes.coins', '{n} VC').replace('{n}', formatNumber(row.amount))}
                 {row.paid && <span className={styles.already}>
                   {tt('prizes.alreadyPaid', 'already paid')}
                 </span>}
@@ -243,8 +248,11 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
 
       {payable.length > 0 && (
         <p className={styles.total}>
-          {tt('prizes.total', '{total} VENT COINS go out to {n} winners.')
-            .replace('{total}', plan.total)
+          {(plan.total_announced
+            ? tt('prizes.totalAnnounced', '{money} ({total} VENT COINS) goes out to {n} winners.')
+              .replace('{money}', plan.total_announced)
+            : tt('prizes.total', '{total} VENT COINS go out to {n} winners.'))
+            .replace('{total}', formatNumber(plan.total))
             .replace('{n}', payable.length)}
           {' '}
           {/* Where it comes from. Entries build the pool; the organiser's
