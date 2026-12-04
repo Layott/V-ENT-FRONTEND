@@ -23,6 +23,8 @@ import DateField from '@/components/date-field/DateField';
 import { formatNumber, formatWithZone, localInputToISO } from '@/lib/datetime';
 import styles from './prize-plan.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import PinPrompt from '@/components/wallet/PinPrompt';
+import { asksForPin } from '@/lib/walletPin';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -58,6 +60,9 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  // Your wallet PIN, asked when your wallet tops the pool up (inbox 636).
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinError, setPinError] = useState('');
   const [when, setWhen] = useState('');
   const [noticeHours, setNoticeHours] = useState('24');
 
@@ -89,9 +94,10 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
   // page (CEO, 28 September 2026, inbox 312: "all page should be like this").
   useAutoRefresh(() => load({ quiet: true }));
 
-  const payNow = async () => {
+  const payNow = async (pin) => {
     setBusy(true);
     setProblem('');
+    setPinError('');
     try {
       const res = await fetch(
         `${API}/tournament/${tournamentRef}/distribute-prizes/`, {
@@ -100,9 +106,17 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
                      Authorization: `Bearer ${token}` },
           // The confirmation the server now requires. Sent only from here,
           // where the list has been on the screen.
-          body: JSON.stringify({ confirm: true }),
+          body: JSON.stringify({ confirm: true, ...(pin ? { pin } : {}) }),
         });
       const body = await res.json().catch(() => ({}));
+      if (asksForPin(body)) {
+        setPinOpen(true);
+        if (body.code !== 'PIN_NEEDED') {
+          setPinError(apiMessage(tt, body, 'prizes.payFailed', 'The prizes were not paid.'));
+        }
+        return;
+      }
+      setPinOpen(false);
       if (res.ok && body.status === 'success') {
         if (showToast) {
           showToast(tt('prizes.paid', 'Paid. {n} positions have their prize.')
@@ -183,6 +197,11 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
 
   return (
     <div className={styles.panel}>
+      <PinPrompt open={pinOpen} busy={busy} error={pinError}
+        detail={tt('prizes.pinDetail', '{wallet} VC from your wallet tops the prize pool up.')
+          .replace('{wallet}', formatNumber(plan?.from_wallet_vc || 0))}
+        onCancel={() => { setPinOpen(false); setPinError(''); }}
+        onConfirm={(pin) => payNow(pin)} />
       <div className={styles.head}>
         <div>
           <h3 className={styles.title}>{tt('prizes.title', 'Paying the winners')}</h3>
@@ -268,7 +287,7 @@ export default function PrizePlan({ tournamentRef, token, onClose, showToast }) 
 
       <div className={styles.actions}>
         <button type="button" className={styles.pay} disabled={busy || !payable.length || blocked}
-                onClick={payNow}>
+                onClick={() => payNow()}>
           <LuTrophy aria-hidden="true" /> {busy
             ? tt('prizes.paying', 'Paying…')
             : tt('prizes.payNow', 'Pay these now')}

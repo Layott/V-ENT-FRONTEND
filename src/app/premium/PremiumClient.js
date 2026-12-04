@@ -24,6 +24,8 @@ import { apiMessage } from '@/lib/apiMessage';
 import { formatDate, formatNumber } from '@/lib/datetime';
 import { useViewer, signInHref, signUpHref } from '@/lib/gating';
 import PayShortfall from '@/components/pay/PayShortfall';
+import PinPrompt from '@/components/wallet/PinPrompt';
+import { asksForPin } from '@/lib/walletPin';
 import styles from './premium.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -43,6 +45,9 @@ const PremiumClient = () => {
   const [busy, setBusy] = useState(false);
   const [toast, setToast] = useState(null);
   const [months, setMonths] = useState(1);
+  // The wallet PIN, asked when the server says the wallet is paying (inbox 636).
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinError, setPinError] = useState('');
   const [holder, setHolder] = useState('');   // '' = me, otherwise an org slug
 
   const load = useCallback(async () => {
@@ -74,9 +79,10 @@ const PremiumClient = () => {
     load();
   }, [viewer.loading, load]);
 
-  const buy = async () => {
+  const buy = async (pin) => {
     setBusy(true);
     setToast(null);
+    setPinError('');
     try {
       const res = await fetch(`${API}/auth/premium/buy/`, {
         method: 'POST',
@@ -84,9 +90,17 @@ const PremiumClient = () => {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${viewer.token}`,
         },
-        body: JSON.stringify({ months, organisation: holder || null }),
+        body: JSON.stringify({ months, organisation: holder || null, ...(pin ? { pin } : {}) }),
       });
       const body = await res.json().catch(() => ({}));
+      if (asksForPin(body)) {
+        setPinOpen(true);
+        if (body.code !== 'PIN_NEEDED') {
+          setPinError(apiMessage(tt, body, 'premium.buyFailed', 'That did not go through.'));
+        }
+        return;
+      }
+      setPinOpen(false);
       if (!res.ok || body?.status !== 'success') {
         setToast(apiMessage(tt, body, 'premium.buyFailed',
           'That did not go through.'));
@@ -185,6 +199,11 @@ const PremiumClient = () => {
 
   return shell(
     <>
+      <PinPrompt open={pinOpen} busy={busy} error={pinError}
+        detail={tt('premium.pinDetail', '{coins} VENT COINS from your wallet for premium.')
+          .replace('{coins}', formatNumber(cost))}
+        onCancel={() => { setPinOpen(false); setPinError(''); }}
+        onConfirm={(pin) => buy(pin)} />
       {/* What it actually unlocks, from the module that gates it rather than
           from marketing copy that can drift away from the code. */}
       <section className={styles.card}>
@@ -347,7 +366,7 @@ const PremiumClient = () => {
 
                     <div className={styles.actions}>
                       <button type="button" className={styles.action}
-                              disabled={busy || !canAfford} onClick={buy}>
+                              disabled={busy || !canAfford || !viewer.signedIn} onClick={() => buy()}>
                         {tt('premium.buy', 'Turn premium on')}
                       </button>
                       {!canAfford ? (

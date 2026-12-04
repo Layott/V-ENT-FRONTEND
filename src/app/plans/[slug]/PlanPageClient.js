@@ -21,6 +21,8 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import Sidebar from '@/components/sidebar/Sidebar';
 import NeedsAccount from '@/components/needs-account/NeedsAccount';
 import PayShortfall from '@/components/pay/PayShortfall';
+import PinPrompt from '@/components/wallet/PinPrompt';
+import { asksForPin } from '@/lib/walletPin';
 import PlanCard, { planStyles, priceLabel } from '@/components/memberships/PlanCard';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -42,6 +44,9 @@ const PlanPageClient = ({ slug }) => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [joining, setJoining] = useState(false);
+  // The wallet PIN, asked when the wallet pays the first charge (inbox 636).
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pinError, setPinError] = useState('');
   const [toast, setToast] = useState('');
 
   const say = (message) => {
@@ -133,8 +138,9 @@ const PlanPageClient = ({ slug }) => {
     return () => { cancelled = true; };
   }, [plan, mine, viewer.token]);
 
-  const subscribe = async () => {
+  const subscribe = async (pin) => {
     setJoining(true);
+    setPinError('');
     try {
       const res = await fetch(
         `${API}/billing/plan/${encodeURIComponent(plan.slug)}/subscribe/`, {
@@ -143,9 +149,17 @@ const PlanPageClient = ({ slug }) => {
             Authorization: `Bearer ${viewer.token}`,
             'Content-Type': 'application/json',
           },
-          body: JSON.stringify({}),
+          body: JSON.stringify(pin ? { pin } : {}),
         });
       const body = await res.json().catch(() => ({}));
+      if (asksForPin(body)) {
+        setPinOpen(true);
+        if (body.code !== 'PIN_NEEDED') {
+          setPinError(apiMessage(tt, body, 'billing.couldNotJoin', 'You could not be signed up for this.'));
+        }
+        return;
+      }
+      setPinOpen(false);
       if (body?.status !== 'success') {
         say(apiMessage(tt, body, 'billing.couldNotJoin',
           'You could not be signed up for this.'));
@@ -206,6 +220,11 @@ const PlanPageClient = ({ slug }) => {
 
   return shell(
     <div className={styles.column}>
+      <PinPrompt open={pinOpen} busy={joining} error={pinError}
+        detail={tt('billing.pinDetail', 'The first charge, {price}, comes from your wallet.')
+          .replace('{price}', priceLabel(tt, plan))}
+        onCancel={() => { setPinOpen(false); setPinError(''); }}
+        onConfirm={(pin) => subscribe(pin)} />
       {plan.seller?.org_slug ? (
         <Link href={`/organizations/${plan.seller.org_slug}`} className={styles.crumb}>
           {tt('billing.backToOrg', 'Back to {name}')
@@ -258,9 +277,9 @@ const PlanPageClient = ({ slug }) => {
             >
               <div className={planStyles.actions}>
                 <button type="button" className={planStyles.action}
-                        disabled={joining || shortOfCoins
+                        disabled={joining || shortOfCoins || !viewer.signedIn
                           || plan.status !== 'public'}
-                        onClick={subscribe}>
+                        onClick={() => subscribe()}>
                   {joining
                     ? tt('billing.joining', 'Joining...')
                     : plan.trial_days

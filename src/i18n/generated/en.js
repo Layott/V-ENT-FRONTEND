@@ -13932,6 +13932,12 @@ const table = {
  "entrant.notNow": "Not now",
  "entrant.added": "{who} is in.",
  "entrant.addedNew": "{who} is in, with a new account they can take over with their email.",
- "entrant.alreadyIn": "{who} was already in."
+ "entrant.alreadyIn": "{who} was already in.",
+ "api.PIN_NEEDED": "Enter your wallet PIN to pay.",
+ "api.TOPUP_ORGANISER_ONLY": "Only the organiser can top the prize pool up from their own wallet.",
+ "premium.pinDetail": "{coins} VENT COINS from your wallet for premium.",
+ "billing.pinDetail": "The first charge, {price}, comes from your wallet.",
+ "prizes.pinDetail": "{wallet} VC from your wallet tops the prize pool up.",
+ "api.NOT_A_SETTING": "This page is out of date and tried to save something that is not a setting. Reload the page and try again."
 };
 export default table;

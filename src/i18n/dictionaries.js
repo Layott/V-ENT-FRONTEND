@@ -14090,6 +14090,12 @@ export const dictionaries = {
     "entrant.added": "{who} is in.",
     "entrant.addedNew": "{who} is in, with a new account they can take over with their email.",
     "entrant.alreadyIn": "{who} was already in.",
+    "api.PIN_NEEDED": "Enter your wallet PIN to pay.",
+    "api.TOPUP_ORGANISER_ONLY": "Only the organiser can top the prize pool up from their own wallet.",
+    "premium.pinDetail": "{coins} VENT COINS from your wallet for premium.",
+    "billing.pinDetail": "The first charge, {price}, comes from your wallet.",
+    "prizes.pinDetail": "{wallet} VC from your wallet tops the prize pool up.",
+    "api.NOT_A_SETTING": "This page is out of date and tried to save something that is not a setting. Reload the page and try again.",
   },
 
   fr: {
@@ -28164,6 +28170,12 @@ export const dictionaries = {
     "entrant.added": "{who} est inscrit.",
     "entrant.addedNew": "{who} est inscrit, avec un nouveau compte qu'il pourra récupérer avec son e-mail.",
     "entrant.alreadyIn": "{who} était déjà inscrit.",
+    "api.PIN_NEEDED": "Saisissez le code PIN de votre portefeuille pour payer.",
+    "api.TOPUP_ORGANISER_ONLY": "Seul l'organisateur peut compléter la cagnotte depuis son propre portefeuille.",
+    "premium.pinDetail": "{coins} VENT COINS de votre portefeuille pour premium.",
+    "billing.pinDetail": "Le premier paiement, {price}, est prélevé sur votre portefeuille.",
+    "prizes.pinDetail": "{wallet} VC de votre portefeuille complètent la cagnotte.",
+    "api.NOT_A_SETTING": "Cette page n'est plus à jour et a essayé d'enregistrer quelque chose qui n'est pas un réglage. Rechargez la page et réessayez.",
   },
 
   pt: {
@@ -42238,5 +42250,11 @@ export const dictionaries = {
     "entrant.added": "{who} está inscrito.",
     "entrant.addedNew": "{who} está inscrito, com uma conta nova que pode assumir com o seu e-mail.",
     "entrant.alreadyIn": "{who} já estava inscrito.",
+    "api.PIN_NEEDED": "Introduza o PIN da sua carteira para pagar.",
+    "api.TOPUP_ORGANISER_ONLY": "Só o organizador pode completar o prémio a partir da sua própria carteira.",
+    "premium.pinDetail": "{coins} VENT COINS da sua carteira para o premium.",
+    "billing.pinDetail": "O primeiro pagamento, {price}, sai da sua carteira.",
+    "prizes.pinDetail": "{wallet} VC da sua carteira completam o prémio.",
+    "api.NOT_A_SETTING": "Esta página está desatualizada e tentou guardar algo que não é uma definição. Recarregue a página e tente novamente.",
   },
 };
