@@ -140,6 +140,9 @@
   gap: 1rem;
 }
 
+/* The upload hint sat 2px under its button (spacing pass, inbox 629). */
+.avatarRow .hint { margin: 0.5rem 0 0; }
+
 .avatarCircle {
   width: 72px;
   height: 72px;
