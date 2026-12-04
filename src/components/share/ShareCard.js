@@ -13,6 +13,7 @@
 // already being shipped.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { IoClose, IoShareSocialOutline } from 'react-icons/io5';
 import { useT } from '@/i18n/LanguageProvider';
 import { embedSnippets } from '@/lib/embed';
@@ -227,7 +228,10 @@ export default function ShareCard({ url, title, text, label, compact = false,
         {!compact && <span>{label || tt('share.button', 'Share')}</span>}
       </button>
 
-      {open && (
+      {/* Drawn at the end of <body>: opened from inside a sticky or
+          transformed box (the event page's side card) it was trapped in that
+          box's layer and the event banner drew over it (inbox 629). */}
+      {open && typeof document !== 'undefined' && createPortal(
         <div
           className={styles.overlay}
           onPointerDown={markScrimDown} data-scrim="" onClick={event => { if (isScrimClick(event)) setOpen(false); }}
@@ -318,7 +322,8 @@ export default function ShareCard({ url, title, text, label, compact = false,
               </div>
             )}
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );
