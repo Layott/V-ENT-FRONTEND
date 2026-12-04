@@ -329,6 +329,7 @@ export const PRIVATE_TITLES = {
   'anime/my-list': { en: 'My list', fr: 'Ma liste', pt: 'A minha lista' },
   'anime/studio': { en: 'Your comics', fr: 'Vos bandes dessinées', pt: 'As suas bandas desenhadas' },
   'auth/external': { en: 'Signing in', fr: 'Connexion en cours', pt: 'A iniciar sessão' },
+  'claim/[token]': { en: 'Claim your account' },  // fr and pt in the translation pass
   'community/challenge/[slug]': { en: 'Challenge', fr: 'Défi', pt: 'Desafio' },
   'community/dm': { en: 'Messages', fr: 'Messages', pt: 'Mensagens' },
   'community/dm/[slug]': { en: 'Messages', fr: 'Messages', pt: 'Mensagens' },
@@ -347,6 +348,7 @@ export const PRIVATE_TITLES = {
   'events/scan': { en: 'Scanner', fr: 'Scanner', pt: 'Leitor' },
   'events/[slug]/attendees': { en: 'Door list', fr: 'Liste d’entrée', pt: 'Lista de entrada' },
   'events/[slug]/edit': { en: 'Edit event', fr: 'Modifier l’événement', pt: 'Editar evento' },
+  'forgot-password': { en: 'Forgot your password' },  // fr and pt in the translation pass
   'my-stalls': { en: 'My stalls', fr: 'Mes stands', pt: 'As minhas bancas' },
   'organizations/create': { en: 'New organisation', fr: 'Nouvelle organisation', pt: 'Nova organização' },
   'organizations/invites': { en: 'Invites', fr: 'Invitations', pt: 'Convites' },
@@ -356,6 +358,9 @@ export const PRIVATE_TITLES = {
   'partners/authorize': { en: 'Authorize', fr: 'Autoriser', pt: 'Autorizar' },
   'partners/studios': { en: 'Game studios', fr: 'Studios de jeux', pt: 'Estúdios de jogos' },
   'link-game': { en: 'Link a game account', fr: 'Lier un compte de jeu', pt: 'Associar uma conta de jogo' },
+  'reset-email': { en: 'Change your email' },  // fr and pt in the translation pass
+  'reset-password': { en: 'Reset your password' },  // fr and pt in the translation pass
+  'studio/[...parts]': { en: 'Studio graphic' },  // fr and pt in the translation pass
   'teams/create-team': { en: 'Create team', fr: 'Créer une équipe', pt: 'Criar equipa' },
   'teams/join/[token]': { en: 'Join a team', fr: 'Rejoindre une équipe', pt: 'Juntar-se a uma equipa' },
   'tournaments/create-tournament': { en: 'Create a tournament', fr: 'Créer un tournoi', pt: 'Criar um torneio' },
@@ -366,6 +371,7 @@ export const PRIVATE_TITLES = {
   'tournaments/production': { en: 'Production', fr: 'Production', pt: 'Produção' },
   'tournaments/[slug]/edit': { en: 'Edit tournament', fr: 'Modifier le tournoi', pt: 'Editar torneio' },
   wallets: { en: 'Wallet', fr: 'Portefeuille', pt: 'Carteira' },
+  'verify-email': { en: 'Verify your email' },  // fr and pt in the translation pass
   'wallet-topup-callback': { en: 'Payment', fr: 'Paiement', pt: 'Pagamento' },
   'run-of-show': { en: 'Run of show', fr: 'Conducteur', pt: 'Alinhamento' },
   // A station's phone page (B6): a working screen for the desk, not a page to find.

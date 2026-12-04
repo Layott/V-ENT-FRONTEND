@@ -67,6 +67,23 @@ walk(APP, []);
 
 const read = (p) => (fs.existsSync(p) ? fs.readFileSync(p, 'utf8') : '');
 
+const META = /export\s+(?:const\s+metadata|async\s+function\s+generateMetadata|function\s+generateMetadata)/;
+
+/**
+ * True when the page, or a layout between it and src/app (never the root
+ * layout, whose title is the home page's), sets metadata. `readFile` is
+ * passed in so the self-test can use a fake tree.
+ */
+export function titledAbove(pageFile, readFile) {
+  if (META.test(readFile(pageFile))) return true;
+  let dir = path.posix.dirname(pageFile);
+  while (dir !== APP && dir.startsWith(APP + '/')) {
+    if (META.test(readFile(dir + '/layout.js'))) return true;
+    dir = path.posix.dirname(dir);
+  }
+  return false;
+}
+
 // Whether a route is listed in the sitemap or disallowed by robots, by the
 // SHAPE of the address rather than a substring of it.
 //
@@ -116,6 +133,14 @@ if (process.argv.includes('--self-test')) {
     ['a disallow does not cover the public event page', !disallowedIn(rb, ['events', '[slug]'])],
     ['a prefix disallow covers what is under it', disallowedIn(rb, ['admin', 'users'])],
     ['the short link folder is disallowed', disallowedIn(rb, ['s', '[code]'])],
+    ['an exempt page with no layout title is caught',
+      !titledAbove('src/app/forgot-password/page.js', () => "'use client';")],
+    ['an exempt page with its own layout title passes',
+      titledAbove('src/app/forgot-password/page.js', (f) => (f.endsWith('forgot-password/layout.js') ? 'export async function generateMetadata() {}' : ''))],
+    ['a title in a parent layout counts',
+      titledAbove('src/app/claim/[token]/page.js', (f) => (f === 'src/app/claim/layout.js' ? 'export const metadata = {}' : ''))],
+    ['the root layout does not count',
+      !titledAbove('src/app/verify-email/page.js', (f) => (f === 'src/app/layout.js' ? 'export const metadata = {}' : ''))],
   ];
   let bad = 0;
   for (const [name, ok] of cases) {
@@ -138,7 +163,21 @@ for (const route of routes) {
   const first = route.segments[0] || '';
   const privateReason = PRIVATE_PREFIXES.find(
     ([p]) => p === first || p === real[0]);
-  if (privateReason) continue;
+  // Exempt from ranking is not exempt from a title. Six exempt pages (forgot
+  // password, reset password, verify email, reset email, the waitlist claim,
+  // the studio graphic) set none, so the tab and every shared link carried the
+  // home page's title (found on the Android emulator, 4 December 2026).
+  if (privateReason) {
+    if (first !== 'api' && !titledAbove(route.file, read)) {
+      findings.push({
+        file: route.file,
+        rule: 'exempt page with no title',
+        detail: `exempt from ranking (${privateReason[1]}) but nothing sets its title, `
+          + 'so it shows the home page\'s. A layout with generateMetadata and noindex.',
+      });
+    }
+    continue;
+  }
 
   publicRoutes += 1;
 
