@@ -17,6 +17,7 @@
  *   butted        two filled surfaces stacked or side by side with under 4px
  *                 between them, so they read as one (table rows excepted: a zebra
  *                 table is meant to touch)
+ *   overlapping   a control covering 1 to 12px of a sentence in the same layer
  *   cramped       a filled surface at least 120 x 48 whose text sits under 6px
  *                 from its edge (no inner padding)
  *
@@ -59,6 +60,12 @@ export function measureSpacing() {
     if (r.width < 2 || r.height < 2) return false;
     const cs = getComputedStyle(el);
     if (cs.visibility === 'hidden' || cs.display === 'none' || Number(cs.opacity) < 0.05) return false;
+    // Inside a collapsed panel (overflow hidden, squeezed to nothing) it is
+    // not on screen, whatever its own box says (/rankings details at 390).
+    for (let n = el.parentElement; n && n !== document.body; n = n.parentElement) {
+      const ps = getComputedStyle(n);
+      if (ps.overflow !== 'visible' && n.getBoundingClientRect().height < 2) return false;
+    }
     return true;
   };
   const alpha = (c) => {
@@ -142,10 +149,18 @@ export function measureSpacing() {
       // Fixed chrome (the bottom menu) drawn over a page control is a layer,
       // not a neighbour (calibration, 4 December 2026, /search at 390).
       if (floating(t) !== cPinned) continue;
+      // An info mark inside a label row belongs to the label; the label's own
+      // description under it is a pair, not a collision (/teams/create-team).
+      if (c.parentElement && ownText(c.parentElement).length >= 2) continue;
       const rt = glyphs(t);
       if (xOverlap(rc, rt) < Math.min(rc.width, rt.width) * 0.3) continue;
       const gap = rt.top >= rc.top ? rt.top - rc.bottom : rc.top - rt.bottom;
-      if (gap < -1) continue;
+      if (gap < -12) continue;
+      // A control over the edge of a sentence in the same layer covers it:
+      // the partner docs' Copy button sat 8px over its code at 390, and the
+      // first version of this checker read any overlap as "not neighbours"
+      // and said nothing (4 December 2026).
+      if (gap < -1) { add('overlapping', t, c, gap); continue; }
       const labelled = isField(c) && (t.tagName === 'LABEL' || !!t.closest('label'));
       // Under 4px reads as touching; a label 5 or 6px over its chips reads as
       // its label (calibration, 4 December 2026: three such on /community/scrim/create).
@@ -158,6 +173,13 @@ export function measureSpacing() {
     for (let j = i + 1; j < controls.length; j += 1) {
       const a = controls[i]; const b = controls[j];
       if (related(a, b)) continue;
+      // Steps or segments sharing one filled track are one control by design
+      // (the creation wizard's step strip).
+      const par = a.parentElement === b.parentElement ? a.parentElement : null;
+      const track = !!par && alpha(getComputedStyle(par).backgroundColor) >= 0.05
+        && parseFloat(getComputedStyle(par).paddingLeft) <= 6
+        && Array.from(par.children).every((k) => k.matches(CONTROL));
+      if (track) continue;
       const ra = seen(a); const rb = seen(b);
       if (yOverlap(ra, rb) < Math.min(ra.height, rb.height) * 0.5) continue;
       const gap = ra.left >= rb.left ? ra.left - rb.right : rb.left - ra.right;
@@ -198,10 +220,19 @@ export function measureSpacing() {
   for (const f of filled) {
     const rf = rect(f);
     if (rf.width < 120 || rf.height < 48 || inTable(f)) continue;
+    // A box that scrolls its content sideways (code, a wide table) runs its
+    // text to the edge by design; so does a map with its own controls.
+    if (f.scrollWidth > f.clientWidth + 1 || f.querySelector('table') || f.classList.contains('leaflet-container')) continue;
     for (const t of texts) {
       if (!f.contains(t) || t === f) continue;
       const nearestFill = filled.find((g) => g !== f && f.contains(g) && g.contains(t));
       if (nearestFill) continue;
+      // Text pinned over the surface (a badge, an attribution) is an overlay.
+      let overlay = false;
+      for (let n = t; n && n !== f; n = n.parentElement) {
+        if (getComputedStyle(n).position === 'absolute') { overlay = true; break; }
+      }
+      if (overlay) continue;
       const rt = rect(t);
       const range = document.createRange();
       range.selectNodeContents(t);
@@ -249,6 +280,16 @@ const CASES = [
     '<div style="padding:16px;width:360px"><div style="background:#212225;border-radius:14px;padding:16px;height:60px">A</div><div style="background:#26272b;border-radius:14px;padding:16px;height:60px">B</div></div>'],
   ['a fixed menu over a page button is not touching it', null,
     '<div style="padding:16px;height:900px"><button style="margin-top:560px;padding:10px">Lagos</button></div><nav style="position:fixed;left:0;right:0;top:584px;height:60px"><a href="#" style="color:#eee">Teams</a></nav>'],
+  ['a button over the edge of a code block is caught', 'overlapping',
+    '<div style="position:relative;padding:16px;width:340px"><pre style="margin:28px 0 0;padding:12px;background:#14141a"><code>curl https://api.example.co/api/v1/whoami/ -H Authorization</code></pre><button style="position:absolute;top:16px;right:16px;height:44px">Copy</button></div>'],
+  ['content clipped inside a collapsed panel is not measured', null,
+    '<div style="padding:16px;width:340px"><div style="max-height:0;overflow:hidden"><span>Nigeria</span><button style="display:block;margin-top:-6px;padding:10px">Follow</button></div></div>'],
+  ['an info mark inside a label row with its hint under it passes', null,
+    '<div style="padding:16px;width:340px"><span style="display:block">Open to join <button style="padding:2px;height:20px">i</button></span><span style="display:block;margin-top:2px">Anyone can request to join.</span></div>'],
+  ['steps sharing one filled track pass', null,
+    '<div style="padding:16px"><div style="display:flex;background:#2a2b30;border-radius:10px;width:360px"><button style="flex:1;padding:10px;background:#e11">1 Basic</button><button style="flex:1;padding:10px;background:#2a2b30">2 Format</button></div></div>'],
+  ['code that scrolls sideways is not cramped', null,
+    '<div style="padding:16px"><pre style="width:260px;overflow-x:auto;background:#14141a;padding:12px;height:60px"><code>const verifier = base64url(randomBytes(32)); const challenge = sha256(verifier);</code></pre></div>'],
   ['zebra table rows are meant to touch', null,
     '<div style="padding:16px"><table style="border-collapse:collapse;width:300px"><tr style="background:#2a2b30"><td style="padding:10px">Row one</td></tr><tr style="background:#33343a"><td style="padding:10px">Row two</td></tr></table></div>'],
 ];

@@ -451,15 +451,18 @@
 }
 
 /* ─── Mobile-first row layout (cards) ─── */
+/* The rank pill sits just left of the expand button, both on the first line.
+   The button is 44px on a phone (the tap floor in globals.css), and at the old
+   spot it covered the pill (spacing pass, inbox 629). */
 .colRank {
   position: absolute;
   top: 0.85rem;
-  right: 1rem;
+  right: calc(0.85rem + 44px + 0.5rem);
 }
 
 .colName {
   grid-column: 1 / -1;
-  padding-right: 4rem; /* leave room for absolute rank pill + expand btn */
+  padding-right: 7.5rem; /* room for the rank pill and the 44px expand button */
 }
 
 .colRegion,
@@ -718,7 +721,7 @@
 /* ─── Mobile expand button + detail ─── */
 .mobileExpandBtn {
   position: absolute;
-  bottom: 0.6rem;
+  top: calc(0.85rem + 10px - 22px);
   right: 0.85rem;
   background-color: rgba(255, 255, 255, 0.06);
 
