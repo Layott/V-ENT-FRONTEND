@@ -662,6 +662,9 @@ const CommunityInner = () => {
     country: '',
     status: ''
   });
+  // Whether a filter narrows the challenge list: with none set, an empty list
+  // is not "no match for your filters" (inbox 629, check-empty-blame).
+  const scrimFiltersSet = Boolean(scrimFilters.game || scrimFilters.country || scrimFilters.status);
   const [myTeams, setMyTeams] = useState([]);
   const [acceptFor, setAcceptFor] = useState(null); // scrim id awaiting a team choice
   const [scrimError, setScrimError] = useState('');
@@ -1184,7 +1187,7 @@ const CommunityInner = () => {
               }}>{tt("ui.action.97c8", "Action")}</div>
                 </div>
 
-                {scrimsLoading ? <p className={styles.stateText}>{tt("ui.loading.challenges.5a29", "Loading challenges...")}</p> : loadError ? <ErrorState message={loadError} onRetry={loadScrims} /> : scrims.length === 0 ? <p className={styles.stateText}>{scrimFilters.status === 'past' ? tt("ui.no.past.matches.9c04", "No matches have been played and agreed yet.") : tt("ui.no.challenges.match.filters.75cc", "No challenges match your filters.")}</p> : scrims.map(scrim => {
+                {scrimsLoading ? <p className={styles.stateText}>{tt("ui.loading.challenges.5a29", "Loading challenges...")}</p> : loadError ? <ErrorState message={loadError} onRetry={loadScrims} /> : scrims.length === 0 ? <p className={styles.stateText}>{scrimFilters.status === 'past' ? tt("ui.no.past.matches.9c04", "No matches have been played and agreed yet.") : scrimFiltersSet ? tt("ui.no.challenges.match.filters.75cc", "No challenges match your filters.") : tt('community.noChallengesYet', 'No open challenges yet. Post one and a team can take it.')}</p> : scrims.map(scrim => {
               const oppBlock = scrim.opponent_open_or_team_b;
               const opponent = oppBlock?.opponent;
               const isOpen = oppBlock?.open || scrim.status === 'open';

@@ -828,6 +828,7 @@ const SearchPageInner = () => {
                   <p className={styles.tabResultCount}>
                     {counts[tab]} {counts[tab] === 1 ? 'result' : 'results'}
                   </p>
+                  {/* empty-blame: a tab's results only show after a query, which is the filter */}
                   {counts[tab] === 0 ? <div className={styles.tabEmpty}>
                       {tt("ui.no.816c", "No")} {tab} {tt("ui.match.filters.try.adjusting.2733", "match your filters. Try adjusting them or broaden your query.")}
                     </div> : <div className={`${styles.cardGrid} ${styles[`grid_${tab}`] || ''}`}>
