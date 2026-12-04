@@ -56,8 +56,8 @@ const PremiumClient = () => {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body?.status !== 'success') {
-        setError(apiMessage(body, tt, tt('premium.loadFailed',
-          'We could not load the premium offer just now.')));
+        setError(apiMessage(tt, body, 'premium.loadFailed',
+          'We could not load the premium offer just now.'));
         return;
       }
       setOffer(body.data);
@@ -88,8 +88,8 @@ const PremiumClient = () => {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body?.status !== 'success') {
-        setToast(apiMessage(body, tt, tt('premium.buyFailed',
-          'That did not go through.')));
+        setToast(apiMessage(tt, body, 'premium.buyFailed',
+          'That did not go through.'));
         return;
       }
       setToast(tt('premium.bought', 'Premium is on.'));
@@ -115,8 +115,8 @@ const PremiumClient = () => {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || body?.status !== 'success') {
-        setToast(apiMessage(body, tt, tt('premium.interestFailed',
-          'We could not record that just now.')));
+        setToast(apiMessage(tt, body, 'premium.interestFailed',
+          'We could not record that just now.'));
         return;
       }
       setToast(tt('premium.interestNoted',

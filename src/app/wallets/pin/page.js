@@ -14,9 +14,7 @@ import pinStyles from './pin.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import BackLink from '@/components/back-link/BackLink';
-
-// Keep only digits, cap at 4.
-const clean4 = val => val.replace(/\D/g, '').slice(0, 4);
+import { loadPinStatus, pinDigits as clean4, pinProblem, savePin } from '@/lib/walletPin';
 const PinPage = () => {
   const tx = useTx();
   const tt = useT();
@@ -35,12 +33,6 @@ const PinPage = () => {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
   const [submitting, setSubmitting] = useState(false);
-  const authHeaders = () => ({
-    'Content-Type': 'application/json',
-    ...(token ? {
-      Authorization: `Bearer ${token}`
-    } : {})
-  });
 
   // Load balance → has_pin (only once the token exists).
   useEffect(() => {
@@ -48,22 +40,13 @@ const PinPage = () => {
     let cancelled = false;
     (async () => {
       setLoading(true);
-      try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/wallet/balance/`, {
-          headers: authHeaders()
-        });
-        const data = await res.json();
-        if (!cancelled && data?.status === 'success') {
-          setHasPin(Boolean(data.data?.has_pin));
-        } else if (!cancelled) {
-          setError(apiMessage(tt, data, "api.couldNotLoadYourWallet", "Could not load your wallet."));
-        }
-      } catch (err) {
-        console.error('Balance fetch error:', err);
-        if (!cancelled) setError(tt("msg.networkErrorWhileLoadingYour", "Network error while loading your wallet."));
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
+      // Asked of the wallet through the one helper every PIN screen uses
+      // (src/lib/walletPin.js, inbox 636).
+      const answer = await loadPinStatus(token);
+      if (cancelled) return;
+      if (answer === null) setError(tt("api.couldNotLoadYourWallet", "Could not load your wallet."));
+      else setHasPin(answer);
+      setLoading(false);
     })();
     return () => {
       cancelled = true;
@@ -76,44 +59,26 @@ const PinPage = () => {
     setError('');
     setSuccess('');
 
-    // Client validation before hitting the backend.
-    if (changing && currentPin.length !== 4) {
-      setError(tt("msg.enterYourCurrentDigitPin", "Enter your current 4-digit PIN."));
-      return;
-    }
-    if (newPin.length !== 4) {
-      setError(tt("msg.pinMustBeExactlyDigits", "PIN must be exactly 4 digits."));
-      return;
-    }
-    if (confirmPin.length !== 4 || newPin !== confirmPin) {
-      setError(tt("msg.newPinAndConfirmationDo", "New PIN and confirmation do not match."));
-      return;
-    }
-    if (changing && currentPin === newPin) {
-      setError(tt("msg.yourNewPinMustBe", "Your new PIN must be different from your current PIN."));
+    // Client validation before hitting the backend: the same rule settings
+    // and onboarding use.
+    const wrong = pinProblem(tt, { changing, currentPin, newPin, confirmPin });
+    if (wrong) {
+      setError(wrong);
       return;
     }
     setSubmitting(true);
-    const payload = changing ? {
-      new_pin: newPin,
-      current_pin: currentPin
-    } : {
-      new_pin: newPin
-    };
     try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/wallet/pin/set/`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify(payload)
+      const data = await savePin(token, {
+        newPin,
+        currentPin: changing ? currentPin : ''
       });
-      const data = await res.json();
       if (data?.status !== 'success') {
         setError(apiMessage(tt, data, "api.couldNotUpdateYourWallet", "Could not update your wallet PIN."));
         setSubmitting(false);
         return;
       }
       // Success → clear fields and flip to change-mode.
-      setSuccess('Wallet PIN updated.');
+      setSuccess(changing ? tt('walletPin.changed', 'Wallet PIN changed.') : tt('walletPin.saved', 'Wallet PIN saved.'));
       setCurrentPin('');
       setNewPin('');
       setConfirmPin('');

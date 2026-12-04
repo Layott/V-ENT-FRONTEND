@@ -2,3 +2,21 @@
 .problem {
   color: #ff8a80;
 }
+
+/* The saved date and its Change button on one row; the button drops under the
+   date when the row is too narrow (inbox 634). */
+.savedRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.6rem 1rem;
+  margin-top: 0.7rem;
+}
+
+.savedDate {
+  margin: 0;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: var(--fw-medium, 500);
+}

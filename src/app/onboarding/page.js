@@ -12,6 +12,7 @@ import useGames from '@/hooks/useGames';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { COUNTRIES } from '@/constants/countries';
+import { pinProblem, savePin } from '@/lib/walletPin';
 import { apiMessage } from '@/lib/apiMessage';
 const STEPS = [{
   id: 'profile',
@@ -99,19 +100,23 @@ const OnboardingContent = () => {
       goNext();
       return;
     }
-    if (!/^\d{4}$/.test(pin)) {
-      setProblem(tt("msg.pinMustBeExactlyDigits", "PIN must be exactly 4 digits."));
-      return;
-    }
-    if (pin !== pinConfirm) {
-      setProblem(tt("msg.newPinAndConfirmationDo", "New PIN and confirmation do not match."));
+    // One rule and one door for the PIN, shared with settings and /wallets/pin
+    // (src/lib/walletPin.js, inbox 636).
+    const wrong = pinProblem(tt, {
+      changing: false,
+      newPin: pin,
+      confirmPin: pinConfirm
+    });
+    if (wrong) {
+      setProblem(wrong);
       return;
     }
     setSaving(true);
     try {
-      await call('/auth/wallet/pin/set/', {
-        new_pin: pin
+      const saved = await savePin(token, {
+        newPin: pin
       });
+      if (saved?.status !== 'success') throw saved;
       setPinSaved(true);
       setPin('');
       setPinConfirm('');

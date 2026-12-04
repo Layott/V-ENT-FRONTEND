@@ -10,6 +10,8 @@ import styles from './PaymentsPanel.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import { apiMessage } from '@/lib/apiMessage';
+import { loadPinStatus, pinDigits, pinProblem, savePin } from '@/lib/walletPin';
 const METHODS = [{
   v: 'wallet',
   label: 'V-ENT Wallet (VC)'
@@ -48,15 +50,32 @@ const PaymentsPanel = ({
   // The card whose Remove has been pressed once.
   const [removingCard, setRemovingCard] = useState(null);
   const [showPinModal, setShowPinModal] = useState(false);
+  const [currentPin, setCurrentPin] = useState('');
   const [pinValue, setPinValue] = useState('');
   const [confirmPin, setConfirmPin] = useState('');
-  const [hasPin, setHasPin] = useState(!!payments.wallet_pin_set);
+  const [pinError, setPinError] = useState('');
+  const [pinBusy, setPinBusy] = useState(false);
+  // Whether the wallet has a PIN, asked of the wallet itself (inbox 636).
+  // This read a `wallet_pin_set` flag out of the settings blob, which the PIN
+  // never touched: Save wrote the flag, sent no PIN, and the reload said
+  // "No PIN set yet". Null until the wallet answers.
+  const [hasPin, setHasPin] = useState(null);
   useEffect(() => {
     setDefaultMethod(payments.default_method || 'wallet');
     setSavedCards(payments.saved_cards || []);
     setSavedBanks(payments.saved_banks || []);
-    setHasPin(!!payments.wallet_pin_set);
   }, [payments]);
+  const pinToken = session?.user?.sessionToken;
+  useEffect(() => {
+    if (!pinToken) return undefined;
+    let cancelled = false;
+    loadPinStatus(pinToken).then(answer => {
+      if (!cancelled) setHasPin(answer);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pinToken]);
   const persist = async next => {
     await onSave?.(next);
   };
@@ -138,23 +157,44 @@ const PaymentsPanel = ({
   const startCardTopUp = () => {
     router.push('/wallets/topup?save_card=1');
   };
-  const submitPin = async e => {
-    e.preventDefault();
-    if (pinValue.length !== 4 || !/^\d{4}$/.test(pinValue)) {
-      return showToast?.('PIN must be exactly 4 digits', 'error');
-    }
-    if (pinValue !== confirmPin) {
-      return showToast?.('PINs do not match', 'error');
-    }
-    await persist({
-      ...payments,
-      wallet_pin_set: true
-    });
-    setHasPin(true);
+  const closePinModal = () => {
     setShowPinModal(false);
+    setCurrentPin('');
     setPinValue('');
     setConfirmPin('');
-    showToast?.('Wallet PIN saved');
+    setPinError('');
+  };
+  // The PIN goes to the wallet, the one place it is kept and the one every
+  // send, withdrawal and coin payment checks (wallets.check_pin).
+  const submitPin = async e => {
+    e.preventDefault();
+    const changing = hasPin === true;
+    const problem = pinProblem(tt, {
+      changing,
+      currentPin,
+      newPin: pinValue,
+      confirmPin
+    });
+    if (problem) {
+      setPinError(problem);
+      return;
+    }
+    setPinBusy(true);
+    setPinError('');
+    const body = await savePin(pinToken, {
+      newPin: pinValue,
+      currentPin: changing ? currentPin : ''
+    });
+    setPinBusy(false);
+    if (body?.status !== 'success') {
+      setPinError(apiMessage(tt, body, 'walletPin.saveFailed', 'Your wallet PIN was not saved. Try again.'));
+      return;
+    }
+    // Read back from the wallet rather than assumed, so the card says what
+    // the server holds.
+    setHasPin((await loadPinStatus(pinToken)) ?? true);
+    closePinModal();
+    showToast?.(changing ? tt('walletPin.changed', 'Wallet PIN changed.') : tt('walletPin.saved', 'Wallet PIN saved.'));
   };
   return <div className={shared.formStack}>
       {/* Default payment method */}
@@ -262,19 +302,21 @@ const PaymentsPanel = ({
 
         <div className={shared.toggleRow}>
           <div className={shared.toggleRowLabel}>
+            {hasPin === null ? <span className={shared.toggleRowSub}>{tt("ui.checking.pin.status.40ca", "Checking your PIN status.")}</span> : <>
             <span className={shared.toggleRowTitle}>
               {hasPin ? tx("PIN is set") : tx("No PIN set yet")}{' '}
               <span className={`${shared.verifyBadge} ${hasPin ? shared.verifyBadgeOk : shared.verifyBadgeWarn}`}>
-                {hasPin ? 'Active' : 'Required'}
+                {hasPin ? tt('walletPin.active', 'Active') : tt('walletPin.required', 'Required')}
               </span>
             </span>
             <span className={shared.toggleRowSub}>
               {hasPin ? tx("You can change your PIN at any time.") : tx("You will not be able to send or withdraw VC until you set a PIN.")}
             </span>
+            </>}
           </div>
-          <button type="button" className={`${shared.btn} ${shared.btnSm} ${hasPin ? shared.ghostBTN : 'quietBTN'}`} onClick={() => setShowPinModal(true)}>
+          {hasPin !== null && <button type="button" className={`${shared.btn} ${shared.btnSm} ${hasPin ? shared.ghostBTN : 'quietBTN'}`} onClick={() => setShowPinModal(true)}>
             {hasPin ? tx("Change PIN") : tx("Set PIN")}
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -296,7 +338,7 @@ const PaymentsPanel = ({
           </div>
         </div>}
 
-      {showPinModal && <div className={shared.modalBackdrop} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && (setShowPinModal(false))}>
+      {showPinModal && <div className={shared.modalBackdrop} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && closePinModal()}>
           <div className={shared.modal} onClick={e => e.stopPropagation()}>
             <h3 className={shared.modalTitle}>{hasPin ? tx("Change wallet PIN") : tx("Set wallet PIN")}</h3>
             <p className={shared.modalSub}>
@@ -304,21 +346,27 @@ const PaymentsPanel = ({
             </p>
 
             <form onSubmit={submitPin}>
+              {hasPin && <div className={shared.formGroup}>
+                <label className={shared.formLabel} htmlFor="curpin"><span className="fieldLabelRow">{tt("ui.current.pin.91fe", "Current PIN")} <InfoTip id="currentPin" /></span></label>
+                <input id="curpin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} className={shared.formInput} value={currentPin} onChange={e => { setCurrentPin(pinDigits(e.target.value)); setPinError(''); }} placeholder="••••" />
+              </div>}
               <div className={shared.formGroup}>
                 <label className={shared.formLabel} htmlFor="pin"><span className="fieldLabelRow">{tt("ui.new.pin.bd54", "New PIN")} <InfoTip id="walletPin" /></span></label>
-                <input id="pin" type="password" inputMode="numeric" maxLength={4} className={shared.formInput} value={pinValue} onChange={e => setPinValue(e.target.value.replace(/\D/g, ''))} placeholder="••••" />
+                <input id="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} className={shared.formInput} value={pinValue} onChange={e => { setPinValue(pinDigits(e.target.value)); setPinError(''); }} placeholder="••••" />
               </div>
               <div className={shared.formGroup}>
                 <label className={shared.formLabel} htmlFor="cpin"><span className="fieldLabelRow">{tt("ui.confirm.pin.96b3", "Confirm PIN")} <InfoTip id="confirmPin" /></span></label>
-                <input id="cpin" type="password" inputMode="numeric" maxLength={4} className={shared.formInput} value={confirmPin} onChange={e => setConfirmPin(e.target.value.replace(/\D/g, ''))} placeholder="••••" />
+                <input id="cpin" type="password" inputMode="numeric" autoComplete="off" maxLength={4} className={shared.formInput} value={confirmPin} onChange={e => { setConfirmPin(pinDigits(e.target.value)); setPinError(''); }} placeholder="••••" />
               </div>
 
+              {pinError && <p className={styles.pinError} role="alert">{pinError}</p>}
+
               <div className={shared.modalActions}>
-                <button type="button" className={`${shared.btn} ${shared.ghostBTN}`} onClick={() => setShowPinModal(false)}>
+                <button type="button" className={`${shared.btn} ${shared.ghostBTN}`} onClick={closePinModal}>
                   {tt("ui.cancel.77df", "Cancel")}
                 </button>
-                <button type="submit" className={`${shared.btn} ${'redBTN'}`}>
-                  {hasPin ? tx("Update PIN") : tx("Set PIN")}
+                <button type="submit" className={`${shared.btn} ${'redBTN'}`} disabled={pinBusy}>
+                  {pinBusy ? tx("Saving…") : hasPin ? tx("Update PIN") : tx("Set PIN")}
                 </button>
               </div>
             </form>
