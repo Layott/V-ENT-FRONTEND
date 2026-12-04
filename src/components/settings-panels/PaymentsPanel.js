@@ -79,13 +79,13 @@ const PaymentsPanel = ({
   const persist = async next => {
     await onSave?.(next);
   };
+  // Only what the payments settings own. Cards live on SavedCard rows and were
+  // resent with every save, which the server dropped quietly; it now refuses a
+  // name it does not own (inbox 636), so the save sends the one field it sets.
   const setMethod = async v => {
     setDefaultMethod(v);
     await persist({
-      ...payments,
-      default_method: v,
-      saved_cards: savedCards,
-      saved_banks: savedBanks
+      default_method: v
     });
   };
   // The default card lives on the server, on the SavedCard row, because it is

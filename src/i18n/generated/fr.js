@@ -13932,6 +13932,11 @@ const table = {
  "entrant.notNow": "Pas maintenant",
  "entrant.added": "{who} est inscrit.",
  "entrant.addedNew": "{who} est inscrit, avec un nouveau compte qu'il pourra récupérer avec son e-mail.",
- "entrant.alreadyIn": "{who} était déjà inscrit."
+ "entrant.alreadyIn": "{who} était déjà inscrit.",
+ "api.PIN_NEEDED": "Saisissez le code PIN de votre portefeuille pour payer.",
+ "api.TOPUP_ORGANISER_ONLY": "Seul l'organisateur peut compléter la cagnotte depuis son propre portefeuille.",
+ "premium.pinDetail": "{coins} VENT COINS de votre portefeuille pour premium.",
+ "billing.pinDetail": "Le premier paiement, {price}, est prélevé sur votre portefeuille.",
+ "prizes.pinDetail": "{wallet} VC de votre portefeuille complètent la cagnotte."
 };
 export default table;

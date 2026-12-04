@@ -13932,6 +13932,11 @@ const table = {
  "entrant.notNow": "Agora não",
  "entrant.added": "{who} está inscrito.",
  "entrant.addedNew": "{who} está inscrito, com uma conta nova que pode assumir com o seu e-mail.",
- "entrant.alreadyIn": "{who} já estava inscrito."
+ "entrant.alreadyIn": "{who} já estava inscrito.",
+ "api.PIN_NEEDED": "Introduza o PIN da sua carteira para pagar.",
+ "api.TOPUP_ORGANISER_ONLY": "Só o organizador pode completar o prémio a partir da sua própria carteira.",
+ "premium.pinDetail": "{coins} VENT COINS da sua carteira para o premium.",
+ "billing.pinDetail": "O primeiro pagamento, {price}, sai da sua carteira.",
+ "prizes.pinDetail": "{wallet} VC da sua carteira completam o prémio."
 };
 export default table;

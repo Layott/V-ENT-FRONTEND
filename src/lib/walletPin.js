@@ -71,3 +71,14 @@ export async function savePin(token, { newPin, currentPin }) {
     return { status: 'error', code: 'NETWORK' };
   }
 }
+
+/**
+ * Whether a refusal is one the PIN prompt answers: the door wants the PIN
+ * (PIN_NEEDED, sent when none came and not counted as a wrong try), or the one
+ * typed was wrong, or the wallet is locked for a while. A screen presses
+ * without a PIN, opens the prompt on these, and presses again with it, so it
+ * never needs to know beforehand whether the wallet or a card is paying
+ * (inbox 636: Premium, a subscription's first charge, a prize top-up).
+ */
+const PIN_ASKS = ['PIN_NEEDED', 'INVALID_PIN', 'PIN_LOCKED'];
+export const asksForPin = (body) => PIN_ASKS.includes(body?.code);
