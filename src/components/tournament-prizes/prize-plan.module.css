@@ -212,8 +212,19 @@
     flex-wrap: wrap;
   }
 
+  /* On a phone the amount takes its own line under the name, lined up with
+     it. Flexing beside the name, a naira amount with its coins (B13,
+     "₦500,000 (500 VC)") ran over the name at 390. */
+  .who {
+    flex: 1 1 calc(100% - 2.75rem);
+    overflow-wrap: anywhere;
+  }
+
   .amount {
     align-items: flex-start;
+    flex-basis: 100%;
+    padding-left: 2.75rem;
+    white-space: normal;
   }
 }
 
