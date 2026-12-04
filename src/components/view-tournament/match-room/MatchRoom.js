@@ -297,7 +297,12 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
     setProblem('');
     setNote('');
     try {
-      const got = await call(reopenPath, { method: 'POST', token, body: { preview: true } });
+      let got = await call(reopenPath, { method: 'POST', token, body: { preview: true } });
+      // The next match has been played (B10): ask what one press would
+      // take back with it, and name each result before anything moves.
+      if (!got.ok && got.body?.code === 'NEXT_MATCH_ALREADY_PLAYED' && got.body?.detail?.built_on > 0) {
+        got = await call(reopenPath, { method: 'POST', token, body: { preview: true, cascade: true } });
+      }
       if (got.ok) {
         setReopenPreview(got.body.data);
         setConfirmReopen(true);
@@ -312,12 +317,24 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
     }
   };
   const reopenResult = async () => {
+    const cascade = Boolean(reopenPreview?.cascade);
+    const taken = (reopenPreview?.results_taken || []).length;
     const done = await run(
-      () => call(reopenPath, { method: 'POST', token, body: {} }),
-      tt('match.reopened', 'The result is off. The match can be played and recorded again.'));
+      () => call(reopenPath, { method: 'POST', token, body: { cascade } }),
+      cascade
+        ? tt('match.reopenedMany', '{n} results are off. Each one stays in the bracket history with who entered it.').replace('{n}', taken)
+        : tt('match.reopened', 'The result is off. The match can be played and recorded again.'));
     if (done) { setConfirmReopen(false); setReopenPreview(null); }
   };
   const cancelReopen = () => { setConfirmReopen(false); setReopenPreview(null); };
+  // One result as the history keeps it (B10): where, who, the score.
+  const takenLine = (r) => {
+    const place = tt('match.titleRound', 'Round {r}, match {m}').replace('{r}', r.round_number).replace('{m}', r.match_number);
+    const score = Array.isArray(r.score) ? `${r.score[0]} - ${r.score[1]}` : '';
+    const pens = Array.isArray(r.penalties) ? ` (${r.penalties[0]} - ${r.penalties[1]})` : '';
+    const pair = r.p1 && r.p2 ? `${r.p1} ${score}${pens} ${r.p2}` : score;
+    return [place, pair].filter(Boolean).join(' · ');
+  };
   const nameOfSide = id => [match?.participant_1, match?.participant_2]
     .find(p => p?.registration_id === id)?.name || '';
 
@@ -781,7 +798,7 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
             <section className={styles.block}>
               <p className={styles.blockTitle}>{tt('match.reopenTitle', 'Take this result off')}</p>
               <p className={styles.muted}>
-                {tt('match.reopenHelp', 'The score is cleared and the match is open again. The winner comes back out of the next match, as long as that one has not been played.')}
+                {tt('match.reopenHelpAll', 'The score is cleared and the match is open again. The winner comes back out of the next match; if that one has been played, its result comes back off too, and you see every result it takes before anything changes.')}
               </p>
               {!confirmReopen ? (
                 <button type="button" className={styles.quiet} disabled={busy} onClick={previewReopen}>
@@ -789,7 +806,20 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
                 </button>
               ) : (
                 <>
-                  {reopenPreview && (
+                  {reopenPreview?.cascade && (
+                    <>
+                      <p className={styles.muted}>
+                        {tt('match.cascadeSentence', 'A later match was played from this result, so this takes back {n} results: this one and every one built on it. Each stays in the bracket history with who entered it.')
+                          .replace('{n}', (reopenPreview.results_taken || []).length)}
+                      </p>
+                      <ul className={styles.previewList}>
+                        {(reopenPreview.results_taken || []).slice(0, PREVIEW_SHOWN).map(r => (
+                          <li key={r.match} className={styles.previewRow}>{takenLine(r)}</li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                  {reopenPreview && !reopenPreview.cascade && (
                     <>
                       <p className={styles.muted}>{undoSentence(tt, reopenPreview)}</p>
                       <ul className={styles.previewList}>
@@ -806,7 +836,9 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
                   )}
                   <div className={styles.row}>
                   <button type="button" className={styles.danger} disabled={busy} onClick={reopenResult}>
-                    {tt('match.reopenConfirm', 'Yes, clear this result')}
+                    {reopenPreview?.cascade
+                      ? tt('match.reopenConfirmMany', 'Yes, take back all {n}').replace('{n}', (reopenPreview.results_taken || []).length)
+                      : tt('match.reopenConfirm', 'Yes, clear this result')}
                   </button>
                   <button type="button" className={styles.quiet} disabled={busy} onClick={cancelReopen}>
                     {tt('ui.cancel.0f8e', 'Cancel')}

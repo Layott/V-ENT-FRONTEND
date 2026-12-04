@@ -398,6 +398,17 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
                 {tt(`bracketEdit.kind.${e.kind}`, KIND_WORDS[e.kind] || e.kind)}
                 {e.stage?.label ? ` · ${stageName(tt, e.stage.label, e.stage.format)}` : ''}
               </span>
+              {/* A result taken back keeps what it was and who entered it (B10). */}
+              {e.kind === 'reopen' && e.detail?.was && (
+                <span className={styles.muted}>
+                  {tt('bracketEdit.wasResult', 'Was: Round {r}, match {m} · {a} {s} {b}')
+                    .replace('{r}', e.detail.was.round_number).replace('{m}', e.detail.was.match_number)
+                    .replace('{a}', () => e.detail.was.p1 || '').replace('{b}', () => e.detail.was.p2 || '')
+                    .replace('{s}', Array.isArray(e.detail.was.score) ? `${e.detail.was.score[0]} - ${e.detail.was.score[1]}` : '')}
+                  {e.detail.was.recorded_by ? ` · ${tt('bracketEdit.enteredBy', 'entered by @{who}').replace('{who}', () => e.detail.was.recorded_by)}` : ''}
+                  {e.detail.because ? ` · ${tt('bracketEdit.becauseEarlier', 'taken back with an earlier result')}` : ''}
+                </span>
+              )}
               <span className={styles.muted}>
                 {[e.by ? `@${e.by}` : null, formatDateTime(e.at)].filter(Boolean).join(' · ')}
               </span>
