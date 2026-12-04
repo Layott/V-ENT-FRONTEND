@@ -12964,6 +12964,8 @@ const table = {
  "invite.role.member": "Member",
  "invite.what.organization": "join the organisation {name}",
  "invite.what.tournament": "help run the tournament {name}",
+ "tournaments.noneYet": "No tournaments here yet",
+ "tournaments.noneYetSub": "When an organiser publishes one, it shows here. You can also run your own.",
  "home.noMatchesYet": "No matches scheduled yet. Register for a tournament and your matches show here.",
  "home.findTournament": "Find a tournament",
  "signup.signedInAs": "Signed in as @{name}. To make a different account, sign out first.",

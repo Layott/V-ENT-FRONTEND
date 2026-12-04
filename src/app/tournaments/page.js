@@ -237,6 +237,10 @@ const TournamentsContent = () => {
     return tournaments.slice(0, 3);
   }, [rawData, tournaments]);
   const isFeaturedTab = tab === 'featured';
+  // Whether anything narrows the list. With nothing set, an empty list is
+  // not "no match for your filters" (design review, inbox 629).
+  const filtersSet = Boolean(search || dateFrom || dateTo || prizeMin || prizeMax
+    || game !== 'All Games' || format !== 'All Formats' || entryType !== 'All Entries');
   const clearFilters = () => {
     setSearch('');
     setGame('All Games');
@@ -354,9 +358,14 @@ const TournamentsContent = () => {
               <button className={`${styles.primaryBtn} quietBTN`} onClick={handleRetry}>{tt("ui.retry.9f5c", "Retry")}</button>
             </div> : filtered.length === 0 ? <div className={styles.emptyState}>
               <LuTrophy className={styles.emptyIcon} />
-              <p className={styles.emptyTitle}>{tt("ui.no.tournaments.match.filters.b99b", "No tournaments match your filters")}</p>
-              <p className={styles.emptySub}>{tt("ui.try.clearing.some.filters.833a", "Try clearing some filters or check back later.")}</p>
-              <button className={`${styles.primaryBtn} quietBTN`} onClick={clearFilters}>{tt("ui.clear.filters.381c", "Clear Filters")}</button>
+              {filtersSet ? <>
+                <p className={styles.emptyTitle}>{tt("ui.no.tournaments.match.filters.b99b", "No tournaments match your filters")}</p>
+                <p className={styles.emptySub}>{tt("ui.try.clearing.some.filters.833a", "Try clearing some filters or check back later.")}</p>
+                <button className={`${styles.primaryBtn} quietBTN`} onClick={clearFilters}>{tt("ui.clear.filters.381c", "Clear Filters")}</button>
+              </> : <>
+                <p className={styles.emptyTitle}>{tt('tournaments.noneYet', 'No tournaments here yet')}</p>
+                <p className={styles.emptySub}>{tt('tournaments.noneYetSub', 'When an organiser publishes one, it shows here. You can also run your own.')}</p>
+              </>}
             </div> : tab === 'by_game' && grouped ? Object.entries(grouped).map(([gameName, list]) => <div key={gameName} className={styles.gameGroup}>
                 <h2 className={styles.gameGroupTitle}>{gameName}<span className={styles.gameGroupCount}>{list.length}</span></h2>
                 <div className={styles.cardGrid}>
