@@ -22,6 +22,7 @@
 // under time pressure, and hunting for them while a stream is starting is the
 // worst minute of the day.
 
+import OnAirPicker from './OnAirPicker';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useT } from '@/i18n/LanguageProvider';
@@ -648,6 +649,12 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
                   {tt('studio.end', 'End broadcast')}
                 </button>}
           </div>
+
+          {/* What is on air (B7): the scorebar and the versus card read it. */}
+          {kind === 'tournament' && live && (
+            <OnAirPicker tournamentRef={ref} sessionId={live.id} token={token}
+                         setting={live.on_air_setting} onChanged={() => load(true)} />
+          )}
 
           {/* The sections. Filled chips with `aria-pressed`, the same shape
               every other tab strip on this platform uses, rather than an

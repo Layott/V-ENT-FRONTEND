@@ -1927,3 +1927,11 @@
   object-fit: contain;
   display: block;
 }
+
+/* Penalties under the live score (B7), when the match went to a shoot-out. */
+.sbPens {
+  font-size: 14px;
+  font-weight: 600;
+  opacity: 0.85;
+  white-space: nowrap;
+}

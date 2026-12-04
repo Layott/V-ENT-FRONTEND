@@ -142,6 +142,11 @@ export async function prepare(template, params, assets = []) {
   const pictureFor = async (value) => {
     if (value === 'none') return null;
     if (!value || value === 'default') return loadImage(DEFAULT_LOGO);
+    // A picture by address: the on-air match's player photos and team badges
+    // (B7) arrive as media URLs, not as library assets.
+    if (/^(https?:)?\/\//.test(String(value)) || String(value).startsWith('/media/')) {
+      return loadImage(String(value));
+    }
     const a = byId.get(String(value));
     return a && a.kind === 'image' ? loadImage(a.url) : null;
   };

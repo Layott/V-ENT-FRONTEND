@@ -1,0 +1,104 @@
+/* On air (B7). A filled surface one step up, filled chips with aria-pressed,
+   no strokes, nothing moves. Radius 12 on the surface, 10 on a control, 8 on a
+   chip; every control 44px tall. */
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin: 0 0 1rem;
+  padding: 0.9rem 1rem;
+  border-radius: 12px;
+  background-color: #2a2b30;
+}
+
+.title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: var(--fw-bold);
+  color: var(--primary-bg);
+}
+
+.sub {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.88rem;
+  line-height: 1.45;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip,
+.chipOn {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.chip {
+  background-color: #33343a;
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+}
+
+.chip:hover {
+  background-color: #3d3e45;
+  color: var(--primary-bg);
+}
+
+.chipOn {
+  background-color: rgba(76, 175, 80, 0.22);
+  color: var(--v-ent-grn, #4caf50);
+  font-weight: var(--fw-semi-bold);
+}
+
+.chip:disabled,
+.chipOn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.chip:focus-visible,
+.chipOn:focus-visible,
+.select:focus-visible {
+  outline: 2px solid var(--primary-bg);
+  outline-offset: 2px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  max-width: 520px;
+}
+
+.label {
+  font-size: 0.84rem;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+}
+
+.select {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #33343a;
+  color: var(--primary-bg);
+  font: inherit;
+}
+
+.problem {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background-color: rgba(237, 28, 36, 0.14);
+  color: #ffb4b7;
+}
