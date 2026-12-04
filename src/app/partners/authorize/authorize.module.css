@@ -69,6 +69,9 @@
   margin-top: 22px;
 }
 
+/* The way back sat on the button above it (spacing walk, inbox 629). */
+.actions + [data-backlink] { margin-top: 1rem; }
+
 .primary {
   background: #d4af37;
   color: #131316;

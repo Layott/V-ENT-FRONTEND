@@ -124,9 +124,13 @@
 
 /* ------------------------------------------------------------------- code */
 
+/* A band at the top of every block holds its label and its Copy button, and
+   the code starts under it. The button sat over the block's top edge at
+   390px (spacing walk, inbox 629), with or without a label. */
 .codeWrap {
   position: relative;
   margin: 1rem 0 1.25rem;
+  padding-top: 2.25rem;
 }
 
 .codeLabel {
@@ -136,7 +140,12 @@
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--ink-40, rgba(255, 255, 255, 0.4));
-  margin-bottom: 0.4rem;
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
 }
 
 .code {
@@ -157,7 +166,10 @@
   position: absolute;
   top: 0;
   right: 0;
-  padding: 0.3rem 0.7rem;
+  height: 1.75rem;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 0.7rem;
   border-radius: 8px;
   background: rgba(255, 255, 255, 0.08);
   color: var(--ink-75, rgba(255, 255, 255, 0.75));

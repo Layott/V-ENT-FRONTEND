@@ -135,9 +135,13 @@ export function measureSpacing() {
   // touching: a sentence and a control stacked with no room between them.
   for (const c of controls) {
     if (floating(c) && !c.closest('[role="dialog"]')) continue;
+    const cPinned = floating(c);
     const rc = seen(c);
     for (const t of texts) {
       if (related(c, t)) continue;
+      // Fixed chrome (the bottom menu) drawn over a page control is a layer,
+      // not a neighbour (calibration, 4 December 2026, /search at 390).
+      if (floating(t) !== cPinned) continue;
       const rt = glyphs(t);
       if (xOverlap(rc, rt) < Math.min(rc.width, rt.width) * 0.3) continue;
       const gap = rt.top >= rc.top ? rt.top - rc.bottom : rc.top - rt.bottom;
@@ -174,6 +178,13 @@ export function measureSpacing() {
     for (let j = i + 1; j < filled.length; j += 1) {
       const a = filled[i]; const b = filled[j];
       if (related(a, b) || (inTable(a) && inTable(b)) || pinned(a) || pinned(b)) continue;
+      // Square rows of one list with alternating fills are a zebra list and
+      // touch by design (/pricing). Same-fill strips that touch (the tournament
+      // page's check-in and Part of) and rounded cards still need room.
+      const square = (el) => parseFloat(getComputedStyle(el).borderTopLeftRadius) === 0;
+      const zebra = a.parentElement === b.parentElement && square(a) && square(b)
+        && getComputedStyle(a).backgroundColor !== getComputedStyle(b).backgroundColor;
+      if (zebra) continue;
       const ra = rect(a); const rb = rect(b);
       const stacked = xOverlap(ra, rb) > Math.min(ra.width, rb.width) * 0.5;
       const sideBySide = yOverlap(ra, rb) > Math.min(ra.height, rb.height) * 0.5;
@@ -219,7 +230,7 @@ const CASES = [
   ['two buttons with a gap pass', null,
     '<div style="background:#212225;padding:16px;width:360px;display:flex;gap:8px"><button style="padding:10px">One</button><button style="padding:10px">Two</button></div>'],
   ['filled panels butted are caught', 'butted',
-    '<div style="padding:16px"><div style="background:#2a2b30;height:60px;width:300px;padding:12px">A</div><div style="background:#33343a;height:60px;width:300px;padding:12px">B</div></div>'],
+    '<div style="padding:16px"><div style="background:#26272b;height:60px;width:300px;padding:12px">Check-in</div><div style="background:#26272b;height:60px;width:300px;padding:12px">Part of</div></div>'],
   ['filled panels with a gap pass', null,
     '<div style="padding:16px;display:flex;flex-direction:column;gap:12px"><div style="background:#2a2b30;height:60px;width:300px;padding:12px">A</div><div style="background:#33343a;height:60px;width:300px;padding:12px">B</div></div>'],
   ['a filled surface with no inner padding is caught', 'cramped',
@@ -232,6 +243,12 @@ const CASES = [
     '<div style="background:#212225;padding:16px;width:360px"><p style="margin:0;padding:0">You are already signed in.</p><a href="#" role="button" style="display:block;background:#e11;padding:10px;color:#fff">Go home</a></div>'],
   ['a dialog drawn over a page is not touching the page', null,
     '<div style="padding:16px"><input style="display:block;width:300px;height:40px" placeholder="Search"></div><div role="dialog" style="position:fixed;left:16px;top:16px;width:320px;background:#1b1c1f;padding:16px"><p style="margin:0 0 12px">What is this page?</p><button style="padding:10px">Close</button></div>'],
+  ['square rows of one list touch by design', null,
+    '<div style="padding:16px;width:360px"><div style="border-radius:12px;overflow:hidden"><div style="background:#212225;padding:12px">01 Hosting</div><div style="background:#26272b;padding:12px">02 Studio</div></div></div>'],
+  ['rounded cards that touch are still caught', 'butted',
+    '<div style="padding:16px;width:360px"><div style="background:#212225;border-radius:14px;padding:16px;height:60px">A</div><div style="background:#26272b;border-radius:14px;padding:16px;height:60px">B</div></div>'],
+  ['a fixed menu over a page button is not touching it', null,
+    '<div style="padding:16px;height:900px"><button style="margin-top:560px;padding:10px">Lagos</button></div><nav style="position:fixed;left:0;right:0;top:584px;height:60px"><a href="#" style="color:#eee">Teams</a></nav>'],
   ['zebra table rows are meant to touch', null,
     '<div style="padding:16px"><table style="border-collapse:collapse;width:300px"><tr style="background:#2a2b30"><td style="padding:10px">Row one</td></tr><tr style="background:#33343a"><td style="padding:10px">Row two</td></tr></table></div>'],
 ];
