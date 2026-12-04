@@ -9,7 +9,6 @@
   background-color: var(--overlay-gray, #212225);
   border-radius: 14px;
   padding: 1rem 1.1rem;
-  margin-bottom: 1rem;
 }
 
 .label {

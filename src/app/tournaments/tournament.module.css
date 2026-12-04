@@ -723,6 +723,10 @@
   .featuredRow > :last-child:nth-child(3n+1) { grid-column: span 6; }
   .featuredRow > :nth-last-child(2):nth-child(3n+1),
   .featuredRow > :last-child:nth-child(3n+2) { grid-column: span 3; }
+  /* Exactly four: two by two, not a row of three and one stretched under it
+     (design review, inbox 629). */
+  .featuredRow > :first-child:nth-last-child(4),
+  .featuredRow > :first-child:nth-last-child(4) ~ * { grid-column: span 3; }
   .cardGrid { grid-template-columns: repeat(3, 1fr); }
 }
 

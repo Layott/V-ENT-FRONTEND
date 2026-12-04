@@ -30,6 +30,7 @@ import Tag from '@/components/tag/Tag';
 import { eventTypeLabel } from '@/lib/labels';
 import { plural } from '@/lib/plural';
 import { fuzzyMatches } from '@/lib/fuzzy';
+import { formatNumber } from '@/lib/datetime';
 const TABS = [{
   id: 'all',
   label: 'All'
@@ -370,9 +371,11 @@ const EventsListingContent = () => {
                         </div>
                         <div className={styles.featuredFooter}>
                           <span className={styles.priceLabel}>{tx(tier.label)}</span>
-                          <span className={styles.attendingChip}>
-                            <FaUsers /> {e.attendees_count?.toLocaleString() || 0} {tt("ui.attending.5ae7", "attending")}
-                          </span>
+                          {/* A count of nobody is noise; it shows once somebody is
+                              going (design review, inbox 629). */}
+                          {Number(e.attendees_count) > 0 && <span className={styles.attendingChip}>
+                            <FaUsers /> {formatNumber(e.attendees_count)} {tt("ui.attending.5ae7", "attending")}
+                          </span>}
                         </div>
                       </div>
                     </Link>;
@@ -491,9 +494,9 @@ const EventsListingContent = () => {
                         </div>
                         <div className={styles.cardFooter}>
                           <span className={styles.priceLabel}>{tx(tier.label)}</span>
-                          <span className={styles.attendingChip}>
-                            <FaUsers /> {e.attendees_count?.toLocaleString() || 0}
-                          </span>
+                          {Number(e.attendees_count) > 0 && <span className={styles.attendingChip}>
+                            <FaUsers /> {formatNumber(e.attendees_count)} {tt("ui.attending.5ae7", "attending")}
+                          </span>}
                         </div>
                       </div>
                     </Link>;

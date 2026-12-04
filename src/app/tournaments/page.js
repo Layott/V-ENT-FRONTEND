@@ -1,6 +1,6 @@
 'use client';
 
-import { appLocale } from '@/lib/appLocale';
+import { formatDate } from '@/lib/datetime';
 import { formatLabel, FORMAT_KEYS } from '@/lib/formatLabel';
 import { apiMessage } from '@/lib/apiMessage';
 import { useState, useEffect, useMemo, Suspense } from 'react';
@@ -71,12 +71,8 @@ const TAB_STATUS_HINT = {
   live: 'in_progress',
   completed: 'completed'
 };
-const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric'
-}) : '-';
-const formatDateRange = (s, e) => `${formatDate(s)} - ${formatDate(e)}`;
+// Dates and ranges are the timing model's (src/lib/datetime.js): one date for
+// a one-day tournament, in the reader's chosen format (design review, 629).
 const TournamentsContent = () => {
   const tx = useTx();
   const tt = useT();

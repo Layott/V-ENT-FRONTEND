@@ -855,6 +855,7 @@ export const ViewEventContent = ({
     // one day is a strange way to say a date.
     if (eventSpan.days < 2) return formatDate(eventSpan.first);
 
+    // range-ok: the one-day case returned above; this is always two days or more.
     const span = `${formatDate(eventSpan.first)} - ${formatDate(eventSpan.last)}`;
     const all = tt('event.allDaysPass', 'All days');
     return t.day_label ? `${span} · ${t.day_label}` : `${span} · ${all}`;

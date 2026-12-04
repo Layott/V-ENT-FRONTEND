@@ -91,6 +91,11 @@
   padding: 1.5rem;
 }
 
+/* Two cards in one tab sat edge to edge and read as one (the ticket types and
+   Send tickets to people; spacing walk, inbox 629). The gap is set once here
+   for every tab. */
+.card + .card { margin-top: 1.25rem; }
+
 .cardHint {
   font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 0.82rem;

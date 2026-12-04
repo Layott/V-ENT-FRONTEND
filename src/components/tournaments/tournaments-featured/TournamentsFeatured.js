@@ -5,7 +5,7 @@ import { FiCalendar } from "react-icons/fi";
 import { GrTrophy } from "react-icons/gr";
 import { FaArrowRight } from "react-icons/fa";
 import menuContentStyles from '@/styles/menu/menu-content.module.css'
-import { formatDate } from '@/lib/datetime';
+import { formatDateRange } from '@/lib/datetime';
 
 
 const TournamentsFeatured = ({ data }) => {
@@ -14,11 +14,7 @@ const TournamentsFeatured = ({ data }) => {
     imagePath ? mediaIn(imagePath, '/media/tournament_banners') : imagePlaceholder('Tournament');
 
   // Function to format date from API format to your display format
-  const formatTournamentDate = (startDate, endDate) => {
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    return `${formatDate(start)} - ${formatDate(end)}`;
-  };
+  const formatTournamentDate = (startDate, endDate) => formatDateRange(startDate, endDate);
 
   return (
     <div className={menuContentStyles.tournamentsFeaturedContainer}>

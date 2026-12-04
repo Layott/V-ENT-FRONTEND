@@ -284,6 +284,29 @@
   padding: 1rem 0;
 }
 
+/* An empty list that offers its next step (design review, inbox 629). */
+.emptyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+.emptyRow .emptyState { padding: 1rem 0; margin: 0; }
+.emptyAction {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  background-color: #2a2b30;
+  color: var(--primary-bg);
+  font-size: 0.9rem;
+  font-weight: var(--fw-semi-bold);
+  text-decoration: none;
+}
+.emptyAction:hover { background-color: #33343a; }
+.emptyAction:focus-visible { outline: 2px solid var(--primary-bg); outline-offset: 2px; }
+
 /* ───────────────────────────── CARD STRIP (matches) ───────────────────────────── */
 .cardStrip {
   display: flex;
