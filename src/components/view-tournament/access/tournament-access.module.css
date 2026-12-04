@@ -234,8 +234,11 @@
   gap: 0.5rem 0.75rem;
 }
 
+/* One width for every label, so the buttons stand in one column however long
+   a sheet's name is ("Activity: every result and correction", B11). */
 .sheetName {
-  min-width: 7.5rem;
+  flex: 0 0 13.5rem;
+  max-width: 13.5rem;
   font-weight: var(--fw-medium);
   color: rgba(255, 255, 255, 0.82);
 }
@@ -248,7 +251,8 @@
 
 @media (max-width: 560px) {
   .sheetName {
-    min-width: 100%;
+    flex-basis: 100%;
+    max-width: none;
   }
 }
 
