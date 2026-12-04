@@ -461,11 +461,23 @@ const EventsListingContent = () => {
             }).map((_, i) => <div key={i} className={styles.skeletonCard} />)}
               </div> : loadError && events.length === 0 ? <ErrorState message={loadError} onRetry={() => fetchEvents()} /> : filtered.length === 0 ? <div className={styles.emptyState}>
                 <MdOutlineEvent className={styles.emptyIcon} />
-                <p className={styles.emptyTitle}>{tt("ui.no.events.match.these.5242", "No events match these filters.")}</p>
-                <p className={styles.emptySub}>{tt("ui.try.clearing.filters.pick.db0d", "Try clearing filters or pick a different tab.")}</p>
-                {hasActiveFilters && <button className={`${styles.emptyBtn} quietBTN`} onClick={clearFilters} type="button">
+                {/* Three different empties. "No events match these filters"
+                    with nothing filtered told a first visitor they had done
+                    something (seen on the Android emulator, inbox 629; the
+                    tournaments list had the same fault). */}
+                {hasActiveFilters ? <>
+                  <p className={styles.emptyTitle}>{tt("ui.no.events.match.these.5242", "No events match these filters.")}</p>
+                  <p className={styles.emptySub}>{tt("ui.try.clearing.filters.pick.db0d", "Try clearing filters or pick a different tab.")}</p>
+                  <button className={`${styles.emptyBtn} quietBTN`} onClick={clearFilters} type="button">
                     {tt("ui.clear.filters.4122", "Clear filters")}
-                  </button>}
+                  </button>
+                </> : activeTab && activeTab !== 'all' ? <>
+                  <p className={styles.emptyTitle}>{tt('events.noneOnTab', 'Nothing on this tab yet')}</p>
+                  <p className={styles.emptySub}>{tt('events.noneOnTabSub', 'Pick All to see every published event.')}</p>
+                </> : <>
+                  <p className={styles.emptyTitle}>{tt('events.noneYet', 'No events here yet')}</p>
+                  <p className={styles.emptySub}>{tt('events.noneYetSub', 'When an organiser publishes one, it shows here. You can also run your own.')}</p>
+                </>}
               </div> : <>
               <div className={styles.cardGrid}>
                 {visible.map(e => {
