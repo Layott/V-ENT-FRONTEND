@@ -75,7 +75,7 @@ export default function MatchDayControls({ tournamentRef, sessionId, token }) {
     duration_s: Math.max(0, Math.round(Number(minutes || 0) * 60)),
   }, (data) => setClock(data.clock));
 
-  const saveMvp = () => post(`/tournament/${tournamentRef}/mvp/`,
+  const saveMvp = () => post(`/tournament/${tournamentRef}/studio/mvp/`,
     mvpId ? { registration_id: Number(mvpId), note: note.trim() } : { clear: true },
     () => setSaid(mvpId ? tt('matchDay.mvpSaved', 'MVP saved. Every graphic bound to the MVP shows them now.')
       : tt('matchDay.mvpCleared', 'No MVP named.')));
