@@ -104,6 +104,8 @@ const mapTournamentToFormData = t => {
     players_per_team: t.players_per_team ?? t.league?.players_per_team ?? '',
     tiebreakers: Array.isArray(t.tiebreakers) ? t.tiebreakers
       : (Array.isArray(t.league?.tiebreakers) ? t.league.tiebreakers : []),
+    // The organiser's game settings (B5), every one: the owner reads them all.
+    game_settings: Array.isArray(t.game_settings) ? t.game_settings : [],
     existing_logo: t.tournament_logo ?? null,
     existing_banner: t.tournament_banner ?? null,
 

@@ -59,6 +59,7 @@ import UserPicker from '@/components/user-picker/UserPicker';
 import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
 import StationsPanel from '@/components/tournament-manage/StationsPanel';
+import GameSettingsPanel from '@/components/tournament-manage/GameSettingsPanel';
 import { authHeader } from '@/lib/authHeader';
 const API = process.env.NEXT_PUBLIC_API_URL;
 const TABS = [{
@@ -622,6 +623,13 @@ const ManageContent = ({ slug }) => {
                            can={{ structure: can(access, 'structure'), place: can(access, 'place'),
                                   manage: Boolean(access?.can_manage) }}
                            showToast={showToast} onChanged={() => load({ quiet: true })} />
+              {/* The organiser's game settings (B5): half length, team rating,
+                  shown to players or kept to the staff, and a different
+                  value for a stage or round. The structure's job. */}
+              {can(access, 'structure') && (
+                <GameSettingsPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                                   token={token} showToast={showToast} />
+              )}
               {/* Who is where inside the drawn bracket: swap, replace, and the
                   record of every change after the start (inbox 452). Placing
                   entrants ('place'); the doors refuse anybody else too. */}

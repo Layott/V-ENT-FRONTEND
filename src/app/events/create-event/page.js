@@ -28,6 +28,7 @@ import DateField from '@/components/date-field/DateField';
 import { eventTypeLabel } from '@/lib/labels';
 import { plural } from '@/lib/plural';
 import { eventAsks, trimToAsks } from '@/lib/eventAsks';
+import HelperList from '@/components/game-settings/HelperList';
 const STEPS = [{
   id: 1,
   label: 'Basic info'
@@ -93,6 +94,9 @@ const emptyForm = {
   sponsors: [],
   partners: [],
   vendor_invites: [],
+  // Managers and door staff named now (B5), checked by the server before
+  // the event is written.
+  staff: [],
   social_links: {
     twitter: '',
     instagram: '',
@@ -146,6 +150,8 @@ const CreateEventPage = () => {
   // the backend names the uploaded files.
   const [supporterLogos, setSupporterLogos] = useState({});
   const [errors, setErrors] = useState({});
+  // The helper the server refused (B5), marked on its row in step 4.
+  const [staffRefusal, setStaffRefusal] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [autosaved, setAutosaved] = useState(false);
@@ -516,6 +522,12 @@ const CreateEventPage = () => {
         setTimeout(() => router.push('/events'), 2000);
       } else {
         const message = apiMessage(tt, data, "api.failedToPublishEvent", "Failed to publish event.");
+        // A refused helper names itself; take the organiser to its row.
+        if (data?.data?.field_errors?.staff) {
+          setStep(4);
+          setStaffRefusal({ who: data.data.field_errors.staff, message });
+          setErrors({ submit: message });
+        } else
         // A refusal about a tier belongs on the tiers step, beside the field.
         if (data.code === 'PRICE_NOT_WHOLE_COINS' || /^tiers\b|ticket_types/.test(String(data.field || ''))) {
           setStep(3);
@@ -927,6 +939,17 @@ const CreateEventPage = () => {
                     <FaPlus /> {tt("ui.invite.vendor.1982", "Invite a stall")}
                   </button>
                 </div>}
+
+                {/* Who helps run it (B5): managers run the event with you,
+                    door staff check tickets in. */}
+                <div className={styles.subsection}>
+                  <h3 className={styles.subTitle}>{tt('helpers.eventTitle', 'Managers and door staff')}</h3>
+                  <p className={styles.stepSub}>
+                    {tt('helpers.eventIntro', 'Managers run the event with you; door staff check tickets in. Somebody not on V-ENT yet gets an email invitation.')}
+                  </p>
+                  <HelperList kind="event" value={formData.staff || []} refused={staffRefusal}
+                    onChange={rows => { setStaffRefusal(null); setFormData(prev => ({ ...prev, staff: rows })); }} />
+                </div>
 
                 <div className={styles.subsection}>
                   <h3 className={styles.subTitle}>{tt("ui.social.links.52e0", "Social links")}</h3>
