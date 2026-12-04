@@ -32,10 +32,17 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
   const router = useRouter();
   const { data: session, status } = useSession();
   const token = session?.user?.sessionToken || null;
+  // Staff controls are drawn only for a resolved, signed-in session that the
+  // server says may record results; a stranger sees the schedule only.
+  const signedIn = status === 'authenticated';
   const [board, setBoard] = useState(null);
   const [problem, setProblem] = useState('');
   const [loading, setLoading] = useState(true);
   const [openMatch, setOpenMatch] = useState(null);
+  // The live score (B7): the moderator's taps are the match's own score, which
+  // the broadcast reads. Recording the result later is the same numbers.
+  const [sending, setSending] = useState(false);
+  const [pens, setPens] = useState({});
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     try {
@@ -69,6 +76,88 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
   useAutoRefresh(() => load({ quiet: true }), [tournamentRef, stationSlug, token],
     { interval: 10000, enabled: status !== 'loading' && !openMatch });
 
+  const sendLive = async (m, body) => {
+    setSending(true);
+    try {
+      const res = await fetch(`${API}/tournament/match/${m.match_id}/live/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok || data.status !== 'success') {
+        setProblem(apiMessage(tt, data, 'station.couldNotScore', 'The score did not change.'));
+        return;
+      }
+      setProblem('');
+      await load({ quiet: true });
+    } catch {
+      setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  const bump = (m, side, delta) => {
+    const s1 = Math.max(0, (m.score_p1 ?? 0) + (side === 1 ? delta : 0));
+    const s2 = Math.max(0, (m.score_p2 ?? 0) + (side === 2 ? delta : 0));
+    sendLive(m, { score_p1: s1, score_p2: s2 });
+  };
+
+  const savePens = (m) => {
+    const p = pens[m.match_id] || {};
+    sendLive(m, {
+      score_p1: m.score_p1 ?? 0, score_p2: m.score_p2 ?? 0,
+      penalties_p1: Number(p.a || 0), penalties_p2: Number(p.b || 0),
+    });
+  };
+
+  const liveControls = (m) => (
+    <div className={styles.live}>
+      <div className={styles.liveSide}>
+        <button type="button" className={styles.quiet} disabled={sending || !(m.score_p1 > 0)}
+                aria-label={tt('station.minusFor', 'One less for {name}').replace('{name}', side(m.participant_1, tt))}
+                onClick={() => bump(m, 1, -1)}>-1</button>
+        <button type="button" className={styles.primary} disabled={sending}
+                aria-label={tt('station.goalFor', 'Goal for {name}').replace('{name}', side(m.participant_1, tt))}
+                onClick={() => bump(m, 1, 1)}>+1</button>
+      </div>
+      <div className={`${styles.liveSide} ${styles.liveSideRight}`}>
+        <button type="button" className={styles.primary} disabled={sending}
+                aria-label={tt('station.goalFor', 'Goal for {name}').replace('{name}', side(m.participant_2, tt))}
+                onClick={() => bump(m, 2, 1)}>+1</button>
+        <button type="button" className={styles.quiet} disabled={sending || !(m.score_p2 > 0)}
+                aria-label={tt('station.minusFor', 'One less for {name}').replace('{name}', side(m.participant_2, tt))}
+                onClick={() => bump(m, 2, -1)}>-1</button>
+      </div>
+      {(m.score_p1 ?? 0) === (m.score_p2 ?? 0) && !pens[m.match_id]?.open && m.penalties_p1 == null && (
+        <div className={styles.pensRow}>
+          <button type="button" className={styles.quiet} disabled={sending}
+                  onClick={() => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), open: true } })}>
+            {tt('station.wentToPens', 'Went to penalties')}
+          </button>
+        </div>
+      )}
+      {(m.score_p1 ?? 0) === (m.score_p2 ?? 0) && (pens[m.match_id]?.open || m.penalties_p1 != null) && (
+        <div className={styles.pensRow}>
+          <span className={styles.pensLabel}>{tt('station.shootout', 'Penalties')}</span>
+          <input className={styles.pensInput} inputMode="numeric" maxLength={2}
+                 aria-label={tt('station.pensFor', 'Penalties scored by {name}').replace('{name}', side(m.participant_1, tt))}
+                 value={pens[m.match_id]?.a ?? (m.penalties_p1 ?? '')}
+                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), a: e.target.value.replace(/\D/g, '') } })} />
+          <span className={styles.pensDash}>:</span>
+          <input className={styles.pensInput} inputMode="numeric" maxLength={2}
+                 aria-label={tt('station.pensFor', 'Penalties scored by {name}').replace('{name}', side(m.participant_2, tt))}
+                 value={pens[m.match_id]?.b ?? (m.penalties_p2 ?? '')}
+                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), b: e.target.value.replace(/\D/g, '') } })} />
+          <button type="button" className={styles.quiet} disabled={sending} onClick={() => savePens(m)}>
+            {tt('station.savePens', 'Save penalties')}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+
   const row = (m, kind) => (
     <li key={m.match_id} className={`${styles.match} ${kind === 'now' ? styles.matchNow : ''}`}>
       <div className={styles.sides}>
@@ -91,12 +180,20 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
           {m.scheduled_at ? ` · ${formatTime(m.scheduled_at)}` : ''}
           {m.wave ? ` · ${m.wave}` : ''}
         </span>
-        {board?.may_record && kind !== 'done' &&
-          <button type="button" className={kind === 'now' ? styles.primary : styles.quiet}
-                  onClick={() => setOpenMatch(m.match_id)}>
-            {kind === 'now' ? tt('station.enterResult', 'Enter the result') : tt('station.open', 'Open')}
-          </button>}
+        {signedIn && board?.may_record && kind !== 'done' &&
+          <span className={styles.actions}>
+            {kind === 'next' && m.participant_1 && m.participant_2 &&
+              <button type="button" className={styles.quiet} disabled={sending}
+                      onClick={() => sendLive(m, { score_p1: 0, score_p2: 0 })}>
+                {tt('station.start', 'Start')}
+              </button>}
+            <button type="button" className={kind === 'now' ? styles.primary : styles.quiet}
+                    onClick={() => setOpenMatch(m.match_id)}>
+              {kind === 'now' ? tt('station.enterResult', 'Enter the result') : tt('station.open', 'Open')}
+            </button>
+          </span>}
       </div>
+      {kind === 'now' && signedIn && board?.may_record && liveControls(m)}
     </li>
   );
 

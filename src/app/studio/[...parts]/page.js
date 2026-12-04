@@ -105,8 +105,58 @@ function EmptyPlate({ eyebrow, line }) {
   );
 }
 
+// The match on air (B7), unless the operator said this graphic keeps what they
+// typed. One score path: the score shown is the match's own.
+function onAirOf(data, payload) {
+  if (payload?.follow_on_air === false) return null;
+  return data?.on_air?.match || null;
+}
+
+// The versus card's fields filled from the match on air: the two names, their
+// pictures, and the score once the match has started (VS before kick off).
+function versusFromOnAir(design, data, payload) {
+  const air = onAirOf(data, payload);
+  if (!air) return design;
+  const started = air.status === 'in_progress' || air.status === 'completed';
+  const score = (side) => (started ? String(side.score ?? 0) : '');
+  return {
+    ...(design || {}),
+    left_name: air.home?.name || design?.left_name,
+    right_name: air.away?.name || design?.right_name,
+    left_logo: air.home?.logo || 'none',
+    right_logo: air.away?.logo || 'none',
+    left_score: score(air.home || {}),
+    right_score: score(air.away || {}),
+  };
+}
+
 function Scorebar({ payload, data }) {
   const tt = useT();
+  const air = onAirOf(data, payload);
+  if (air) {
+    const pens = air.home?.penalties != null || air.away?.penalties != null;
+    return (
+      <div className={styles.scorebar}>
+        <div className={styles.sbSide}>
+          {air.home?.logo && <img className={styles.sbLogo} src={air.home.logo} alt="" />}
+          <span className={styles.sbPlate}><span className={styles.sbName}>{air.home?.name || ''}</span></span>
+        </div>
+        <div className={styles.sbScore}>
+          <span className={styles.sbNum}>{air.home?.score ?? 0}</span>
+          <span className={styles.sbDash} />
+          <span className={styles.sbNum}>{air.away?.score ?? 0}</span>
+          {pens && <span className={styles.sbPens}>
+            {tt('studio.pens', '{a} - {b} pens')
+              .replace('{a}', String(air.home?.penalties ?? 0)).replace('{b}', String(air.away?.penalties ?? 0))}
+          </span>}
+        </div>
+        <div className={`${styles.sbSide} ${styles.sbAway}`}>
+          <span className={`${styles.sbPlate} ${styles.sbPlateAway}`}><span className={styles.sbName}>{air.away?.name || ''}</span></span>
+          {air.away?.logo && <img className={styles.sbLogo} src={air.away.logo} alt="" />}
+        </div>
+      </div>
+    );
+  }
   const teams = data.teams || [];
   const find = (tag) => teams.find(
     (t) => t.tag === tag || t.name === tag) || null;
@@ -1707,7 +1757,11 @@ export default function StudioElement(props) {
     if (!show) return null;
     return (
       <main className={styles.designedStage}>
-        <DesignedCanvas kind={drawKind} design={element?.payload?.design} style={feed.session?.style}
+        <DesignedCanvas kind={drawKind}
+                        design={drawKind === 'versus_card'
+                          ? versusFromOnAir(element?.payload?.design, feed, element?.payload)
+                          : element?.payload?.design}
+                        style={feed.session?.style}
                         assets={feed.assets} playKey={element?.payload?.play || 0}
                         className={styles.designedCanvas} />
       </main>
