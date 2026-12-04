@@ -140,9 +140,10 @@ export default function DocsClient({ index, sso }) {
       <section className={styles.section}>
         <h2 className={styles.h2}>{t('docs.endpoints', 'Endpoints')}</h2>
         <p className={styles.body}>
-          {t('docs.endpointsBody',
-            'All read-only, all under /api/v1/. Lists are paginated and answer with '
-            + 'results, count and the page you asked for.')}
+          {t('docs.endpointsBody2',
+            'All under /api/v1/ and all read-only except registrations, which takes a '
+            + 'POST. Lists are paginated and answer with results, count and the page '
+            + 'you asked for.')}
         </p>
         {Object.keys(endpoints).length === 0
           ? <p className={styles.body}>
@@ -170,6 +171,28 @@ export default function DocsClient({ index, sso }) {
         <Code label={t('docs.exampleReq', 'Example')}>
 {`curl "${apiBase}/api/v1/tournaments/?page=1" \\
   -H "Authorization: Bearer vent_pk_<key id>.<secret>"`}
+        </Code>
+
+        {/* Registrations in (build list B4). */}
+        <h3 className={styles.h3}>{t('docs.registrationsIn', 'Sending registrations in')}</h3>
+        <p className={styles.body}>
+          {t('docs.registrationsInBody',
+            'With the tournaments:registrations:write scope, send your own list as it is: '
+            + 'the players anywhere in the body (path says where when there are several '
+            + 'lists), any headings. columns says which heading is which field: gamer_tag, '
+            + 'username, full_name, first_name, last_name, email, phone, photo, team, seed, '
+            + 'paid, keep or ignore. Or name a mapping saved on the import screen with '
+            + 'mapping. preview: true answers what each row would become and saves nothing. '
+            + 'Somebody already registered is never added twice, so sending the whole list '
+            + 'again is safe. The owner of the key must run the tournament.')}
+        </p>
+        <Code label={t('docs.exampleReq', 'Example')}>
+{`curl -X POST "${apiBase}/api/v1/tournaments/<slug>/registrations/" \\
+  -H "Authorization: Bearer vent_pk_<key id>.<secret>" \\
+  -H "Content-Type: application/json" \\
+  -d '{"path": "data.players",
+       "columns": {"PSN ID": "gamer_tag", "Full Name": "full_name", "Email": "email"},
+       "data": {"players": [{"PSN ID": "KojoFC", "Full Name": "Kojo Mensah", "Email": "kojo@example.com"}]}}'`}
         </Code>
       </section>
 

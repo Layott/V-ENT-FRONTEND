@@ -5,6 +5,13 @@
 // woek with all types of APIs or even anytype of export, arranged in any
 // manner").
 //
+// From an address too (build list B4): another app's export link or its API,
+// with whatever headers it wants. The server fetches it and from there it is
+// the same table and the same three steps; saved, the same address is pulled
+// again on a press or a timer, through the same mapping, and nobody already in
+// is added twice. The headers are kept locked on the server; only their names
+// come back.
+//
 // Three steps, each one a request: read the list, say which column is which,
 // then check and import. The check and the import run the same code on the
 // server (vent_tournament/intake.py), so what the check says is what the
@@ -14,6 +21,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import UserChip from '@/components/user-chip/UserChip';
+import { formatDateTime } from '@/lib/datetime';
 import styles from './import-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -45,6 +53,16 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
   const [saveAs, setSaveAs] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // From an address (B4).
+  const [url, setUrl] = useState('');
+  const [listPath, setListPath] = useState('');
+  const [headers, setHeaders] = useState([{ name: '', value: '' }]);
+  const [every, setEvery] = useState('0');
+  const [sourceName, setSourceName] = useState('');
+  const [saved, setSaved] = useState(null);         // the address just saved
+  const [sources, setSources] = useState([]);
+  const [pulling, setPulling] = useState(null);     // id of the source being pulled
+  const [pulled, setPulled] = useState({});         // id -> message from its last press
 
   const base = `${API}/tournament/${tournamentRef}/intake/`;
   const auth = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
@@ -61,6 +79,22 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
   }, [auth, token]);
 
   useEffect(() => { loadMappings(); }, [loadMappings]);
+
+  const loadSources = useCallback(async () => {
+    if (!token || !tournamentRef) return;
+    try {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/intake/sources/`, { headers: auth });
+      const body = await res.json().catch(() => ({}));
+      if (body?.status === 'success') setSources(body.data?.sources || []);
+    } catch {
+      // The saved addresses are listed when they can be; importing does not need them.
+    }
+  }, [auth, token, tournamentRef]);
+
+  useEffect(() => { loadSources(); }, [loadSources]);
+
+  // The headers as the server takes them: named ones only.
+  const headerList = () => headers.filter((h) => h.name.trim()).map((h) => ({ name: h.name.trim(), value: h.value }));
 
   const send = async (step, init, fallbackKey, fallback) => {
     setBusy(true);
@@ -83,7 +117,17 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
 
   const read = async () => {
     let init;
-    if (source === 'file') {
+    let step = 'read';
+    if (source === 'address') {
+      if (!url.trim()) return;
+      step = 'fetch';
+      init = {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url: url.trim(), headers: headerList(), path: listPath.trim(),
+          mapping_id: mappingId || null }),
+      };
+    } else if (source === 'file') {
       if (!file) return;
       const form = new FormData();
       form.append('file', file);
@@ -98,7 +142,7 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
         body: JSON.stringify({ text, has_headings: hasHeadings, mapping_id: mappingId || null }),
       };
     }
-    const body = await send('read', init, 'intake.readFailed', 'That list could not be read.');
+    const body = await send(step, init, 'intake.readFailed', 'That list could not be read.');
     if (!body) return;
     setTable(body.data);
     setColumns(body.data.columns || {});
@@ -131,6 +175,71 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
 
   const startOver = () => {
     setTable(null); setCheck(null); setDone(null); setText(''); setFile(null); setSaveAs(''); setError('');
+    setSaved(null);
+  };
+
+  // Keep the address: pulled again on a press or a timer, through this mapping.
+  const keepAddress = async () => {
+    const body = await send('sources', json({
+      name: sourceName.trim() || saveAs.trim() || tt('intake.sourceDefaultName', 'Registrations'),
+      url: url.trim(), headers: headerList(), path: listPath.trim(), columns,
+      every_minutes: Number(every),
+    }), 'intake.sourceSaveFailed', 'The address could not be saved.');
+    if (!body) return;
+    setSaved(body.data);
+    showToast?.(body.message);
+    loadSources();
+  };
+
+  const pullNow = async (item) => {
+    setPulling(item.id);
+    const body = await send(`sources/${item.id}/pull`, json({}),
+      'intake.pullFailed', 'That address could not be pulled.');
+    setPulling(null);
+    if (!body) return;
+    setPulled((p) => ({ ...p, [item.id]: body.message }));
+    onChanged?.();
+    loadSources();
+  };
+
+  const changeEvery = async (item, value) => {
+    const res = await fetch(`${base}sources/${item.id}/`, {
+      method: 'PATCH', headers: { ...auth, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ every_minutes: Number(value) }),
+    }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : {};
+    if (body?.status !== 'success') {
+      setError(apiMessage(tt, body, 'intake.sourceSaveFailed', 'The address could not be saved.'));
+      return;
+    }
+    loadSources();
+  };
+
+  const removeSource = async (item) => {
+    const res = await fetch(`${base}sources/${item.id}/`, { method: 'DELETE', headers: auth }).catch(() => null);
+    const body = res ? await res.json().catch(() => ({})) : {};
+    if (body?.status !== 'success') {
+      setError(apiMessage(tt, body, 'intake.sourceRemoveFailed', 'The address could not be removed.'));
+      return;
+    }
+    loadSources();
+  };
+
+  const everyLabel = (minutes) => (Number(minutes) === 0
+    ? tt('intake.everyPress', 'Only when I press Pull now')
+    : tt('intake.everyN', 'Every {n} minutes').replace('{n}', String(minutes)));
+
+  const lastLine = (item) => {
+    const last = item.last_result || {};
+    if (!item.last_pulled_at) return tt('intake.neverPulled', 'Not pulled yet');
+    const when = formatDateTime(item.last_pulled_at);
+    if (last.error) {
+      return tt('intake.lastFailed', 'Last pull {when}: {why}')
+        .replace('{when}', when).replace('{why}', apiMessage(tt, { code: last.error }, 'intake.pullFailed', 'That address could not be pulled.'));
+    }
+    const counts = last.counts || {};
+    return tt('intake.lastPulled', 'Last pull {when}: {n} added')
+      .replace('{when}', when).replace('{n}', String((counts.new || 0) + (counts.match || 0)));
   };
 
   const sample = (heading) => {
@@ -151,12 +260,13 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
     <div className={styles.panel}>
       <h3 className={styles.title}>{tt('intake.title', 'Import players from a list')}</h3>
       <p className={styles.hint}>
-        {tt('intake.hint', 'Bring in players registered somewhere else: paste rows from a sheet, or upload a CSV, Excel or JSON file. The columns can be in any order; you say which is which. Players with no V-ENT account get one made for them, which they can take over later with their email.')}
+        {tt('intake.hint2', 'Bring in players registered somewhere else: paste rows from a sheet, upload a CSV, Excel or JSON file, or give the address of another app\'s list. The columns can be in any order; you say which is which. Players with no V-ENT account get one made for them, which they can take over later with their email.')}
       </p>
 
       {!table && <>
         <div className={styles.kindRow} role="group" aria-label={tt('intake.sourceLabel', 'Where the list comes from')}>
-          {[['paste', 'intake.paste', 'Paste rows'], ['file', 'intake.upload', 'Upload a file']].map(([value, key, fallback]) => (
+          {[['paste', 'intake.paste', 'Paste rows'], ['file', 'intake.upload', 'Upload a file'],
+            ['address', 'intake.address', 'From an address']].map(([value, key, fallback]) => (
             <button key={value} type="button" aria-pressed={source === value}
                     className={source === value ? styles.kindChipOn : styles.kindChip}
                     onClick={() => setSource(value)}>
@@ -165,7 +275,48 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
           ))}
         </div>
 
-        {source === 'paste'
+        {source === 'address' ? <>
+          <p className={styles.muted}>
+            {tt('intake.addressHint', 'The other app\'s export link or API address. It must start with https://. A key goes in a header, never in the address; V-ENT keeps headers locked and never shows their values again.')}
+          </p>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{tt('intake.addressLabel', 'Address')}</span>
+            <input className={styles.input} value={url} maxLength={500} inputMode="url"
+                   onChange={(e) => setUrl(e.target.value)}
+                   placeholder="https://" />
+          </label>
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{tt('intake.headersLabel', 'Headers (optional)')}</span>
+            {headers.map((h, i) => (
+              <div key={i} className={styles.headerRow}>
+                <input className={styles.input} value={h.name} maxLength={60}
+                       aria-label={tt('intake.headerName', 'Header name')}
+                       placeholder={tt('intake.headerNamePlaceholder', 'For example Authorization')}
+                       onChange={(e) => setHeaders((all) => all.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))} />
+                <input className={styles.input} value={h.value} maxLength={2000} type="password" autoComplete="off"
+                       aria-label={tt('intake.headerValue', 'Header value')}
+                       placeholder={tt('intake.headerValuePlaceholder', 'Its value')}
+                       onChange={(e) => setHeaders((all) => all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))} />
+                <button type="button" className={styles.ghost}
+                        onClick={() => setHeaders((all) => (all.length > 1 ? all.filter((_, j) => j !== i) : [{ name: '', value: '' }]))}>
+                  {tt('intake.headerRemove', 'Remove')}
+                </button>
+              </div>
+            ))}
+            {headers.length < 10 && (
+              <button type="button" className={styles.ghost}
+                      onClick={() => setHeaders((all) => [...all, { name: '', value: '' }])}>
+                {tt('intake.headerAdd', 'Add a header')}
+              </button>
+            )}
+          </div>
+          <label className={styles.field}>
+            <span className={styles.fieldLabel}>{tt('intake.pathLabel', 'Where the list sits in the answer (optional)')}</span>
+            <input className={styles.input} value={listPath} maxLength={200}
+                   onChange={(e) => setListPath(e.target.value)}
+                   placeholder={tt('intake.pathPlaceholder', 'For example data.players. Left empty, the first list is used')} />
+          </label>
+        </> : source === 'paste'
           ? <textarea className={styles.area} value={text} onChange={(e) => setText(e.target.value)}
                       aria-label={tt('intake.pasteLabel', 'The rows, pasted')}
                       placeholder={tt('intake.pastePlaceholder', 'Copy the rows from Google Sheets or Excel, headings included, and paste them here')} />
@@ -177,10 +328,12 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
                      onChange={(e) => setFile(e.target.files?.[0] || null)} />
             </label>}
 
-        <label className={styles.check}>
-          <input type="checkbox" checked={hasHeadings} onChange={(e) => setHasHeadings(e.target.checked)} />
-          <span>{tt('intake.hasHeadings', 'The first row holds the column headings')}</span>
-        </label>
+        {source !== 'address' && (
+          <label className={styles.check}>
+            <input type="checkbox" checked={hasHeadings} onChange={(e) => setHasHeadings(e.target.checked)} />
+            <span>{tt('intake.hasHeadings', 'The first row holds the column headings')}</span>
+          </label>
+        )}
 
         {mappings.length > 0 && (
           <label className={styles.field}>
@@ -194,7 +347,7 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
 
         <div className={styles.actions}>
           <button type="button" className={styles.primary} onClick={read}
-                  disabled={busy || (source === 'paste' ? !text.trim() : !file)}>
+                  disabled={busy || (source === 'paste' ? !text.trim() : source === 'file' ? !file : !url.trim())}>
             {busy ? tt('intake.reading', 'Reading...') : tt('intake.read', 'Read the list')}
           </button>
         </div>
@@ -282,6 +435,27 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
             </button>
           </div>
         )}
+        {done && source === 'address' && !saved && (
+          <div className={styles.keep}>
+            <h4 className={styles.subtitle}>{tt('intake.keepTitle', 'Keep this list in step')}</h4>
+            <p className={styles.muted}>
+              {tt('intake.keepHint', 'Save the address with this mapping. V-ENT pulls it again when you press Pull now, or on a timer; anybody already in is not added twice.')}
+            </p>
+            <div className={styles.actions}>
+              <input className={styles.input} value={sourceName} maxLength={80}
+                     onChange={(e) => setSourceName(e.target.value)}
+                     aria-label={tt('intake.sourceNameLabel', 'Name for this address')}
+                     placeholder={tt('intake.sourceNamePlaceholder', 'A name, for example CADE app')} />
+              <select className={styles.select} value={every} onChange={(e) => setEvery(e.target.value)}
+                      aria-label={tt('intake.everyLabel', 'How often to pull it')}>
+                {[0, 5, 15, 30, 60].map((m) => <option key={m} value={String(m)}>{everyLabel(m)}</option>)}
+              </select>
+              <button type="button" className={styles.primary} onClick={keepAddress} disabled={busy}>
+                {tt('intake.keepSave', 'Save the address')}
+              </button>
+            </div>
+          </div>
+        )}
         {done && (
           <div className={styles.actions}>
             <button type="button" className={styles.secondary} onClick={startOver}>
@@ -290,6 +464,37 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
           </div>
         )}
       </>}
+
+      {sources.length > 0 && (
+        <section className={styles.sources} aria-label={tt('intake.sourcesTitle', 'Saved addresses')}>
+          <h4 className={styles.subtitle}>{tt('intake.sourcesTitle', 'Saved addresses')}</h4>
+          <ul className={styles.sourceList}>
+            {sources.map((item) => (
+              <li key={item.id} className={styles.sourceRow}>
+                <div className={styles.sourceHead}>
+                  <span className={styles.heading}>{item.name}</span>
+                  <span className={styles.sample}>{item.url}</span>
+                  <span className={styles.muted}>{pulled[item.id] || lastLine(item)}</span>
+                </div>
+                <div className={styles.sourceActions}>
+                  <select className={styles.select} value={String(item.every_minutes)}
+                          aria-label={tt('intake.everyLabel', 'How often to pull it')}
+                          onChange={(e) => changeEvery(item, e.target.value)}>
+                    {[0, 5, 15, 30, 60].map((m) => <option key={m} value={String(m)}>{everyLabel(m)}</option>)}
+                  </select>
+                  <button type="button" className={styles.secondary} onClick={() => pullNow(item)}
+                          disabled={busy || pulling === item.id}>
+                    {pulling === item.id ? tt('intake.pulling', 'Pulling...') : tt('intake.pullNow', 'Pull now')}
+                  </button>
+                  <button type="button" className={styles.ghost} onClick={() => removeSource(item)} disabled={busy}>
+                    {tt('intake.sourceRemove', 'Remove')}
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   );
 }

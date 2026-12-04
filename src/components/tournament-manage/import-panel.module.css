@@ -101,6 +101,15 @@
   font-size: 0.85rem;
 }
 
+/* .input grows along its row (flex: 1 1 14rem). In a field the row is a
+   column, so it grew 14rem TALL (B4 walk); here it is one line, full width. */
+.field .input {
+  flex: none;
+  width: 100%;
+}
+
+.field:has(.headerRow) { max-width: 40rem; }
+
 .select {
   min-height: 46px;
   min-width: 0;
@@ -197,7 +206,57 @@
 .handle { display: inline-flex; vertical-align: middle; margin-left: 0.4rem; }
 .note { color: var(--ink-45, rgba(255, 255, 255, 0.45)); }
 
+/* From an address (B4). */
+.headerRow {
+  display: grid;
+  gap: 0.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  margin-bottom: 0.5rem;
+}
+
+.keep { margin-top: 0.5rem; }
+
+.sources { margin-top: 1.25rem; }
+
+.sourceList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.sourceRow {
+  align-items: center;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+  justify-content: space-between;
+  padding: 0.85rem 1rem;
+}
+
+.sourceHead {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sourceActions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 @media (max-width: 720px) {
+  .headerRow { grid-template-columns: 1fr; }
+
   .mapRow { grid-template-columns: minmax(0, 1fr); }
   .row { grid-template-columns: 2rem minmax(0, 1fr); }
   .rowWhat { grid-column: 2; }
