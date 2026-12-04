@@ -18,9 +18,16 @@ import { appLocale } from '@/lib/appLocale';
 // The language decides which form a number takes: French says "0 personne"
 // and "1 personne", English "0 people" and "1 person" (30 September 2026, a
 // French page read "0 personnes").
+//
+// The Portuguese here is European (seoRecordCopy tags it pt-PT), and plain 'pt'
+// is Brazilian to Intl: it calls 0 "one", so a Portuguese page read "0 resultado"
+// where Portugal writes "0 resultados" (live, 4 December 2026).
+const PLURAL_TAG = { pt: 'pt-PT' };
+
 function isOne(count) {
   try {
-    return new Intl.PluralRules(appLocale()).select(count) === 'one';
+    const code = appLocale();
+    return new Intl.PluralRules(PLURAL_TAG[code] || code).select(count) === 'one';
   } catch {
     return count === 1;
   }
