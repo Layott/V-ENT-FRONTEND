@@ -346,7 +346,15 @@ const CreateTournamentComponent = ({ draftId = null }) => {
       // A helper or a game setting the server refused names itself; take
       // the organiser to the step that holds it, with the row marked.
       if (error?.data?.who && HELPER_CODES.includes(error?.code)) {
-        setHelperRefusal({ who: error.data.who, message: apiMessage(tt, error, 'helpers.refused', 'That helper could not be added.') });
+        setHelperRefusal({
+          who: error.data.who,
+          // Name the person: "User not found" leaves the organiser guessing
+          // which of several rows it means (walk, 4 December 2026).
+          message: error.code === 'USER_NOT_FOUND'
+            ? tt('helpers.noAccount', 'No account is called {who}. Check the spelling, or use their email to invite them.')
+              .replace('{who}', () => error.data.who)
+            : apiMessage(tt, error, 'helpers.refused', 'That helper could not be added.'),
+        });
         setSelectedTab(2);
       }
       setStatusMessage({

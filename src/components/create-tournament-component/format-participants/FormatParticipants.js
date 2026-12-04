@@ -100,6 +100,7 @@ const FormatParticipants = ({
             {tt('helpers.intro', 'Name who helps run it and what each runs. Somebody not on V-ENT yet gets an email invitation to join and take it up.')}
           </p>
           <HelperList kind="tournament" value={formData.staff || []} refused={helperRefusal}
+            existing={formData.existing_staff || []}
             onChange={rows => updateLocalStorage('staff', rows)} />
         </div>
       </div>

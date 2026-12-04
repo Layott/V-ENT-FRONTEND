@@ -15,7 +15,8 @@ import styles from './game-settings.module.css';
 
 export const EVENT_ROLES = ['manager', 'door'];
 
-export default function HelperList({ kind = 'tournament', value, onChange, refused = null, disabled = false }) {
+export default function HelperList({ kind = 'tournament', value, onChange, refused = null, disabled = false,
+  existing = [] }) {
   const tt = useT();
   const rows = Array.isArray(value) ? value : [];
   const words = permissionWords(tt);
@@ -35,7 +36,29 @@ export default function HelperList({ kind = 'tournament', value, onChange, refus
 
   return (
     <div className={styles.list}>
-      {rows.length === 0 && (
+      {/* Already helping (a draft saved before): read only here. */}
+      {existing.length > 0 && (
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <span className={styles.fieldLabel}>{tt('helpers.already', 'Already helping')}</span>
+            {existing.map(h => (
+              <span key={h.who} className={styles.existing}>
+                {h.invited ? h.who : `@${h.who}`}
+                {kind === 'event'
+                  ? ` · ${roleWord(h.role)}`
+                  : ` · ${(h.permissions || []).map(k => words[k]?.label || k).join(', ')}`}
+                {h.invited ? ` · ${tt('helpers.invited', 'invitation sent')}` : ''}
+              </span>
+            ))}
+            <span className={styles.empty}>
+              {kind === 'event'
+                ? tt('helpers.changeInEventConsole', 'Change or remove them from the event console.')
+                : tt('helpers.changeInConsole', 'Change or remove them from the console, on the Actions tab.')}
+            </span>
+          </div>
+        </div>
+      )}
+      {rows.length === 0 && existing.length === 0 && (
         <p className={styles.empty}>
           {kind === 'event'
             ? tt('helpers.noneEvent', 'Nobody else yet. You can add managers and door staff now or later from the event console.')

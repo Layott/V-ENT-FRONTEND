@@ -525,7 +525,14 @@ const CreateEventPage = () => {
         // A refused helper names itself; take the organiser to its row.
         if (data?.data?.field_errors?.staff) {
           setStep(4);
-          setStaffRefusal({ who: data.data.field_errors.staff, message });
+          const who = data.data.field_errors.staff;
+          setStaffRefusal({
+            who,
+            message: data.code === 'USER_NOT_FOUND'
+              ? tt('helpers.noAccount', 'No account is called {who}. Check the spelling, or use their email to invite them.')
+                .replace('{who}', () => who)
+              : message,
+          });
           setErrors({ submit: message });
         } else
         // A refusal about a tier belongs on the tiers step, beside the field.

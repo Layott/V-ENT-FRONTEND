@@ -79,3 +79,5 @@
 }
 
 .intro { margin: -0.25rem 0 0.25rem; color: #B2B3BD; font-size: 0.9rem; line-height: 1.5; }
+
+.existing { color: var(--primary-bg); font-size: 0.95rem; overflow-wrap: anywhere; }
