@@ -289,9 +289,14 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
           {tt('export.hint2', 'A spreadsheet to work on, or a document to send. The results sheet has a row per match, so an aggregate fixture is not collapsed into one line. Excel, Word and PDF are premium.')}
         </p>
         <div className={styles.sheets}>
+          {/* The sheets the server builds (views_export SHEETS). Places and
+              activity came with build list B11: who finished where with the
+              prize, and every result entered or taken back, with who and when. */}
           {[['participants', 'export.participants', 'Entrants'],
             ['results', 'export.results', 'Results'],
-            ['standings', 'export.standings', 'Standings']].map(([sheet, key, label]) => (
+            ['places', 'export.places', 'Places and prizes'],
+            ['standings', 'export.standings', 'Standings'],
+            ['activity', 'export.activity', 'Activity: every result and correction']].map(([sheet, key, label]) => (
             <div key={sheet} className={styles.sheetRow}>
               <span className={styles.sheetName}>{tt(key, label)}</span>
               <span className={styles.sheetFormats}>
@@ -309,6 +314,22 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
               </span>
             </div>
           ))}
+          {/* One download for everything: a zip with a spreadsheet per sheet,
+              or one Excel workbook with a tab each. */}
+          <div className={styles.sheetRow}>
+            <span className={styles.sheetName}>{tt('export.everything', 'Everything, in one file')}</span>
+            <span className={styles.sheetFormats}>
+              {[['csv', 'zip', 'export.asZip', 'Spreadsheets (zip)'],
+                ['xlsx', 'xlsx', 'export.asWorkbook', 'Excel workbook']].map(([as, ext, fkey, flabel]) => (
+                <button key={as} type="button" className={styles.ghost} disabled={busy}
+                        onClick={() => save(
+                          `${API}/tournament/${tournamentId}/export/?sheet=everything&as=${as}`,
+                          `everything.${ext}`)}>
+                  <LuDownload aria-hidden="true" /> {tt(fkey, flabel)}
+                </button>
+              ))}
+            </span>
+          </div>
         </div>
       </div>
 
