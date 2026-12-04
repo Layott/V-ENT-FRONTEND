@@ -38,6 +38,10 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
   const [newSquad, setNewSquad] = useState({ name: '', tag: '' });
   const [adding, setAdding] = useState({});          // squad id -> username
   const [entrant, setEntrant] = useState({ kind: 'team', who: '' });
+  // A player name nobody on V-ENT has (inbox 633): the server refused it by
+  // name, and the panel offers to add them as a new player, with an account
+  // made for them that they take over later with their email.
+  const [newPlayer, setNewPlayer] = useState(null);   // { name, email }
 
   const base = `${API}/tournament/${tournamentRef}/squads/`;
   const auth = { Authorization: `Bearer ${token}` };
@@ -61,14 +65,16 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
   // page (CEO, 28 September 2026, inbox 312: "all page should be like this").
   useAutoRefresh(() => load({ quiet: true }));
 
-  const call = async (url, options, fallbackKey, fallback) => {
+  // `onRefuse(body)` may take a refusal over and return true; the panel then
+  // shows no error of its own for it.
+  const call = async (url, options, fallbackKey, fallback, onRefuse) => {
     setBusy(true);
     setError('');
     try {
       const res = await fetch(url, { ...options, headers: { ...auth, ...(options.headers || {}) } });
       const body = await res.json().catch(() => ({}));
       if (body?.status !== 'success') {
-        setError(apiMessage(tt, body, fallbackKey, fallback));
+        if (!onRefuse?.(body)) setError(apiMessage(tt, body, fallbackKey, fallback));
         return null;
       }
       await load();
@@ -115,15 +121,45 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
   const enter = (squadId) => call(`${base}${squadId}/enter/`, { method: 'POST' },
     'squad.enterFailed', 'That squad was not entered.');
 
+  // What happened, from the dictionary: the server's sentence is English.
+  const entrantToast = (data) => {
+    const who = data?.who || '';
+    const line = !data?.added
+      ? tt('entrant.alreadyIn', '{who} was already in.')
+      : data?.new_account
+        ? tt('entrant.addedNew', '{who} is in, with a new account they can take over with their email.')
+        : tt('entrant.added', '{who} is in.');
+    showToast?.(line.replace('{who}', who));
+  };
+
   const addEntrant = async () => {
     const who = entrant.who.trim();
     if (!who) return;
+    setNewPlayer(null);
     const body = await call(`${API}/tournament/${tournamentRef}/entrants/`,
       json(entrant.kind === 'team' ? { team: who } : { username: who }),
-      'entrant.failed', 'That entrant was not added.');
+      'entrant.failed', 'That entrant was not added.',
+      (refusal) => {
+        if (entrant.kind !== 'player' || refusal?.code !== 'NO_SUCH_PLAYER') return false;
+        setNewPlayer({ name: refusal?.data?.name || who, email: '' });
+        return true;
+      });
     if (body) {
       setEntrant((e) => ({ ...e, who: '' }));
-      showToast?.(body.message);
+      entrantToast(body.data);
+    }
+  };
+
+  const addNewPlayer = async () => {
+    if (!newPlayer?.name) return;
+    const email = newPlayer.email.trim();
+    const body = await call(`${API}/tournament/${tournamentRef}/entrants/`,
+      json({ new_player: newPlayer.name, ...(email ? { email } : {}) }),
+      'entrant.failed', 'That entrant was not added.');
+    if (body) {
+      setNewPlayer(null);
+      setEntrant((e) => ({ ...e, who: '' }));
+      entrantToast(body.data);
     }
   };
 
@@ -138,12 +174,12 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
       <div className={styles.kindRow}>
         <button type="button" aria-pressed={entrant.kind === 'team'}
                 className={`${styles.kindChip} ${entrant.kind === 'team' ? styles.kindChipOn : ''}`}
-                onClick={() => setEntrant((e) => ({ ...e, kind: 'team' }))}>
+                onClick={() => { setNewPlayer(null); setEntrant((e) => ({ ...e, kind: 'team' })); }}>
           {tt('entrant.aTeam', 'A team')}
         </button>
         <button type="button" aria-pressed={entrant.kind === 'player'}
                 className={`${styles.kindChip} ${entrant.kind === 'player' ? styles.kindChipOn : ''}`}
-                onClick={() => setEntrant((e) => ({ ...e, kind: 'player' }))}>
+                onClick={() => { setNewPlayer(null); setEntrant((e) => ({ ...e, kind: 'player' })); }}>
           {tt('entrant.aPlayer', 'A player')}
         </button>
       </div>
@@ -152,7 +188,7 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
         <div className={styles.pickerCell}>
           <NamePicker kind={entrant.kind === 'team' ? 'team' : 'user'} value={entrant.who}
                       disabled={busy} token={token}
-                      onChange={(value) => setEntrant((s) => ({ ...s, who: value }))}
+                      onChange={(value) => { setNewPlayer(null); setEntrant((s) => ({ ...s, who: value })); }}
                       placeholder={entrant.kind === 'team'
                         ? tt('invite.teamName', 'Team name')
                         : tt('invite.username', 'Username')} />
@@ -162,6 +198,34 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
           {tt('entrant.add', 'Put them in')}
         </button>
       </div>
+
+      {newPlayer && (
+        <div className={styles.newPlayer} role="group" aria-labelledby="new-player-title">
+          <p id="new-player-title" className={styles.newPlayerTitle}>
+            {tt('api.NO_SUCH_PLAYER', 'Nobody on V-ENT is called {name}.').replace('{name}', newPlayer.name)}
+          </p>
+          <p className={styles.hint}>
+            {tt('entrant.newHint', 'Add them as a new player and V-ENT makes an account for them under that name. If you have their email, add it: they take the account over with it later.')}
+          </p>
+          <label className={styles.fieldLabel} htmlFor="new-player-email">
+            {tt('entrant.emailLabel', 'Their email, if you have it')}
+          </label>
+          <div className={styles.addRow}>
+            <input id="new-player-email" type="email" inputMode="email" autoComplete="off"
+                   className={styles.input} value={newPlayer.email} disabled={busy}
+                   placeholder={tt('entrant.emailPlaceholder', 'name@example.com')}
+                   onChange={(e) => setNewPlayer((n) => ({ ...n, email: e.target.value }))} />
+          </div>
+          <div className={styles.addRow}>
+            <button type="button" className={styles.primary} disabled={busy} onClick={addNewPlayer}>
+              {tt('entrant.addNew', 'Add {name} as a new player').replace('{name}', newPlayer.name)}
+            </button>
+            <button type="button" className={styles.ghost} disabled={busy} onClick={() => setNewPlayer(null)}>
+              {tt('entrant.notNow', 'Not now')}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* ----------------------------------------------------- squads ---- */}
       <h3 className={styles.title}>{tt('squad.title', 'Mixed squads')}</h3>

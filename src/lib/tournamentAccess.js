@@ -22,6 +22,9 @@ const TAB_NEEDS = {
   // BATTLE_ROYALE_NEEDS.
   'match-control': ['report'],
   brackets: ['structure', 'place'],
+  // Who is in: invitations, putting somebody in, squads and the import. The
+  // server asks `place` at all four doors (access.py may_place, inbox 633).
+  invitations: ['place'],
   stats: ['standings'],
   production: ['caster'],
   'run-of-show': ['caster'],
