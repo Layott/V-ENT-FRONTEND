@@ -494,6 +494,11 @@ export const ViewTournamentContent = ({
           {!isOrganizer && !tournament.is_registered && !registrationClosed && myDraft && <ResumeCard
             draft={myDraft} token={token} showTitle={false} onGone={() => setMyDraft(null)} />}
 
+          {/* The viewer's panels under the banner, in one column with the
+              same inset and gap as the strip below them. They hugged the
+              sidebar and ran into each other as one band (design review,
+              inbox 629). Empty when none of them has anything to say. */}
+          <div className={styles.viewerPanels}>
           {/* What to do next for this viewer, with its deadline (P4a). One
               list for the check-in, the match and the register button, so
               they cannot disagree. Renders nothing when there is nothing due. */}
@@ -522,6 +527,7 @@ export const ViewTournamentContent = ({
                   <LuTicket /> {tt("ui.entry.free.event.ticket.6628", "Entry is free with an event ticket")}
                 </Link> : null}
             </div>}
+          </div>
 
           {/* Meta strip */}
           <div className={styles.metaStrip}>

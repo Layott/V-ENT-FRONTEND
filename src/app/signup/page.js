@@ -300,9 +300,18 @@ const Signup = () => {
 
             <main className={generalStyles.mainContainer}>
                 <div className={generalStyles.formContainer}>
-                    <section className={generalStyles.formHeader}>
+                    {/* The sentence sat on its button with no space between (CEO,
+                        inbox 629). A heading, what to do, the way on and the way out,
+                        with the space between them set here once. */}
+                    <section className={`${generalStyles.formHeader} ${styles.signedInCard}`}>
                         <h1 className={styles.signedInNote}>{tt("signup.alreadySignedIn", "You are already signed in.")}</h1>
+                        <p className={styles.signedInHint}>
+                            {viewer.username
+                              ? tt('signup.signedInAs', 'Signed in as @{name}. To make a different account, sign out first.').replace('{name}', () => viewer.username)
+                              : tt('signup.signedInHint', 'To make a different account, sign out first.')}
+                        </p>
                         <Link href={'/home'} className={`btn redBTN ${generalStyles.formBTN}`}>{tt("signup.goHome", "Go to your home page")}</Link>
+                        <Link href={'/logout'} className={styles.signedInOut}>{tt('signup.signOutFirst', 'Sign out first')}</Link>
                     </section>
                 </div>
             </main>

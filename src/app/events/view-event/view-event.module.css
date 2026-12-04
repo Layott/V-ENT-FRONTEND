@@ -351,9 +351,16 @@
 /* ── Side card ── */
 .sideCard {
   background-color: #1a1a1e;
-
   border-radius: 12px;
   padding: 1.25rem;
+  /* As tall as what it says, and in view while the long column scrolls; it
+     stretched to the column's height as a long empty panel (design review,
+     inbox 629). */
+  align-self: start;
+}
+
+@media (min-width: 1024px) {
+  .sideCard { position: sticky; top: 72px; }
 }
 
 .sideLabel {

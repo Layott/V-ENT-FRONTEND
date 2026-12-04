@@ -16,7 +16,7 @@ import { mediaUrl } from '@/lib/mediaUrl';
 import { prizeOf, prizeText } from '@/lib/prize';
 import logoMark from '@/images/logo_mark_red.svg';
 import { formatLabel } from '@/lib/formatLabel';
-import { formatDate, formatNumber } from '@/lib/datetime';
+import { formatDateRange, formatNumber } from '@/lib/datetime';
 import { tournamentStatusLabel } from '@/lib/tournamentStatus';
 
 const LIVE_STATUSES = ['ongoing', 'live', 'in_progress', 'registration_closed'];
@@ -29,7 +29,8 @@ const STATUS_BADGE_CLASS = {
   in_progress: 'status_in_progress',
   completed: 'status_completed'
 };
-const formatDateRange = (s, e) => `${formatDate(s)} - ${formatDate(e)}`;
+// The range is the timing model's: one date for a one-day tournament, in the
+// reader's own date format (design review, inbox 629).
 
 const TournamentCard = ({
   t

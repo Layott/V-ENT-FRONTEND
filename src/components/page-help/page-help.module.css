@@ -51,6 +51,17 @@
   }
 }
 
+/* Over the content column it covered whatever ended the page (the last
+   card's entry fee on /tournaments; design review, inbox 629). Where the
+   screen is tall enough, the foot of the sidebar is empty, so it sits there
+   and covers nothing. */
+@media (min-width: 900px) and (min-height: 760px) {
+  .trigger {
+    left: 1.25rem;
+    right: auto;
+  }
+}
+
 .scrim {
   position: fixed;
   inset: 0;

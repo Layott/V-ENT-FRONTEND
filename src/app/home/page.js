@@ -486,9 +486,14 @@ const HomePage = () => {
                 {Array.from({
               length: 3
             }).map((_, i) => <div key={i} className={`${styles.matchCard} ${styles.skeletonCard}`} aria-hidden />)}
-              </div> : matchesStrip.length === 0 ? <p className={styles.emptyState}>
-                {tt("ui.no.matches.scheduled.yet.f545", "No matches scheduled yet - register for a tournament to get started.")}
-              </p> : <div className={styles.cardStrip}>
+              </div> : matchesStrip.length === 0 ? <div className={styles.emptyRow}>
+                {/* The empty line names the next step and now offers it
+                    (design review, inbox 629: wayfinding). */}
+                <p className={styles.emptyState}>
+                  {tt('home.noMatchesYet', 'No matches scheduled yet. Register for a tournament and your matches show here.')}
+                </p>
+                <Link href="/tournaments" className={styles.emptyAction}>{tt('home.findTournament', 'Find a tournament')}</Link>
+              </div> : <div className={styles.cardStrip}>
                 {matchesStrip.map(m => {
               const isLive = m.status === 'live';
               return <article key={m.id} className={`${styles.matchCard} ${isLive ? styles.matchCardLive : ''}`} onClick={() => router.push(`/tournaments/${m.slug || m.tournament_id}`)} role="link" tabIndex={0} onKeyDown={e => {

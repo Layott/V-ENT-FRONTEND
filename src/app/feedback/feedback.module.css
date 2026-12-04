@@ -92,6 +92,8 @@
   text-transform: uppercase;
   color: var(--ink-45, rgba(255, 255, 255, 0.45));
   padding: 0;
+  /* Its chips sat 1px under it (spacing walk, inbox 629). */
+  margin-bottom: 0.6rem;
 }
 
 /* Filled chips, stronger fill when chosen. Never a ring. */

@@ -9,13 +9,42 @@ p.subtitle {
   color: var(--primary-bg);
 }
 
+/* Already signed in (inbox 629): one column, one gap, a real heading. */
+.signedInCard {
+  gap: 0.75rem;
+  text-align: center;
+}
+
 .signedInNote {
   margin: 0;
-  font-weight: 500;
-  font-size: 0.95rem;
-  text-align: center;
+  font-weight: var(--fw-semi-bold);
+  font-size: 1.35rem;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   color: var(--primary-bg);
 }
+
+.signedInHint {
+  margin: 0 0 0.5rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.signedInOut {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1rem;
+  border-radius: 10px;
+  color: var(--primary-bg);
+  font-size: 0.95rem;
+  text-decoration: none;
+}
+
+.signedInOut:hover { background-color: #2a2b30; }
+.signedInOut:focus-visible { outline: 2px solid var(--primary-bg); outline-offset: 2px; }
 
 /* Password Validation Styling */
 .icon {
