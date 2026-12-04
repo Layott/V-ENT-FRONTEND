@@ -117,7 +117,7 @@ const Disputes = () => {
               </div>
               <p className={styles.emptyTitle}>{tt("ui.haven.t.filed.any.b971", "You haven’t filed any disputes")}</p>
               <p className={styles.emptySub}>
-                {tt('disputes.emptyHow', 'To raise one, open the match in its tournament and choose Raise a dispute. It then appears here so you can follow it.')}
+                {tt('disputes.emptyHow', 'To raise one, open the match in its tournament and choose Dispute this result. It then appears here so you can follow it.')}
               </p>
             </div> : <div className={styles.list}>
               {disputes.map(d => {
