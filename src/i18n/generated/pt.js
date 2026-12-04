@@ -13937,6 +13937,7 @@ const table = {
  "api.TOPUP_ORGANISER_ONLY": "Só o organizador pode completar o prémio a partir da sua própria carteira.",
  "premium.pinDetail": "{coins} VENT COINS da sua carteira para o premium.",
  "billing.pinDetail": "O primeiro pagamento, {price}, sai da sua carteira.",
- "prizes.pinDetail": "{wallet} VC da sua carteira completam o prémio."
+ "prizes.pinDetail": "{wallet} VC da sua carteira completam o prémio.",
+ "api.NOT_A_SETTING": "Esta página está desatualizada e tentou guardar algo que não é uma definição. Recarregue a página e tente novamente."
 };
 export default table;

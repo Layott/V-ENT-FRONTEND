@@ -13937,6 +13937,7 @@ const table = {
  "api.TOPUP_ORGANISER_ONLY": "Seul l'organisateur peut compléter la cagnotte depuis son propre portefeuille.",
  "premium.pinDetail": "{coins} VENT COINS de votre portefeuille pour premium.",
  "billing.pinDetail": "Le premier paiement, {price}, est prélevé sur votre portefeuille.",
- "prizes.pinDetail": "{wallet} VC de votre portefeuille complètent la cagnotte."
+ "prizes.pinDetail": "{wallet} VC de votre portefeuille complètent la cagnotte.",
+ "api.NOT_A_SETTING": "Cette page n'est plus à jour et a essayé d'enregistrer quelque chose qui n'est pas un réglage. Rechargez la page et réessayez."
 };
 export default table;
