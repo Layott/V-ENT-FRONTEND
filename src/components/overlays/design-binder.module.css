@@ -1,0 +1,66 @@
+/* Connect to the tournament (B9). The surface, chips and fields come from the
+   on-air picker; this adds the element list. Surfaces and space, no strokes,
+   nothing moves. Radius 12 on a row, 10 on a control. */
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0.85rem;
+  border-radius: 12px;
+  background-color: #33343a;
+  min-width: 0;
+}
+
+.what {
+  color: var(--primary-bg);
+  font-weight: var(--fw-semi-bold);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.delay {
+  flex: 0 0 120px;
+}
+
+.rowWiring {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 10px;
+  background-color: #2a2b30;
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 44px;
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--v-ent-grn, #4caf50);
+}
