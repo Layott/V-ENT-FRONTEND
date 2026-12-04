@@ -61,12 +61,21 @@ if (!blueprints) {
     assert.deepEqual(tabsFor(helper(['structure']), { battleRoyale: true }), ['match-control', 'brackets']);
   });
 
-  test('place sees brackets alone when there is no battle royale', () => {
-    assert.deepEqual(tabsFor(helper(['place'])), ['brackets']);
+  // Who is in is `place` too (inbox 633): invitations, putting somebody in,
+  // squads and the import all sit on the Invitations tab.
+  test('place sees invitations and brackets when there is no battle royale', () => {
+    assert.deepEqual(tabsFor(helper(['place'])), ['invitations', 'brackets']);
   });
 
-  test('place sees match control and brackets with a battle royale', () => {
-    assert.deepEqual(tabsFor(helper(['place']), { battleRoyale: true }), ['match-control', 'brackets']);
+  test('place sees match control, invitations and brackets with a battle royale', () => {
+    assert.deepEqual(tabsFor(helper(['place']), { battleRoyale: true }),
+      ['match-control', 'invitations', 'brackets']);
+  });
+
+  test('no other permission opens invitations', () => {
+    for (const permission of ['structure', 'report', 'standings', 'caster']) {
+      assert.ok(!tabsFor(helper([permission]), { battleRoyale: true }).includes('invitations'), permission);
+    }
   });
 
   test('a battle royale does not open match control to a caster or standings helper', () => {

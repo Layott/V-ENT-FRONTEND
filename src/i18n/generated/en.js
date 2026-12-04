@@ -13915,6 +13915,17 @@ const table = {
  "partners.scope.tournaments:structure:read": "Read the stages of a tournament and their standings",
  "partners.scope.studio:accounts": "Link player accounts in your game to V-ENT accounts",
  "partners.scope.studio:sessions": "Run game sessions for V-ENT matches and report their results",
- "partners.scope.tournaments:registrations:write": "Add registrations to tournaments the key's owner runs, from any list shape, through a column mapping"
+ "partners.scope.tournaments:registrations:write": "Add registrations to tournaments the key's owner runs, from any list shape, through a column mapping",
+ "api.NO_SUCH_PLAYER": "Nobody on V-ENT is called {name}.",
+ "api.PLACE_REQUIRED": "Only the organiser or a helper who puts players in can do that.",
+ "api.INVALID_EMAIL": "That is not an email address.",
+ "entrant.newHint": "Add them as a new player and V-ENT makes an account for them under that name. If you have their email, add it: they take the account over with it later.",
+ "entrant.emailLabel": "Their email, if you have it",
+ "entrant.emailPlaceholder": "name@example.com",
+ "entrant.addNew": "Add {name} as a new player",
+ "entrant.notNow": "Not now",
+ "entrant.added": "{who} is in.",
+ "entrant.addedNew": "{who} is in, with a new account they can take over with their email.",
+ "entrant.alreadyIn": "{who} was already in."
 };
 export default table;

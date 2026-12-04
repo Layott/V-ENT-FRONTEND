@@ -13915,6 +13915,17 @@ const table = {
  "partners.scope.tournaments:structure:read": "Ler as fases de um torneio e as respetivas classificações",
  "partners.scope.studio:accounts": "Associar as contas de jogador do seu jogo a contas V-ENT",
  "partners.scope.studio:sessions": "Realizar sessões de jogo para jogos V-ENT e comunicar os resultados",
- "partners.scope.tournaments:registrations:write": "Adicionar inscrições aos torneios que o dono da chave gere, a partir de uma lista de qualquer formato, através de um mapeamento de colunas"
+ "partners.scope.tournaments:registrations:write": "Adicionar inscrições aos torneios que o dono da chave gere, a partir de uma lista de qualquer formato, através de um mapeamento de colunas",
+ "api.NO_SUCH_PLAYER": "Ninguém na V-ENT se chama {name}.",
+ "api.PLACE_REQUIRED": "Só o organizador ou um ajudante que inscreve jogadores pode fazer isso.",
+ "api.INVALID_EMAIL": "Isso não é um endereço de e-mail.",
+ "entrant.newHint": "Adicione-o como novo jogador e a V-ENT cria-lhe uma conta com esse nome. Se tiver o e-mail dele, adicione-o: poderá assumir a conta com ele mais tarde.",
+ "entrant.emailLabel": "O e-mail dele, se o tiver",
+ "entrant.emailPlaceholder": "nome@exemplo.com",
+ "entrant.addNew": "Adicionar {name} como novo jogador",
+ "entrant.notNow": "Agora não",
+ "entrant.added": "{who} está inscrito.",
+ "entrant.addedNew": "{who} está inscrito, com uma conta nova que pode assumir com o seu e-mail.",
+ "entrant.alreadyIn": "{who} já estava inscrito."
 };
 export default table;

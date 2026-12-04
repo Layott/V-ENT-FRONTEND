@@ -161,6 +161,28 @@
   margin-top: 0.7rem;
 }
 
+/* The offer to add a player nobody on V-ENT has yet (inbox 633): a step
+   darker than the panel, like a squad, because it is a small form of its own. */
+.newPlayer {
+  composes: squad;
+  margin-top: 0.8rem;
+}
+
+.newPlayerTitle {
+  color: #fff;
+  font-size: 0.98rem;
+  font-weight: var(--fw-semi-bold, 600);
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+
+.fieldLabel {
+  display: block;
+  margin-top: 0.8rem;
+  color: var(--ink-72, rgba(255, 255, 255, 0.72));
+  font-size: 0.88rem;
+}
+
 .squadHead {
   display: flex;
   align-items: center;
