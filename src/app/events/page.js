@@ -384,7 +384,7 @@ const EventsListingContent = () => {
             </div>}
 
           {/* Tabs */}
-          <div className={styles.tabRow} data-edge-fade="">
+          <div className={styles.tabRow} data-edge-fade="" suppressHydrationWarning>
             {TABS.map(t => <button key={t.id} className={`${styles.tabBtn} ${activeTab === t.id ? styles.tabBtnActive : ''}`} onClick={() => setActiveTab(t.id)} type="button">
                 {tx(t.label)}
               </button>)}

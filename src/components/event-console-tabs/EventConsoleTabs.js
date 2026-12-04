@@ -70,7 +70,7 @@ export default function EventConsoleTabs({ eventRef, active, onSelect, eventType
   const skip = NOT_FOR[eventType] || new Set();
 
   return (
-    <div className={styles.strip} role="tablist" data-edge-fade="">
+    <div className={styles.strip} role="tablist" data-edge-fade="" suppressHydrationWarning>
       {CONSOLE_TABS.filter(([id]) => !skip.has(id)).map(([id, key, fallback]) => {
         const isDetails = id === null;
         const on = isDetails ? active === 'details' : active === id;

@@ -8,6 +8,11 @@
 // "left", "right" or both while content waits on that side, and globals.css
 // softens that edge with a mask (a fade in the content, never a line). It is
 // kept current on scroll, on resize and when the contents change.
+//
+// Mark a row `data-edge-fade="" suppressHydrationWarning`. This runs from the
+// root layout, so it can reach a streamed page's row before React hydrates it,
+// and React then reports data-more as a mismatch (the console error on
+// /fr/events at 390, 4 December 2026).
 
 import { useEffect } from 'react';
 

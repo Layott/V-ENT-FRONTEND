@@ -322,7 +322,7 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
                       placeholder={tt('intake.pastePlaceholder', 'Copy the rows from Google Sheets or Excel, headings included, and paste them here')} />
           : <label className={styles.fileRow}>
               <span className={styles.fileName}>{file ? file.name : tt('intake.noFile', 'No file chosen')}</span>
-              <span className={styles.secondary}>{tt('intake.chooseFile', 'Choose a file')}</span>
+              <span className={styles.fileButton}>{tt('intake.chooseFile', 'Choose a file')}</span>
               <input type="file" className={styles.fileInput}
                      accept=".csv,.tsv,.txt,.xlsx,.xlsm,.json,text/csv,application/json"
                      onChange={(e) => setFile(e.target.files?.[0] || null)} />

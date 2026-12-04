@@ -505,7 +505,7 @@ const AttendeesContent = ({
                    : gateFilter === 'door'
                      ? tt('door.nobodyAtDoorYet', 'Nobody has been verified at the door yet.')
                      : tt('door.nobodyInYet', 'Nobody has been checked in yet.')}
-          </p> : <div className={styles.tableWrap} data-edge-fade="">
+          </p> : <div className={styles.tableWrap} data-edge-fade="" suppressHydrationWarning>
             <table className={styles.table}>
               <thead>
                 <tr>

@@ -16,6 +16,7 @@ import RowMenu from '@/components/admin/RowMenu';
 import { ventFetch, API, tokenFrom, toTournamentArray, tournamentStatus, ApiError } from '@/components/tournament-lib/tournamentApi';
 import styles from './my-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { tournamentStatusLabel } from '@/lib/tournamentStatus';
 import { useTx } from '@/i18n/LanguageProvider';
 import { slotsText } from '@/lib/slots';
 import { plural } from '@/lib/plural';
@@ -64,15 +65,6 @@ const DELIBERATELY_HIDDEN = ['draft'];
 // on the row already says which kind of finished, and an organiser looking for
 // something they cancelled looks under the things that are over.
 const COMPLETED_STATUSES = ['completed', 'cancelled'];
-const STATUS_LABELS = {
-  upcoming: 'UPCOMING',
-  registration_open: 'REGISTRATION OPEN',
-  published: 'UPCOMING',
-  ongoing: 'LIVE',
-  live: 'LIVE',
-  in_progress: 'LIVE',
-  completed: 'COMPLETED'
-};
 const STATUS_BADGE_CLASS = {
   upcoming: 'status_upcoming',
   registration_open: 'status_upcoming',
@@ -329,7 +321,9 @@ const MyTournaments = () => {
             </div> : <div className={styles.tournamentList}>
               {filtered.map((t, i) => {
             const status = tournamentStatus(t);
-            const statusLabel = STATUS_LABELS[status] || 'UPCOMING';
+            // Published reads as upcoming here, as it always did; the words come
+            // from the one status model, translated (4 December).
+            const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming')).toUpperCase();
             const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
             const name = t?.name || t?.title || tx("Untitled Tournament");
             const banner = t?.banner_image || t?.banner || '';

@@ -11,17 +11,12 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import { myDisputes } from '@/components/disputes/disputeApi';
 import styles from './disputes.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { disputeStatusLabel } from '@/lib/labels';
 import { useTx } from '@/i18n/LanguageProvider';
 import { appLocale } from '@/lib/appLocale';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
-const STATUS_LABELS = {
-  open: 'Open',
-  under_review: 'Under review',
-  resolved: 'Resolved',
-  dismissed: 'Dismissed'
-};
 const statusClass = (status, styles) => {
   switch (status) {
     case 'under_review':
@@ -128,7 +123,7 @@ const Disputes = () => {
                           {d.tournament_title || 'Tournament'}
                         </Link> : <span className={styles.dTitle}>{d.tournament_title || 'Tournament'}</span>}
                       <span className={`${styles.badge} ${statusClass(d.status, styles)}`}>
-                        {STATUS_LABELS[d.status] || d.status}
+                        {disputeStatusLabel(tt, d.status)}
                       </span>
                     </div>
 

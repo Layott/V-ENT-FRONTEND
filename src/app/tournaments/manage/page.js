@@ -50,6 +50,7 @@ import TournamentEmbedPanel from '@/components/embed-sites/TournamentEmbedPanel'
 import styles from './manage.module.css';
 import { tournamentStatusLabel } from '@/lib/tournamentStatus';
 import { useT } from '@/i18n/LanguageProvider';
+import { metricLabel } from '@/lib/metricLabel';
 import { useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
 import LegacyIdRoute from '@/components/legacy-id-route/LegacyIdRoute';
@@ -864,13 +865,13 @@ const StatsPanel = ({ tournamentId, matches, token, showToast }) => {
 
       <div className={styles.statMetrics}>
         {metrics.map((m, index) => <div key={m.key} className={styles.statMetric}>
-            <span className={styles.statMetricName}>{m.label}</span>
+            <span className={styles.statMetricName}>{metricLabel(tt, m)}</span>
             <input
               className={styles.statWeight}
               type="number"
               step="0.001"
               defaultValue={m.weight}
-              aria-label={tt('stats.weightFor', 'What one {metric} is worth').replace('{metric}', m.label)}
+              aria-label={tt('stats.weightFor', 'What one {metric} is worth').replace('{metric}', metricLabel(tt, m))}
               onBlur={e => {
                 const next = Number(e.target.value);
                 if (!Number.isNaN(next) && next !== m.weight) setWeight(m.key, next);
@@ -895,7 +896,7 @@ const StatsPanel = ({ tournamentId, matches, token, showToast }) => {
                 aria-label={tt('stats.addMetric', 'Count something else')}
                 onChange={e => e.target.value && addMetric(e.target.value)}>
           <option value="">{tt('stats.addMetric', 'Count something else')}</option>
-          {unused.map(c => <option key={c.key} value={c.key}>{c.label}</option>)}
+          {unused.map(c => <option key={c.key} value={c.key}>{metricLabel(tt, c)}</option>)}
         </select>
       </div>}
 
@@ -917,7 +918,7 @@ const StatsPanel = ({ tournamentId, matches, token, showToast }) => {
       </div>
       <div className={styles.statEntry}>
         {metrics.map(m => <label key={m.key} className={styles.statField}>
-            <span className={styles.statFieldLabel}>{m.label}</span>
+            <span className={styles.statFieldLabel}>{metricLabel(tt, m)}</span>
             <input className={styles.statWeight} type="number"
                    step={m.decimals ? '0.1' : '1'}
                    value={entry[m.key] ?? ''}

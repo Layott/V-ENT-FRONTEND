@@ -44,6 +44,9 @@
 
 .kindRow {
   display: flex;
+  /* Chips keep their own width and go onto a second line rather than squeezing:
+     "Carregar um ficheiro" broke over three lines at 390 (4 December). */
+  flex-wrap: wrap;
   gap: 0.45rem;
   margin-top: 1rem;
 }
