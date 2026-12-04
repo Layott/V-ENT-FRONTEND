@@ -104,6 +104,8 @@ const mapTournamentToFormData = t => {
     players_per_team: t.players_per_team ?? t.league?.players_per_team ?? '',
     tiebreakers: Array.isArray(t.tiebreakers) ? t.tiebreakers
       : (Array.isArray(t.league?.tiebreakers) ? t.league.tiebreakers : []),
+    // The organiser's game settings (B5), every one: the owner reads them all.
+    game_settings: Array.isArray(t.game_settings) ? t.game_settings : [],
     existing_logo: t.tournament_logo ?? null,
     existing_banner: t.tournament_banner ?? null,
 
@@ -142,11 +144,24 @@ function CreateTournamentPageInner() {
           token
         });
         const tournament = toTournament(data);
+        // Who already helps run it (B5): shown on the wizard's staff step
+        // so it never says "nobody yet" about a draft with helpers. Read
+        // only there; a change to them is the console's (Actions tab).
+        let existingStaff = [];
+        try {
+          const staffData = await ventFetch(`/tournament/${encodeURIComponent(draftId)}/staff/`, { token });
+          existingStaff = [
+            ...(staffData?.staff || []).map(p => ({ who: p.username, permissions: p.permissions || [] })),
+            ...(staffData?.invites || []).map(i => ({ who: i.email, permissions: i.permissions || [], invited: true })),
+          ];
+        } catch {
+          existingStaff = [];
+        }
         if (tournament && !cancelled) {
           // Stamped with the draft it belongs to, so the "start a new
           // tournament" route cannot open pre-filled with it and POST a
           // second row - which is how one tournament became two.
-          writeDraft(localStorage, mapTournamentToFormData(tournament), draftId);
+          writeDraft(localStorage, { ...mapTournamentToFormData(tournament), existing_staff: existingStaff }, draftId);
         }
       } catch (err) {
         // Renamed since the link was saved: reopen the draft at its new name.

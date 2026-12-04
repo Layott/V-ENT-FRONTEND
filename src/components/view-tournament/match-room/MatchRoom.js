@@ -90,6 +90,8 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
   // confirm press (P4b). Nothing is changed until that press.
   const [reopenPreview, setReopenPreview] = useState(null);
   const [rules, setRules] = useState(null);
+  // This match's game setting values being changed (B5): {values, whole_round}.
+  const [gsEdit, setGsEdit] = useState(null);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     // The poll leaves a refusal on screen: a player told why their result
@@ -321,6 +323,24 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
 
   // How this match is played, after the draw: best of, two legs, whether a
   // draw stands. For this match or every match in its round.
+  // The organiser's game settings for this match (B5). A blank value falls
+  // back to the round, stage or tournament value.
+  const saveGameSettings = async () => {
+    const done = await run(
+      () => call(`/tournament/${tournamentRef}/matches/${matchId}/game-settings/`, {
+        method: 'POST', token, body: { values: gsEdit.values, whole_round: gsEdit.whole_round },
+      }),
+      gsEdit.whole_round
+        ? tt('match.gsRound', 'Every match in this round uses these game settings now.')
+        : tt('match.gsOne', 'This match uses these game settings now.'));
+    if (done) setGsEdit(null);
+  };
+  const gsFrom = (from) => ({
+    match: tt('match.gsFromMatch', 'set for this match'),
+    round: tt('match.gsFromRound', 'set for this round'),
+    stage: tt('match.gsFromStage', 'set for this stage'),
+  }[from] || '');
+
   const saveRules = async () => {
     const done = await run(
       () => call(`/tournament/${tournamentRef}/matches/${matchId}/rules/`, {
@@ -425,6 +445,21 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
             {match.station && (
               <div><dt>{tt('match.stationLabel', 'Station')}</dt><dd>{match.station}</dd></div>
             )}
+            {/* The organiser's game settings (B5): what players see, and
+                for the staff the ones kept to them, marked. */}
+            {(match.game_settings || []).map(s => (
+              <div key={`gs-${s.label}`}>
+                <dt>{s.label}</dt>
+                <dd>
+                  {s.value || tt('match.gsNoValue', 'Not set')}
+                  {mayShape && (s.from !== 'tournament' || s.shown === false) && (
+                    <span className={styles.muted}>
+                      {' '}({[gsFrom(s.from), s.shown === false ? tt('gameSettings.hidden', 'Staff only') : ''].filter(Boolean).join(', ')})
+                    </span>
+                  )}
+                </dd>
+              </div>
+            ))}
             {match.wave && (
               <div><dt>{tt('match.waveLabel', 'Wave')}</dt><dd>{match.wave}</dd></div>
             )}
@@ -776,6 +811,50 @@ export default function MatchRoom({ matchId, tournamentRef, token, canRecord = f
                   <button type="button" className={styles.quiet} disabled={busy} onClick={cancelReopen}>
                     {tt('ui.cancel.0f8e', 'Cancel')}
                   </button>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+          {mayShape && (match.game_settings || []).length > 0 && match.status !== 'completed' && (
+            <section className={styles.block}>
+              <p className={styles.blockTitle}>{tt('match.gsTitle', 'Game settings for this match')}</p>
+              {!gsEdit ? (
+                <button type="button" className={styles.quiet} disabled={busy}
+                        onClick={() => setGsEdit({
+                          values: Object.fromEntries((match.game_settings || [])
+                            .map(s => [s.label, s.from === 'match' ? s.value : ''])),
+                          whole_round: false,
+                        })}>
+                  {tt('match.gsChange', 'Change them for this match')}
+                </button>
+              ) : (
+                <>
+                  <p className={styles.muted}>
+                    {tt('match.gsHelp', 'Leave a box empty to use the value set for the round, stage or tournament.')}
+                  </p>
+                  {(match.game_settings || []).map(s => (
+                    <label key={`gse-${s.label}`} className={styles.field}>
+                      <span className={styles.label}>{s.label}</span>
+                      <input className={styles.input} value={gsEdit.values[s.label] ?? ''} maxLength={80}
+                             disabled={busy} placeholder={s.from === 'match' ? '' : s.value}
+                             onChange={e => setGsEdit(prev => ({ ...prev, values: { ...prev.values, [s.label]: e.target.value } }))} />
+                    </label>
+                  ))}
+                  <div className={styles.choiceRow} role="group" aria-label={tt('match.rulesScope', 'Change it for')}>
+                    {[[false, tt('match.rulesThis', 'This match')], [true, tt('match.rulesWholeRound', 'Every match in this round')]].map(([v, text]) => (
+                      <button key={String(v)} type="button" disabled={busy} aria-pressed={gsEdit.whole_round === v}
+                              className={`${styles.choice} ${gsEdit.whole_round === v ? styles.choiceOn : ''}`}
+                              onClick={() => setGsEdit(prev => ({ ...prev, whole_round: v }))}>{text}</button>
+                    ))}
+                  </div>
+                  <div className={styles.row}>
+                    <button type="button" className={styles.primary} disabled={busy} onClick={saveGameSettings}>
+                      {tt('match.gsSave', 'Save game settings')}
+                    </button>
+                    <button type="button" className={styles.quiet} disabled={busy} onClick={() => setGsEdit(null)}>
+                      {tt('ui.cancel.0f8e', 'Cancel')}
+                    </button>
                   </div>
                 </>
               )}

@@ -17,6 +17,10 @@ import Review from './review/Review';
 import styles from './create-tournament-component.module.css';
 import { scrollBehavior } from '@/lib/scrollMotion';
 
+// Refusals that name the helper or game setting they are about (B5).
+const HELPER_CODES = ['USER_NOT_FOUND', 'ALREADY_ORGANISER', 'UNKNOWN_PERMISSION', 'PERMISSIONS_REQUIRED',
+  'SETTING_NAMED_TWICE', 'SETTING_NEEDS_A_NAME'];
+
 // Reads the persisted wizard draft synchronously. Used both as the lazy
 // initializer for formData (so the very first render - and therefore every
 // child's own useState-from-props seed - already has any draft data the
@@ -46,6 +50,8 @@ const CreateTournamentComponent = ({ draftId = null }) => {
   const [isSavingDraft, setIsSavingDraft] = useState(false);
   const [isPublishing, setIsPublishing] = useState(false);
   const [statusMessage, setStatusMessage] = useState(null); // { type: 'error' | 'success', text }
+  // The helper or game setting the server refused (B5), shown on its row.
+  const [helperRefusal, setHelperRefusal] = useState(null);
   const bannerRef = useRef(null);
 
   // React calls a lazy initialiser with NO arguments, so passing the function
@@ -251,6 +257,20 @@ const CreateTournamentComponent = ({ draftId = null }) => {
           JSON.stringify(Array.isArray(formData.tiebreakers) ? formData.tiebreakers : []));
       }
 
+      // The organiser's game settings and who helps run it (B5). Sent with
+      // the tournament so the server checks every name before writing
+      // anything; a helper already added stays added on a second save.
+      if (Array.isArray(formData.game_settings)) {
+        formDataToSend.append('game_settings', JSON.stringify(
+          formData.game_settings.filter(r => (r.label || '').trim())
+            .map(r => ({ label: r.label.trim(), value: (r.value || '').trim(), shown: r.shown !== false }))));
+      }
+      const helpers = (Array.isArray(formData.staff) ? formData.staff : [])
+        .filter(r => (r.who || '').trim())
+        .map(r => ({ who: r.who.trim(), permissions: r.permissions && r.permissions.length ? r.permissions : ['report'] }));
+      if (helpers.length) formDataToSend.append('staff', JSON.stringify(helpers));
+      setHelperRefusal(null);
+
       formDataToSend.append('is_draft', isDraft ? '1' : '0');
 
       if (logoFile) formDataToSend.append('tournament_logo', logoFile);
@@ -323,6 +343,20 @@ const CreateTournamentComponent = ({ draftId = null }) => {
         router.push('/tournaments/drafts');
       }
     } catch (error) {
+      // A helper or a game setting the server refused names itself; take
+      // the organiser to the step that holds it, with the row marked.
+      if (error?.data?.who && HELPER_CODES.includes(error?.code)) {
+        setHelperRefusal({
+          who: error.data.who,
+          // Name the person: "User not found" leaves the organiser guessing
+          // which of several rows it means (walk, 4 December 2026).
+          message: error.code === 'USER_NOT_FOUND'
+            ? tt('helpers.noAccount', 'No account is called {who}. Check the spelling, or use their email to invite them.')
+              .replace('{who}', () => error.data.who)
+            : apiMessage(tt, error, 'helpers.refused', 'That helper could not be added.'),
+        });
+        setSelectedTab(2);
+      }
       setStatusMessage({
         type: 'error',
         // The server's sentence when it wrote one for a person; never the
@@ -360,6 +394,7 @@ const CreateTournamentComponent = ({ draftId = null }) => {
             isSavingDraft={isSavingDraft}
             rulesFile={rulesFile}
             updateFileData={updateFileData}
+            helperRefusal={helperRefusal}
           />
         );
       case 3:

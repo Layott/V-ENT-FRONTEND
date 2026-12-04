@@ -1,0 +1,83 @@
+/* Game settings and the wizard's helper list (B5).
+   Surfaces step up from the section (#28292D row, #393A40 control); no
+   strokes, nothing moves. The one outline is :focus-visible. */
+
+.list { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+
+.empty { margin: 0; color: #B2B3BD; font-size: 0.9rem; line-height: 1.5; }
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.6rem 0.75rem;
+  background-color: #28292D;
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  min-width: 0;
+}
+
+.field { display: flex; flex-direction: column; gap: 0.3rem; flex: 1 1 12rem; min-width: 0; }
+
+.fieldLabel { color: #B2B3BD; font-size: 0.8rem; font-weight: var(--fw-medium); }
+
+.input {
+  background-color: #393A40;
+  color: var(--primary-bg);
+  border: none;
+  border-radius: 10px;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  font: inherit;
+  font-size: 0.95rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.input:focus-visible,
+.chip:focus-visible,
+.remove:focus-visible,
+.add:focus-visible { outline: 2px solid var(--primary-bg); outline-offset: 2px; }
+
+.rowEnd { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.4rem; flex-basis: 100%; }
+
+.chip,
+.remove,
+.add {
+  background-color: #393A40;
+  color: #DDD;
+  border: none;
+  border-radius: 8px;
+  min-height: 44px;
+  padding: 0 0.9rem;
+  font: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.chip:hover,
+.remove:hover,
+.add:hover { background-color: #45464D; }
+
+.chipOn,
+.chipOn:hover { background-color: rgba(76, 175, 80, 0.22); color: var(--v-ent-grn, #4caf50); font-weight: var(--fw-semi-bold); }
+
+.add { align-self: flex-start; background-color: #35363c; color: var(--primary-bg); font-weight: var(--fw-semi-bold); }
+
+.problem { margin: 0; color: #FF6B6B; font-size: 0.88rem; line-height: 1.4; flex-basis: 100%; }
+
+.chip:disabled,
+.remove:disabled,
+.add:disabled,
+.input:disabled { opacity: 0.55; cursor: default; }
+
+@media (max-width: 720px) {
+  .row { padding: 0.75rem; }
+  .rowEnd { flex-basis: 100%; }
+}
+
+.intro { margin: -0.25rem 0 0.25rem; color: #B2B3BD; font-size: 0.9rem; line-height: 1.5; }
+
+.existing { color: var(--primary-bg); font-size: 0.95rem; overflow-wrap: anywhere; }

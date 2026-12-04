@@ -801,6 +801,23 @@ const RulesPanel = ({
       </span>
     </a> : null;
 
+  // The organiser's game settings (B5): how each match is set up in the
+  // game, the ones players are meant to see. Facts in the markup.
+  const settings = Array.isArray(tournament?.game_settings)
+    ? tournament.game_settings.filter(s => s.shown !== false) : [];
+  const settingsBlock = settings.length ? <section className={styles.section}>
+      <h2 className={styles.sectionTitle}>{tt('gameSettings.title', 'Game settings')}</h2>
+      <dl className={styles.settingsList}>
+        {settings.map(s => <div key={s.label} className={styles.settingsRow}>
+            <dt>{s.label}</dt>
+            <dd>{s.value || tt('match.gsNoValue', 'Not set')}</dd>
+          </div>)}
+      </dl>
+      <p className={styles.sectionText}>
+        {tt('gameSettings.publicHint', 'A round or a match can use a different value; your match room shows the one you play under.')}
+      </p>
+    </section> : null;
+
   if (rulesText || rulesDoc) {
     return <div>
         <section className={styles.section}>
@@ -810,6 +827,7 @@ const RulesPanel = ({
         }}>{rulesText}</div>}
           {documentBlock}
         </section>
+        {settingsBlock}
       </div>;
   }
 
@@ -824,6 +842,7 @@ const RulesPanel = ({
           {tt('rules.none', 'The organiser has not published rules for this tournament yet.')}
         </p>
       </section>
+      {settingsBlock}
     </div>;
 };
 /*

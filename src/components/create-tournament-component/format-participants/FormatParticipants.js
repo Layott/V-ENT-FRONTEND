@@ -10,6 +10,9 @@ import ValidationSummary from "../validation-summary/ValidationSummary";
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
+import GameSettingsList from '@/components/game-settings/GameSettingsList';
+import HelperList from '@/components/game-settings/HelperList';
+import gs from '@/components/game-settings/game-settings.module.css';
 
 // formData/updateLocalStorage come straight from the parent
 // CreateTournamentComponent's centralized state - this step deliberately
@@ -29,7 +32,9 @@ const FormatParticipants = ({
   // cannot be written to the draft, so a step that held it would lose it the
   // moment somebody went back a page.
   rulesFile,
-  updateFileData
+  updateFileData,
+  // The helper or game setting the server refused on the last save (B5).
+  helperRefusal = null
 }) => {
   const tx = useTx();
   const tt = useT();
@@ -70,6 +75,35 @@ const FormatParticipants = ({
 
       <TournamentRules formData={formData} updateFormData={updateLocalStorage}
         rulesFile={rulesFile} updateFileData={updateFileData} />
+
+      {/* The organiser's game settings (B5, inbox 608-4): half length,
+          team rating, anything the game has, each shown to players or kept
+          to the staff. A stage, round or match can change a value later
+          from the console. */}
+      <div className={createTournamentStyles.createSubSectionContainer}>
+        <div className={createTournamentStyles.innerCreateSubSectionContainer}>
+          <h3 className={createTournamentStyles.tournamentTypeH3}>{tt('gameSettings.title', 'Game settings')}</h3>
+          <p className={gs.intro}>
+            {tt('gameSettings.intro', 'How each match is set up in the game. Players see the ones marked for them on the tournament page and in their match room; staff see all of them.')}
+          </p>
+          <GameSettingsList value={formData.game_settings || []}
+            onChange={rows => updateLocalStorage('game_settings', rows)} idPrefix="wizard-gs" />
+        </div>
+      </div>
+
+      {/* Who helps run it (B5): moderators and helpers named now, checked
+          by the server before the tournament is written. */}
+      <div className={createTournamentStyles.createSubSectionContainer}>
+        <div className={createTournamentStyles.innerCreateSubSectionContainer}>
+          <h3 className={createTournamentStyles.tournamentTypeH3}>{tt('helpers.title', 'Staff and moderators')}</h3>
+          <p className={gs.intro}>
+            {tt('helpers.intro', 'Name who helps run it and what each runs. Somebody not on V-ENT yet gets an email invitation to join and take it up.')}
+          </p>
+          <HelperList kind="tournament" value={formData.staff || []} refused={helperRefusal}
+            existing={formData.existing_staff || []}
+            onChange={rows => updateLocalStorage('staff', rows)} />
+        </div>
+      </div>
 
       <div className={createTournamentStyles.buttonContainer}>
         <button className={`${createTournamentStyles.btn} ${createTournamentStyles.saveDraftBTN}`} onClick={handleSaveDraft} disabled={isSavingDraft}>
