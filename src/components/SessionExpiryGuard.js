@@ -25,15 +25,41 @@ const AUTH_PATH = /^\/(login|signup|forgot-password|reset-password|verify-email|
 // Module-level latch so concurrent 401s trigger exactly one signOut.
 let signingOut = false;
 
-function hadBearer(input, init) {
+function bearerOf(input, init) {
   try {
     let raw = init && init.headers;
     if (!raw && input && typeof input === 'object' && 'headers' in input) raw = input.headers;
-    if (!raw) return false;
+    if (!raw) return '';
     const auth = new Headers(raw).get('authorization') || '';
-    return /^bearer\s+\S/i.test(auth);
+    const m = auth.match(/^bearer\s+(\S+)/i);
+    return m ? m[1] : '';
   } catch {
-    return false;
+    return '';
+  }
+}
+
+function hadBearer(input, init) {
+  return Boolean(bearerOf(input, init));
+}
+
+// Whether the session still carries the token that just came back 401.
+//
+// Signing in again replaces the session while requests made with the old token
+// are still in flight. One of those answering 401 used to sign the person out
+// AFTER the new session was in place, and the sign-out told the server to end
+// the session it now held: the NEW one. Every sign-in that passes two-factor,
+// Google, Discord or AFC lands on /auth/external, so somebody whose token had
+// expired was signed straight back out (B15 walk, 4 December 2026). A token
+// that is no longer the session's is somebody else's problem, not a reason to
+// sign anybody out.
+async function stillTheSessionToken(sent) {
+  try {
+    const res = await fetch('/api/auth/session', { cache: 'no-store' });
+    const session = await res.json();
+    const current = session?.user?.sessionToken || '';
+    return !current || current === sent;
+  } catch {
+    return true;
   }
 }
 
@@ -72,8 +98,12 @@ export default function SessionExpiryGuard() {
               localStorage.removeItem('adminToken');
             } catch {}
             window.location.replace('/login?next=/admin&expired=1');
-          } else if (!AUTH_PATH.test(path)) {
+          } else if (!AUTH_PATH.test(path) && !path.startsWith('/auth/external')) {
             signingOut = true;
+            // Checked off the response path: the caller has its answer at once.
+            const sent = bearerOf(input, init);
+            stillTheSessionToken(sent).then((same) => {
+            if (!same) { signingOut = false; return; }
             // Drop the stale identity cache so the next login paints fresh.
             try {
               localStorage.removeItem('userProfile');
@@ -97,6 +127,7 @@ export default function SessionExpiryGuard() {
               : window.location.href;
             clearSessionCookies().then(() => {
               signOut({ callbackUrl: back });
+            });
             });
           }
         }
