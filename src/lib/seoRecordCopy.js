@@ -36,6 +36,7 @@ const COPY = {
     'event.on': '{kind} on {date}.',
     'event.plain': '{kind}.',
     'event.from': 'Tickets from ₦{price}.',
+    'event.fromMoney': 'Tickets from {price}.',
     'event.free': 'Free to attend.',
 
     'notFound.tournament.title': 'Tournament not found',
@@ -196,6 +197,7 @@ const COPY = {
     'event.on': '{kind} le {date}.',
     'event.plain': '{kind}.',
     'event.from': 'Billets à partir de {price} NGN.',
+    'event.fromMoney': 'Billets à partir de {price}.',
     'event.free': 'Entrée gratuite.',
 
     'notFound.tournament.title': 'Tournoi introuvable',
@@ -356,6 +358,7 @@ const COPY = {
     'event.on': '{kind} a {date}.',
     'event.plain': '{kind}.',
     'event.from': 'Bilhetes a partir de {price} NGN.',
+    'event.fromMoney': 'Bilhetes a partir de {price}.',
     'event.free': 'Entrada gratuita.',
 
     'notFound.tournament.title': 'Torneio não encontrado',

@@ -1,6 +1,7 @@
 'use client';
 
 import { appLocale } from '@/lib/appLocale';
+import { eventCurrency, formatPrice } from '@/lib/eventMoney';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { apiMessage } from '@/lib/apiMessage';
 import ErrorState from '@/components/error-state/ErrorState';
@@ -113,15 +114,18 @@ const priceTier = event => {
     hi: 0,
     label: 'Free'
   };
+  // In the currency the event is priced in (inbox 642): a Glasgow event
+  // reads in pounds, a Lagos one in naira.
+  const code = eventCurrency(event);
   if (lo === hi) return {
     lo,
     hi,
-    label: `₦${lo.toLocaleString()}`
+    label: formatPrice(lo, code, appLocale())
   };
   return {
     lo,
     hi,
-    label: `₦${lo.toLocaleString()} - ₦${hi.toLocaleString()}`
+    label: `${formatPrice(lo, code, appLocale())} - ${formatPrice(hi, code, appLocale())}`
   };
 };
 const tagFor = event => {
