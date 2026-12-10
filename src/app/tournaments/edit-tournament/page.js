@@ -112,6 +112,9 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
   // change to one never wipes the others.
   const [options, setOptions] = useState(null);
   const [originalOptions, setOriginalOptions] = useState(null);
+  // How long a half is, as the server read it from the game settings, for the
+  // auto-confirm counted in halves (inbox 652). null: none written.
+  const [halfMinutes, setHalfMinutes] = useState(null);
   const [formats, setFormats] = useState([]);
   // The organisations this person may run a tournament in the name of. The
   // same short list both wizards and the event console fill their picker from,
@@ -222,6 +225,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
       setForm(shaped);
       setOriginalOptions(t.options || {});
       setOptions(t.options || {});
+      setHalfMinutes(t.half_minutes ?? null);
     } catch (err) {
       console.error('Load tournament error:', err);
       setError(tt('api.networkError', 'Could not reach the server.'));
@@ -673,6 +677,8 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               <TournamentOptions formData={{
                 options: options || {},
                 bracket_type: form.bracket_type,
+                tournament_game: form.tournament_game,
+                half_minutes: halfMinutes,
                 tournament_access: form.tournament_access,
                 entry_fee: form.entry_fee === 'Paid' ? Number(form.entry_fee_price) || 0 : 0,
               }} live
