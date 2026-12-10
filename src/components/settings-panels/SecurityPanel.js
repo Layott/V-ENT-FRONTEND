@@ -4,6 +4,7 @@ import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
 import shared from './settingsShared.module.css';
+import TotpQr from '@/components/totp-qr/TotpQr';
 import styles from './SecurityPanel.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
@@ -129,7 +130,6 @@ const SecurityPanel = ({
   // Now: start creates the factor, the QR is drawn from the real provisioning
   // URI, and the account only starts demanding codes once one has been proved.
   const [setup, setSetup] = useState(null);      // {secret, provisioning_uri}
-  const [qrDataUrl, setQrDataUrl] = useState('');
   const [code, setCode] = useState('');
   const [busy2FA, setBusy2FA] = useState(false);
   const [required2FA, setRequired2FA] = useState(false);
@@ -172,19 +172,6 @@ const SecurityPanel = ({
       setSetup(out.data);
       setCode('');
       setShowQR(true);
-      // A real QR of the real provisioning URI. Imported here rather than at
-      // the top of the file so the library is only fetched by somebody who
-      // actually opens this modal.
-      try {
-        const QR = (await import('qrcode')).default;
-        setQrDataUrl(await QR.toDataURL(out.data.provisioning_uri, {
-          margin: 1, width: 320,
-        }));
-      } catch {
-        // The typed key below still works. A QR that will not draw must not
-        // stop somebody setting this up.
-        setQrDataUrl('');
-      }
     } else {
       setCode('');
       setDisabling(true);
@@ -202,7 +189,6 @@ const SecurityPanel = ({
     setTwoFA(true);
     setShowQR(false);
     setSetup(null);
-    setQrDataUrl('');
     setCode('');
     showToast?.(tt('settings.twoFactorOn', 'Two-factor is on. You will be asked for a code when you sign in.'));
   };
@@ -390,15 +376,7 @@ const SecurityPanel = ({
                 test-vector secret, so anybody who scanned it enrolled an
                 authenticator that could never produce a matching code. */}
             <div className={styles.qrWrap}>
-              <div className={styles.qrBox}>
-                {qrDataUrl
-                  /* eslint-disable-next-line @next/next/no-img-element */
-                  ? <img src={qrDataUrl} width={160} height={160}
-                         alt={tt('settings.twoFactorQrAlt', 'QR code for setting up your authenticator app')} />
-                  : <span className={styles.qrManualLabel}>
-                      {tt('settings.twoFactorTypeKey', 'Type the key below into your app.')}
-                    </span>}
-              </div>
+              <TotpQr uri={setup?.provisioning_uri} />
               <div className={styles.qrManual}>
                 <span className={styles.qrManualLabel}>{tt("ui.enter.key.manually.d322", "Or enter this key manually")}</span>
                 <code className={styles.qrManualCode}>{setup?.secret || ''}</code>

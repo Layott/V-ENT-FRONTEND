@@ -13,6 +13,7 @@ import { safeNext, takeNext } from "@/lib/safeNext";
 import { signInReason } from "@/lib/signInReason";
 import MessageSnackbar from "../../components/Snackbar/MessageSnackbar";
 import AuthHeader from "@/components/auth-header/AuthHeader";
+import TotpQr from "@/components/totp-qr/TotpQr";
 import generalStyles from "@/styles/auth/auth.module.css";
 import styles from "./login.module.css";
 import { useT } from '@/i18n/LanguageProvider';
@@ -253,6 +254,8 @@ const Login = () => {
                 : <p className={styles.codeIntro}>
                     {tt("ui.2fa.openYourApp", "Open your authenticator app and type the six digits it shows for V-ENT.")}
                   </p>}
+
+              {challenge.provisioning_uri && <TotpQr uri={challenge.provisioning_uri} />}
 
               {challenge.secret && <div className={styles.secretBox}>
                   <span className={styles.secretLabel}>{tt("ui.2fa.setupKey", "Setup key")}</span>
