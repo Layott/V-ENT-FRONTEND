@@ -20,8 +20,6 @@
 
 import { z } from 'zod';
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
 const toNumber = (v) => (isBlank(v) ? NaN : Number(v));
 
@@ -72,9 +70,11 @@ const basicInfoSchema = z
     const end = data.end_date_and_time ? new Date(data.end_date_and_time).getTime() : NaN;
     const regEnd = data.reg_end_date_and_time ? new Date(data.reg_end_date_and_time).getTime() : NaN;
 
-    if (!Number.isNaN(start) && start < Date.now() + DAY_MS) {
-      ctx.addIssue({ code: 'custom', path: ['start_date_and_time'], message: 'Start date must be at least 24 hours from now' });
-    }
+    // No minimum lead time. "Start date must be at least 24 hours from now"
+    // stopped the CEO creating a tournament that starts tomorrow morning
+    // (10 December 2026: "why must start date be 24hrs from when the
+    // tournament is set? that's wrong"). The organiser picks the start; the
+    // server never had the rule.
     if (!Number.isNaN(start) && !Number.isNaN(end) && end <= start) {
       ctx.addIssue({ code: 'custom', path: ['end_date_and_time'], message: 'End date must be after the start date' });
     }
