@@ -198,7 +198,7 @@ function CreateTournamentPageInner() {
                 {tt("ui.tryAgain", "Try again")}
               </button>
             </div>
-          </div> : ready ? <CreateTournamentComponent draftId={draftId} /> : <div className={styles.loadingState}>
+          </div> : ready ? <CreateTournamentComponent draftId={draftId} orgRef={draftId ? null : searchParams.get('org')} /> : <div className={styles.loadingState}>
             <div className={styles.loadingCard}>
               <div className={styles.spinner} />
               <span>{tt("ui.loading.draft.b83b", "Loading your draft…")}</span>

@@ -1,6 +1,7 @@
 import { useComingSoon } from '@/lib/platformModules';
 import { useRoutePath } from '@/lib/routePath';
 import { useSession } from 'next-auth/react';
+import { useViewer } from '@/lib/gating';
 import Link from 'next/link';
 import Image from 'next/image';
 import { BiHomeCircle } from "react-icons/bi";
@@ -29,7 +30,6 @@ const Sidebar = ({
   const t = useT();
   const pathname = useRoutePath(); // the route, without /fr or /pt in front
   const {
-    data: session,
     status
   } = useSession();
   const logoHref = status === 'authenticated' ? '/home' : '/';
@@ -38,6 +38,8 @@ const Sidebar = ({
   // branch renders until `status` settles.
   const signedIn = status === 'authenticated';
   const signedOut = status === 'unauthenticated';
+  // Staff is decided once, in useViewer, for this menu and the avatar menu.
+  const viewer = useViewer();
 
   // Function to Check if the Route is Active
   const isActive = href => {
@@ -206,7 +208,7 @@ const Sidebar = ({
                 {/* Only staff see this, and seeing it grants nothing: the
                     console reads the site session and opens only when that
                     session passed the authenticator challenge. */}
-                {session?.user?.isStaff && <li className={`${styles.sidebarItem} ${isActive('/admin') ? styles.activeLink : ''}`}>
+                {viewer.staff && <li className={`${styles.sidebarItem} ${isActive('/admin') ? styles.activeLink : ''}`}>
                     <Link href={'/admin'} className={styles.iconTextLink}>
                         <MdShield className={styles.sidebarIcon} /> {tt("nav.adminConsole", "Admin console")}
                         {isComingSoon('/admin') && <span className={styles.comingSoon}>{tt('nav.comingSoon', 'Coming Soon')}</span>}

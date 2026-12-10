@@ -21,6 +21,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import { useSession } from "next-auth/react";
 import { logOut } from '@/lib/logout';
 import FounderBadge from '@/components/founder-badge/FounderBadge';
+import { useViewer } from '@/lib/gating';
 
 const Header = ({
   className = ''
@@ -43,6 +44,7 @@ const Header = ({
   const pathname = useRoutePath();
   const router = useRouter();
   const dropdownRef = useRef(null);
+  const viewer = useViewer();
   const {
     data: session,
     status
@@ -280,6 +282,13 @@ const Header = ({
                 <Link href={'/user-profile'} className={styles.menuLink}>
                   {tt("ui.view.profile.685e", "View Profile")}
                 </Link>
+                {/* The console, for staff, where they reach for it first.
+                    CEO, 10 December 2026, inbox 644: "why doesnt admin access
+                    show when i tap on the top right of my profile?" It lived
+                    only on the sidebar's last row, under Send feedback. */}
+                {viewer.staff && <Link href={'/admin'} className={styles.menuLink}>
+                    {tt("nav.adminConsole", "Admin console")}
+                  </Link>}
                 <Link href={'/tournaments/my-tournaments'} className={styles.menuLink}>
                   {tt("menu.myTournaments", "My tournaments")}
                 </Link>

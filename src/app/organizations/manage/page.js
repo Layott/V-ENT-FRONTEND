@@ -24,6 +24,7 @@ import { appLocale } from '@/lib/appLocale';
 import SharedWallet from '@/components/shared-wallet/SharedWallet';
 import DiscordServerPanel from '@/components/discord/DiscordServerPanel';
 import OrgMembershipsPanel from '@/components/memberships/OrgMembershipsPanel';
+import OrgRunsPanel from './OrgRunsPanel';
 import UserChip from '@/components/user-chip/UserChip';
 import Avatar from '@/components/avatar/Avatar';
 import { sameUser, usernameOf } from '@/lib/gating';
@@ -41,6 +42,17 @@ const TABS = [{
 }, {
   id: 'teams',
   label: 'Teams'
+}, {
+  // What the organisation runs (CEO, 10 December 2026, inbox 643: "there
+  // should be a way to view tournaments and/or events we create"). Shown to
+  // whoever runs that area, and only where this kind of organisation runs it.
+  id: 'tournaments',
+  label: 'Tournaments',
+  area: 'tournaments'
+}, {
+  id: 'events',
+  label: 'Events',
+  area: 'events'
 }, {
   // Memberships live beside Members and Teams rather than on a page of their
   // own. An organiser running the organisation is already on this screen, and
@@ -72,6 +84,13 @@ const TABS = [{
 // spending the money, and the wallet is the one thing here that cannot be
 // put back by editing a row.
 const SCOPES = ['teams', 'events', 'tournaments', 'clubs', 'finance'];
+
+// Whether a tab is offered to this person. A tab for an area (tournaments,
+// events) goes to somebody who runs that area, and only where this kind of
+// organisation does it at all (the profile's rule: `mixed`, the default,
+// turns everything on). The strip and the address fallback both ask this.
+const tabOffered = (tab, me, org) => !tab?.area
+  || ((me?.areas || []).includes(tab.area) && org?.capabilities?.[tab.area] !== false);
 const ROLES = ['member', 'manager', 'admin'];
 const formatDate = iso => {
   if (!iso) return '-';
@@ -248,6 +267,15 @@ const ManageOrgContent = ({
       window.removeEventListener('resize', close);
     };
   }, [openMenu]);
+
+  // A shared address can name a tab this person is not offered (?tab=events
+  // for somebody who runs only the tournaments). It opened on an empty panel
+  // with no tab chosen (walk, 10 December 2026); it opens on Members instead,
+  // the way the public profile falls back to Overview.
+  useEffect(() => {
+    if (!me || !org) return;
+    if (!tabOffered(TABS.find(t => t.id === activeTab), me, org)) setActiveTab('members');
+  }, [me, org, activeTab]);
 
   // Sync tab to URL
   useEffect(() => {
@@ -651,6 +679,8 @@ const ManageOrgContent = ({
     if (!q) return true;
     return fuzzyMatches(q, m.user?.full_name) || fuzzyMatches(q, m.user?.username) || fuzzyMatches(q, m.role);
   });
+  const visibleTabs = TABS.filter(t => tabOffered(t, me, org));
+  const showsTab = id => visibleTabs.some(t => t.id === id);
   const linkedTeamIds = new Set(teams.map(t => t.id));
   const availableTeams = allTeams.filter(t => !linkedTeamIds.has(t.id)).filter(t => {
     const q = teamSearch.trim().toLowerCase();
@@ -682,7 +712,7 @@ const ManageOrgContent = ({
 
           {/* ── Tabs ── */}
           <div className={styles.tabsRow}>
-            {TABS.map(t => <button key={t.id} type="button" aria-pressed={activeTab === t.id} className={`${styles.tabBTN} ${activeTab === t.id ? styles.activeTab : ''}`} onClick={() => setActiveTab(t.id)}>
+            {visibleTabs.map(t => <button key={t.id} type="button" aria-pressed={activeTab === t.id} className={`${styles.tabBTN} ${activeTab === t.id ? styles.activeTab : ''}`} onClick={() => setActiveTab(t.id)}>
                 {tx(t.label)}
                 {t.id === 'members' && requests.length > 0 && <span className={styles.tabBadge}>{requests.length}</span>}
               </button>)}
@@ -1084,6 +1114,13 @@ const ManageOrgContent = ({
                         </li>)}
                     </ul>}
                 </section>
+              </div>}
+
+            {(activeTab === 'tournaments' || activeTab === 'events') && showsTab(activeTab) && <div className={styles.teamsWrap}>
+                <OrgRunsPanel key={activeTab} kind={activeTab}
+                  orgRef={org?.slug || orgId}
+                  orgName={org?.name || org?.org_name}
+                  token={session?.user?.sessionToken} />
               </div>}
 
             {/* The organisation's own Discord server. Each capability is

@@ -38,7 +38,7 @@ const readSavedFormData = (draftId = null) => {
 // `draftId` is the tournament this wizard is EDITING, when it was opened from
 // a saved draft. Without it every save created another row: the CEO pressed
 // Save Draft twice and got two identical tournaments in the list.
-const CreateTournamentComponent = ({ draftId = null }) => {
+const CreateTournamentComponent = ({ draftId = null, orgRef = null }) => {
   const router = useRouter();
   const { data: session, status: sessionStatus } = useSession();
   // Status-banner sentences are English in the source and looked up by
@@ -93,6 +93,16 @@ const CreateTournamentComponent = ({ draftId = null }) => {
       return updatedData;
     });
   }, []);
+
+  // Opened from an organisation's console ("Create a tournament", inbox 643):
+  // the organisation is already chosen in "Running this as". Once, on a fresh
+  // start only; a saved draft keeps whatever it was saved with.
+  const orgApplied = useRef(false);
+  useEffect(() => {
+    if (orgApplied.current || !orgRef || draftId) return;
+    orgApplied.current = true;
+    if (formData.organization !== orgRef) updateFormData('organization', orgRef);
+  }, [orgRef, draftId, formData.organization, updateFormData]);
 
   const updateFileData = (key, file) => {
     if (key === 'tournament_logo') {

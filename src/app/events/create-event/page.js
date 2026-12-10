@@ -189,6 +189,14 @@ const CreateEventPage = () => {
     } catch (err) {
       console.error('Draft hydrate error:', err);
     }
+    // Opened from an organisation's console ("Create an event", inbox 643):
+    // the organisation is already chosen in "Running this as". Read from the
+    // address once, here, so the page needs no Suspense boundary for it.
+    const org = new URLSearchParams(window.location.search).get('org');
+    if (org) setFormData(p => ({
+      ...p,
+      organization: org
+    }));
   }, []);
 
   // Autosave draft
