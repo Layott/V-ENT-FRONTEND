@@ -40,12 +40,23 @@ import Link from 'next/link';
 import { LuTriangleAlert } from 'react-icons/lu';
 import { useT } from '@/i18n/LanguageProvider';
 import styles from './error-screen.module.css';
+import { isChunkFailure, reloadNow, reloadOnce } from '@/lib/chunkFailure';
+
+export { isChunkFailure };
 
 export default function ErrorScreen({ error, reset, whatKey, whatText }) {
   useEffect(() => {
     // For whoever is debugging. Never for the person reading the page.
     if (error) console.error('[v-ent] page error', error);
+    // A file that did not arrive usually arrives on the next load; do it for
+    // them once rather than show a screen they cannot fix.
+    if (isChunkFailure(error)) reloadOnce();
   }, [error]);
+
+  // "Try again" loads the page afresh. reset() alone re-renders what is
+  // already in memory, which cannot recover a file that never arrived, and
+  // nothing on this screen is lost by a reload.
+  const tryAgain = reloadNow;
 
   const tt = useT();
   const reference = error?.digest || '';
@@ -76,7 +87,7 @@ export default function ErrorScreen({ error, reset, whatKey, whatText }) {
 
         <div className={styles.actions}>
           {reset && (
-            <button type="button" className={`${styles.primary} redBTN`} onClick={reset}>
+            <button type="button" className={`${styles.primary} redBTN`} onClick={tryAgain}>
               {tt('error.retry', 'Try again')}
             </button>
           )}
