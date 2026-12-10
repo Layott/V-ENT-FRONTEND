@@ -78,6 +78,12 @@ export function useViewer() {
     username: data?.user?.username || null,
     id: data?.user?.id ?? null,
     token: data?.user?.sessionToken || null,
+    // Whether to OFFER the admin console. Decided here once for the avatar
+    // menu and both sidebars (inbox 644, 10 December 2026: the CEO tapped the
+    // avatar for admin and it was not there; only the sidebar's last row had
+    // it). Offering is all it is: the console asks the server and its own
+    // second factor before it opens.
+    staff: status === 'authenticated' && !!data?.user?.isStaff,
   };
 }
 

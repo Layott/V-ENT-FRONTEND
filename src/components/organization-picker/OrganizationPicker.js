@@ -63,6 +63,16 @@ export default function OrganizationPicker({ value, onChange, kind = 'tournament
     return () => { alive = false; };
   }, [status, session?.user?.sessionToken]);
 
+  // A value chosen from outside (an organisation's console opens the wizard
+  // with it set, inbox 643) arrives with no name. Say the name once the list
+  // is known, so the review step names the organisation, not its address.
+  useEffect(() => {
+    if (!value || orgs.length === 0) return;
+    const found = orgs.find((o) => String(o.slug || o.id) === String(value));
+    if (found) onChange(String(found.slug || found.id), found.name || '');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orgs]);
+
   if (loading || orgs.length === 0) return null;
 
   return (

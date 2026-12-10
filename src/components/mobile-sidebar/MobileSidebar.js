@@ -13,6 +13,7 @@ import { RiShoppingCart2Line } from "react-icons/ri";
 import { MdOutlineSettings, MdBusiness } from "react-icons/md";
 import { LuDices, LuCode, LuShield } from "react-icons/lu";
 import { useSession } from 'next-auth/react';
+import { useViewer } from '@/lib/gating';
 import { LuGamepad2 } from "react-icons/lu";
 import { LuCircleHelp } from 'react-icons/lu';
 import { guideFor } from '@/components/page-help/pageGuides';
@@ -31,12 +32,14 @@ const MobileSidebar = ({
   const tt = useT();
   // The admin entry is shown to staff only, the same condition the desktop
   // sidebar uses.
-  const { data: session, status } = useSession();
+  const { status } = useSession();
   // `data` alone cannot tell "signed out" from "still asking". Neither branch
   // is drawn until `status` settles, so the menu does not flicker from a
   // member's shell to a visitor's.
   const signedIn = status === 'authenticated';
   const signedOut = status === 'unauthenticated';
+  // Staff is decided once, in useViewer, for this menu and the avatar menu.
+  const viewer = useViewer();
   const t = useT();
   const pathname = useRoutePath(); // the route, without /fr or /pt in front
   // Help is only offered where there is something to say. A menu item that
@@ -344,7 +347,7 @@ const MobileSidebar = ({
                     </Link>
                 </li>}
 
-                {session?.user?.isStaff && <li className={`${styles.sidebarItem} ${isActive('/admin') ? styles.activeLink : ''}`}>
+                {viewer.staff && <li className={`${styles.sidebarItem} ${isActive('/admin') ? styles.activeLink : ''}`}>
                     <Link href={'/admin'} className={styles.iconTextLink}>
                         {tt("nav.adminConsole", "Admin console")} <LuShield className={styles.sidebarIcon} />
                     </Link>

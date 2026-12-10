@@ -968,3 +968,82 @@
 .scopeCount[aria-expanded="true"] {
   background-color: #33343a;
 }
+
+/* ── Tournaments and Events tabs (inbox 643) ──
+   The teams list's row, with the run's state and its actions. */
+.runSub {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.6rem;
+}
+
+.runChip,
+.runChipQuiet {
+  font-size: 0.68rem;
+  font-weight: var(--fw-semi-bold);
+  padding: 2px 8px;
+  border-radius: 8px;
+}
+
+.runChip {
+  background-color: rgba(255, 255, 255, 0.1);
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.runChipQuiet {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--ink-50, rgba(255, 255, 255, 0.5));
+}
+
+.runActions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-shrink: 0;
+}
+
+.runActions a {
+  text-decoration: none;
+}
+
+.runNote {
+  font-size: 0.72rem;
+  color: var(--ink-50, rgba(255, 255, 255, 0.5));
+}
+
+.runSkeleton {
+  min-height: 58px;
+  background-color: #1a1a1d;
+}
+
+.runsProblem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.panelHeader > a.primaryBtn {
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .runRow {
+    flex-wrap: wrap;
+  }
+
+  .runActions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .runActions a {
+    min-height: 44px;
+  }
+
+  .panelHeader > a.primaryBtn {
+    min-height: 44px;
+  }
+}
