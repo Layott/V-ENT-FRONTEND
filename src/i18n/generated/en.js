@@ -11262,6 +11262,8 @@ const table = {
  "match.breakNote": "Every side gets a {n} minute break after its last match before the next one starts.",
  "match.move": "Move the match",
  "match.moved": "Match moved. Both sides have been told.",
+ "match.sortBracket": "Bracket order",
+ "match.sortPlay": "Play order",
  "match.startsLabel": "Starts",
  "match.timeHelp": "Set when this match starts. Its check-in moves with it, and both sides are told.",
  "match.timeTitle": "Match time",

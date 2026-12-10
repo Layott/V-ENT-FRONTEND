@@ -150,6 +150,8 @@ const flattenMatches = (rounds = []) => rounds.flatMap(r => (r.matches || []).ma
   slots: m.slots || [],
   winner: m.winner || null,
   scheduled_at: m.scheduled_at || null,
+  station: m.station || '',
+  wave: m.wave || '',
   // What the match is for, so the console can name it the way the bracket
   // does: a stepladder's final, a match for places 5 and 6.
   is_final: Boolean(m.is_final),
@@ -1254,6 +1256,19 @@ const MatchControlPanel = ({
   const tt = useT();
   const [selected, setSelected] = useState(null);
   const [openRoom, setOpenRoom] = useState(null);
+  // The order the day is played in: time, then wave, then station. Matches with
+  // no time yet go last, in bracket order. The helper sets all three in the
+  // match room, so this list is the running order the venue screens follow.
+  const [byTime, setByTime] = useState(false);
+  const shownMatches = byTime
+    ? [...matches].sort((x, y) => {
+        const tx_ = x.scheduled_at ? Date.parse(x.scheduled_at) : Infinity;
+        const ty_ = y.scheduled_at ? Date.parse(y.scheduled_at) : Infinity;
+        if (tx_ !== ty_) return tx_ < ty_ ? -1 : 1;
+        return String(x.wave).localeCompare(String(y.wave), undefined, { numeric: true })
+          || String(x.station).localeCompare(String(y.station), undefined, { numeric: true });
+      })
+    : matches;
   const live = matches.find(m => m.id === selected) || matches[0] || null;
   // A battle royale has no head-to-head matches until (unless) a knockout
   // follows it; the console above runs it, and "no bracket yet" beside a
@@ -1270,7 +1285,13 @@ const MatchControlPanel = ({
   return <div className={styles.matchCtrlGrid}>
       <div className={styles.matchList}>
         <h2 className={styles.panelTitle}>{tt("ui.all.matches.dfb5", "All Matches")}</h2>
-        {matches.map(m => <button key={m.id} className={`${styles.matchListItem} ${live?.id === m.id ? styles.matchListActive : ''}`}
+        <div className={styles.matchListSort}>
+          <button type="button" aria-pressed={!byTime} onClick={() => setByTime(false)}
+                  className={`${styles.tabBtn} ${!byTime ? styles.tabBtnActive : ''}`}>{tt('match.sortBracket', 'Bracket order')}</button>
+          <button type="button" aria-pressed={byTime} onClick={() => setByTime(true)}
+                  className={`${styles.tabBtn} ${byTime ? styles.tabBtnActive : ''}`}>{tt('match.sortPlay', 'Play order')}</button>
+        </div>
+        {shownMatches.map(m => <button key={m.id} className={`${styles.matchListItem} ${live?.id === m.id ? styles.matchListActive : ''}`}
                                   onClick={() => { setSelected(m.id); if (!isLeague && m.p1 && m.p2) setOpenRoom(m.id); }}>
             <div className={styles.matchListTop}>
               <span className={styles.matchRound}>
@@ -1281,7 +1302,8 @@ const MatchControlPanel = ({
               <span className={`${styles.matchStatusBadge} ${styles[`matchStatus_${m.status}`]}`}>{matchStatusWord(tt, m.status)}</span>
             </div>
             <p className={styles.matchListLabel}>{sideLabel(tt, m, 1, format, m.p1)} {tt('match.vs', 'v')} {sideLabel(tt, m, 2, format, m.p2)}</p>
-            {m.scheduled_at && <p className={styles.matchListTime}>{formatDate(m.scheduled_at)} · {formatTime(m.scheduled_at)}</p>}
+            {m.scheduled_at && <p className={styles.matchListTime}>{formatDate(m.scheduled_at)} · {formatTime(m.scheduled_at)}{[m.wave, m.station].filter(Boolean).length ? ` · ${[m.wave, m.station].filter(Boolean).join(' · ')}` : ''}</p>}
+            {!m.scheduled_at && (m.wave || m.station) && <p className={styles.matchListTime}>{[m.wave, m.station].filter(Boolean).join(' · ')}</p>}
             {m.status !== 'scheduled' && <p className={styles.matchListScore}>
               {m.score_p1} - {m.score_p2}
               {m.pens_p1 != null && m.pens_p2 != null ? ` (${m.pens_p1}-${m.pens_p2} p)` : ''}

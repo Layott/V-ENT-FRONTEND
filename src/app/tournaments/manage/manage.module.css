@@ -280,6 +280,12 @@
   font-weight: var(--fw-semi-bold);
 }
 
+.matchListSort {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
 .matchListTime {
   font-size: 0.7rem;
   color: var(--ink-45, rgba(255, 255, 255, 0.45));
