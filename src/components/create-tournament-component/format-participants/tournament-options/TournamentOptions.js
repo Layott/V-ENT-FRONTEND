@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import InfoTip from '@/components/info-tip/InfoTip';
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import styles from './tournament-options.module.css';
@@ -33,7 +33,9 @@ const CHECK_IN_CHOICES = [{
   label: '1 hour before'
 }];
 // How long a score one side reports waits for the other side before it stands
-// on its own (P4b). The server takes 5 to 1440 minutes, or 0 for off.
+// on its own (P4b). The server takes 1 to 1440 minutes, or 0 for off; a time
+// that is not one of these is a custom one (inbox 652, CEO 10 December 2026).
+const AUTO_CONFIRM_MAX = 1440;
 const AUTO_CONFIRM_CHOICES = [{
   value: 0,
   key: 'opts.autoConfirmOff',
@@ -55,6 +57,7 @@ const AUTO_CONFIRM_CHOICES = [{
   key: 'opts.autoConfirm1440',
   label: '1 day'
 }];
+const AUTO_CONFIRM_PRESETS = new Set(AUTO_CONFIRM_CHOICES.map(c => c.value));
 const SEEDING_CHOICES = [{
   value: 'registration',
   label: 'Registration order',
@@ -178,6 +181,24 @@ const TournamentOptions = ({
     const parsed = parseInt(value, 10);
     set(key, Number.isNaN(parsed) ? fallback : parsed);
   };
+  // Auto-confirm: a preset, or a custom number of minutes (inbox 652). Custom
+  // is pressed while the organiser is typing one, and whenever the saved time
+  // is not a preset, so a custom time saved earlier opens as custom.
+  const [customConfirm, setCustomConfirm] = useState(false);
+  const confirmMinutes = Number(options.auto_confirm_minutes) || 0;
+  const customOn = customConfirm || !AUTO_CONFIRM_PRESETS.has(confirmMinutes);
+  const pickConfirm = value => {
+    setCustomConfirm(false);
+    set('auto_confirm_minutes', value);
+  };
+  const openCustom = () => {
+    setCustomConfirm(true);
+    if (!confirmMinutes) set('auto_confirm_minutes', 10);
+  };
+  const typeCustom = raw => {
+    const parsed = parseInt(raw, 10);
+    set('auto_confirm_minutes', Number.isNaN(parsed) ? 0 : Math.min(AUTO_CONFIRM_MAX, Math.max(0, parsed)));
+  };
   const fmt = formatKey(formData.bracket_type);
   const labelOf = (list, value) => {
     const row = list.find(c => c.value === value);
@@ -201,6 +222,7 @@ const TournamentOptions = ({
           ? tt('opts.sumBestOfRise', 'Best of {a}, final best of {b}').replace('{a}', options.best_of).replace('{b}', options.best_of_final)
           : tt('opts.sumBestOf', 'Best of {n}').replace('{n}', options.best_of),
       tt('opts.sumBreak', '{n} minute breaks').replace('{n}', options.match_interval_minutes),
+      Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
       options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : ''),
     rosters: join(tt('opts.sumRosterLock', 'Line-up changes: {when}').replace('{when}', labelOf(ROSTER_LOCK_CHOICES, options.roster_lock)),
       tt('opts.sumSubs', '{n} substitutes').replace('{n}', options.max_substitutes || 0)),
@@ -334,10 +356,22 @@ const TournamentOptions = ({
               after this long, as if they had agreed (P4b). Off by default. */}
           <p className={styles.fieldLabel}>{tt("opts.autoConfirm", "Confirm a reported score on its own")}</p>
           <div className={styles.choiceRow}>
-            {AUTO_CONFIRM_CHOICES.map(choice => <button type="button" key={choice.value} aria-pressed={options.auto_confirm_minutes === choice.value} className={`${styles.chip} ${options.auto_confirm_minutes === choice.value ? styles.chipOn : ''}`} onClick={() => set('auto_confirm_minutes', choice.value)}>
+            {AUTO_CONFIRM_CHOICES.map(choice => {
+            const on = !customOn && confirmMinutes === choice.value;
+            return <button type="button" key={choice.value} aria-pressed={on} className={`${styles.chip} ${on ? styles.chipOn : ''}`} onClick={() => pickConfirm(choice.value)}>
                 {tt(choice.key, choice.label)}
-              </button>)}
+              </button>;
+          })}
+            <button type="button" aria-pressed={customOn} className={`${styles.chip} ${customOn ? styles.chipOn : ''}`} onClick={openCustom}>
+              {tt('opts.autoConfirmCustom', 'Custom')}
+            </button>
           </div>
+          {customOn && <div className={styles.fieldRow}>
+              <label className={styles.field} htmlFor="auto_confirm_minutes">
+                <span className={styles.fieldLabel}>{tt('opts.autoConfirmMinutes', 'Minutes, from 1 to 1440')}</span>
+                <input id="auto_confirm_minutes" type="number" inputMode="numeric" min="1" max={AUTO_CONFIRM_MAX} step="1" className={`${createTournamentStyles.inputNumber} ${styles.select}`} value={confirmMinutes || ''} onChange={e => typeCustom(e.target.value)} />
+              </label>
+            </div>}
           <p className={styles.groupHint}>
             {tt("opts.autoConfirmHint", "A score one side reports is confirmed after this long if the other side does not answer.")}
           </p>
