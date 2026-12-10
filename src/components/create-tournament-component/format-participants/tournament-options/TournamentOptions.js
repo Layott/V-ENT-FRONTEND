@@ -7,6 +7,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import { formatKey } from '@/lib/formatLabel';
 import { COUNTRIES, isKnownCountry } from '@/constants/countries';
 import Fold from '@/components/fold/Fold';
+import useGames from '@/hooks/useGames';
 
 // The settings an organiser configures beyond the headline fields. Every one of
 // these changes what the platform does: who is refused at registration, how the
@@ -94,6 +95,8 @@ export const DEFAULT_OPTIONS = {
   forfeit_without_check_in: true,
   // 0 is off: the opponent confirms, or the organiser records the score.
   auto_confirm_minutes: 0,
+  // 0: counted in minutes. On a football game, 1 or 2 halves (inbox 652).
+  auto_confirm_halves: 0,
   refund_no_shows: false,
   seeding_method: 'registration',
   third_place_match: false,
@@ -184,17 +187,36 @@ const TournamentOptions = ({
   // Auto-confirm: a preset, or a custom number of minutes (inbox 652). Custom
   // is pressed while the organiser is typing one, and whenever the saved time
   // is not a preset, so a custom time saved earlier opens as custom.
+  // On a football game it may also be counted in halves (inbox 652): the
+  // server says which games are football and how long a half is (from the
+  // "Half length" game setting); this screen only asks.
+  const { games } = useGames();
+  const gameTitle = formData.game || formData.tournament_game || '';
+  const football = Boolean(games.find(g => (g.game_title || g.name) === gameTitle)?.football);
+  const halves = football ? Number(options.auto_confirm_halves) || 0 : 0;
   const [customConfirm, setCustomConfirm] = useState(false);
   const confirmMinutes = Number(options.auto_confirm_minutes) || 0;
-  const customOn = customConfirm || !AUTO_CONFIRM_PRESETS.has(confirmMinutes);
+  const customOn = !halves && (customConfirm || !AUTO_CONFIRM_PRESETS.has(confirmMinutes));
   const pickConfirm = value => {
     setCustomConfirm(false);
-    set('auto_confirm_minutes', value);
+    updateFormData('options', { ...options, auto_confirm_minutes: value, auto_confirm_halves: 0 });
   };
   const openCustom = () => {
     setCustomConfirm(true);
-    if (!confirmMinutes) set('auto_confirm_minutes', 10);
+    updateFormData('options', { ...options, auto_confirm_minutes: confirmMinutes || 10, auto_confirm_halves: 0 });
   };
+  const pickHalves = n => {
+    setCustomConfirm(false);
+    set('auto_confirm_halves', n);
+  };
+  // undefined: the wizard, nothing saved yet; null: saved with no half length.
+  const halfMinutes = formData.half_minutes;
+  const halvesHint = typeof halfMinutes === 'number' && halfMinutes > 0
+    ? tt('opts.halvesAre', 'A half is {m} minutes in your game settings, so this is {t} minutes.')
+      .replace('{m}', halfMinutes).replace('{t}', halfMinutes * halves)
+    : halfMinutes === null
+      ? tt('opts.halvesNeedLength', 'Add a game setting named Half length (for example 6 minutes) so V-ENT knows how long a half is. Until then nothing is confirmed on its own.')
+      : tt('opts.halvesFromSetting', 'V-ENT counts a half from the game setting named Half length (for example 6 minutes), further down this page. Without it nothing is confirmed on its own.');
   const typeCustom = raw => {
     const parsed = parseInt(raw, 10);
     set('auto_confirm_minutes', Number.isNaN(parsed) ? 0 : Math.min(AUTO_CONFIRM_MAX, Math.max(0, parsed)));
@@ -222,7 +244,9 @@ const TournamentOptions = ({
           ? tt('opts.sumBestOfRise', 'Best of {a}, final best of {b}').replace('{a}', options.best_of).replace('{b}', options.best_of_final)
           : tt('opts.sumBestOf', 'Best of {n}').replace('{n}', options.best_of),
       tt('opts.sumBreak', '{n} minute breaks').replace('{n}', options.match_interval_minutes),
-      Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
+      halves === 1 ? tt('opts.sumAutoConfirmHalf1', 'scores confirm on their own after 1 half')
+        : halves > 1 ? tt('opts.sumAutoConfirmHalves', 'scores confirm on their own after {n} halves').replace('{n}', halves)
+          : Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
       options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : ''),
     rosters: join(tt('opts.sumRosterLock', 'Line-up changes: {when}').replace('{when}', labelOf(ROSTER_LOCK_CHOICES, options.roster_lock)),
       tt('opts.sumSubs', '{n} substitutes').replace('{n}', options.max_substitutes || 0)),
@@ -357,7 +381,7 @@ const TournamentOptions = ({
           <p className={styles.fieldLabel}>{tt("opts.autoConfirm", "Confirm a reported score on its own")}</p>
           <div className={styles.choiceRow}>
             {AUTO_CONFIRM_CHOICES.map(choice => {
-            const on = !customOn && confirmMinutes === choice.value;
+            const on = !halves && !customOn && confirmMinutes === choice.value;
             return <button type="button" key={choice.value} aria-pressed={on} className={`${styles.chip} ${on ? styles.chipOn : ''}`} onClick={() => pickConfirm(choice.value)}>
                 {tt(choice.key, choice.label)}
               </button>;
@@ -372,6 +396,15 @@ const TournamentOptions = ({
                 <input id="auto_confirm_minutes" type="number" inputMode="numeric" min="1" max={AUTO_CONFIRM_MAX} step="1" className={`${createTournamentStyles.inputNumber} ${styles.select}`} value={confirmMinutes || ''} onChange={e => typeCustom(e.target.value)} />
               </label>
             </div>}
+          {football && <>
+              <p className={styles.fieldLabel}>{tt('opts.autoConfirmHalves', 'Or count it in halves')}</p>
+              <div className={styles.choiceRow}>
+                {[[1, 'opts.autoConfirmHalf1', '1 half'], [2, 'opts.autoConfirmHalf2', '2 halves, a whole match']].map(([n, k, en]) => <button type="button" key={n} aria-pressed={halves === n} className={`${styles.chip} ${halves === n ? styles.chipOn : ''}`} onClick={() => pickHalves(n)}>
+                    {tt(k, en)}
+                  </button>)}
+              </div>
+              {halves > 0 && <p className={styles.groupHint}>{halvesHint}</p>}
+            </>}
           <p className={styles.groupHint}>
             {tt("opts.autoConfirmHint", "A score one side reports is confirmed after this long if the other side does not answer.")}
           </p>
