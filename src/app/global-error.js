@@ -10,6 +10,7 @@
 // No exception text is ever shown: the digest is an opaque reference, safe to
 // show and the one thing that makes a report actionable.
 import { useEffect } from 'react';
+import { isChunkFailure, reloadOnce, reloadNow } from '@/lib/chunkFailure';
 import './globals.css';
 // The same screen as every other boundary, from the same stylesheet.
 import styles from '@/components/error-screen/error-screen.module.css';
@@ -48,6 +49,9 @@ export default function GlobalError({ error, reset }) {
   useEffect(() => {
     // For whoever is debugging, in the console. Never on the page.
     if (error) console.error('[v-ent] root layout error', error);
+    // A page file that never arrived comes back on a fresh load (inbox 659);
+    // once a minute at most, so a file that is really gone shows this page.
+    if (isChunkFailure(error)) reloadOnce();
   }, [error]);
 
   const locale = localeFromAddress();
@@ -67,7 +71,7 @@ export default function GlobalError({ error, reset }) {
               </p>
             )}
             <div className={styles.actions}>
-              <button type="button" className={`${styles.primary} redBTN`} onClick={() => reset()}>
+              <button type="button" className={`${styles.primary} redBTN`} onClick={reloadNow}>
                 {copy.retry}
               </button>
               <a href={locale === 'en' ? '/' : `/${locale}`} className={styles.secondary}>
