@@ -105,10 +105,17 @@ export const LanguageProvider = ({ children, initialTable = null }) => {
 
   // Whatever this device last used, applied before anything is fetched - but
   // never over a language stated in the address.
+  //
+  // The address shows this page in its language and does NOT become the
+  // visitor's lasting choice. It used to write the cookie, so one /fr/ link
+  // copied out of a French browser's address bar turned whoever opened it
+  // French for a year: every later plain v-ent.co link was sent to /fr/ (hub,
+  // 11 December 2026, inbox 667; English first). The choice is kept only when
+  // somebody picks a language (setLanguage below) or their browser asks for it
+  // (middleware, Accept-Language).
   useEffect(() => {
     if (urlLocale !== DEFAULT_LOCALE) {
       setLanguageState(urlLocale);
-      writeCookie(urlLocale);
       return;
     }
     try {
