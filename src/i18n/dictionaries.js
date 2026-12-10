@@ -1672,7 +1672,7 @@ export const dictionaries = {
     'landing.createAccount': 'Create a free account',
     'landing.noLiveTournaments': 'Open tournaments appear here as organisers publish them.',
     'landing.liveLoadFailed': 'Open tournaments could not be loaded just now.',
-    'landing.browseAll': 'See every tournament',
+    'landing.browseAll': 'See every tournament',
     "tournaments.otherGames": "Other games",
     "wallet.searchTransactions": "Search transactions",
     "team.loadFailed": "Could not load this team",
@@ -13134,7 +13134,7 @@ export const dictionaries = {
     "invite.role.admin": "Admin",
     "invite.role.member": "Member",
     "invite.what.organization": "join the organisation {name}",
-    "invite.what.tournament": "help run the tournament {name}",
+    "invite.what.tournament": "help run the tournament {name}",
     "venue.out.willApply": "Will be applied",
     "venue.out.applied": "Applied",
     "venue.out.already": "Already here",
@@ -13786,6 +13786,9 @@ export const dictionaries = {
     "opts.autoConfirm30": "30 minutes",
     "opts.autoConfirm60": "1 hour",
     "opts.autoConfirm1440": "1 day",
+    "opts.autoConfirmCustom": "Custom",
+    "opts.autoConfirmMinutes": "Minutes, from 1 to 1440",
+    "opts.sumAutoConfirm": "scores confirm on their own after {n} minutes",
     "bracketEdit.repairTitle": "Groups and rounds",
     "bracketEdit.repairSub": "Each one shows what it would undo before it does it. Nothing changes until you confirm.",
     "bracketEdit.reopenGroup": "Reopen this group",
