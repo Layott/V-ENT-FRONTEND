@@ -38,6 +38,11 @@ import BackLink from '@/components/back-link/BackLink';
 import { authHeader } from '@/lib/authHeader';
 import TournamentOptions from '@/components/create-tournament-component/format-participants/tournament-options/TournamentOptions';
 import Fold from '@/components/fold/Fold';
+// The wizard's own pieces, reused so a prize table, a sponsor row and the league
+// points are one component whether they are made or changed (inbox 665).
+import PrizeDistributionInside from '@/components/create-tournament-component/prize-distribution/prize-distribution-inside/PrizeDistributionInside';
+import Sponsors from '@/components/create-tournament-component/sponsors-links/sponsors/Sponsors';
+import LeagueSetup, { isLeagueFormat } from '@/components/create-tournament-component/format-participants/league-setup/LeagueSetup';
 import { formatNumber, formatWithZone } from '@/lib/datetime';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -72,6 +77,11 @@ const SCORE_MODES = [
   ['winner_reports', 'tEdit.scoreWinner', 'The winner reports it'],
 ];
 
+// The wizard's prize picker says 'winner-takes-all'; the column says
+// 'winner_takes_all'. One translation each way, here.
+const prizeOut = (v) => String(v || '').replace(/-/g, '_');
+const prizeIn = (v) => (v === 'winner_takes_all' ? 'winner-takes-all' : v === 'no_prize' ? 'no-prize' : v || '');
+
 const SOCIALS = [
   ['facebook_link', 'Facebook'], ['twitter_link', 'X'],
   ['instagram_link', 'Instagram'], ['youtube_link', 'YouTube'],
@@ -99,7 +109,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { data: session, status } = useSession();
-  const { gameTitles } = useGames();
+  const { games, gameTitles } = useGames();
   const token = session?.user?.sessionToken;
   const ref = slugFromPath || searchParams.get('id');
 
@@ -120,7 +130,17 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
   // same short list both wizards and the event console fill their picker from,
   // and empty for most people, who then never see the field.
   const [myOrgs, setMyOrgs] = useState([]);
-  const [current, setCurrent] = useState({ logo: '', banner: '' });
+  const [current, setCurrent] = useState({ logo: '', banner: '', rules: '' });
+  // Taking a picture or the rules file off again. A file field cannot be
+  // emptied by sending nothing, so removal is its own flag.
+  const [removed, setRemoved] = useState({ logo: false, banner: false, rules: false });
+  // What the wizard's own pieces keep: the prize rows, the sponsors, the league
+  // scoring. Each is sent only once the person has touched that section, so a
+  // title change never rewrites them.
+  const [extra, setExtra] = useState(null);
+  const [touched, setTouched] = useState({ prize: false, sponsors: false, league: false });
+  const [epoch, setEpoch] = useState(0);
+  const touch = (group) => () => setTouched((t) => (t[group] ? t : { ...t, [group]: true }));
   const [logo, setLogo] = useState(null);
   const [banner, setBanner] = useState(null);
   const [rulesDoc, setRulesDoc] = useState(null);
@@ -188,19 +208,49 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
       setCurrent({
         logo: t.tournament_logo || t.logo || '',
         banner: t.tournament_banner || t.banner || '',
+        rules: t.rules_document || '',
       });
+      setRemoved({ logo: false, banner: false, rules: false });
+      setTouched({ prize: false, sponsors: false, league: false });
+      const winnerRow = (t.prize_distribution || []).find((r) => Number(r.position) === 1);
+      setExtra({
+        prize_distribution: Array.isArray(t.prize_distribution)
+          ? t.prize_distribution.map((row) => ({
+            position: row.position,
+            prize: row.amount ?? row.prize,
+            amount: row.amount ?? row.prize,
+            currency: row.currency || t.prize_currency || 'VC',
+            extras: row.extras ?? '',
+            extras_amount: row.extras_amount ?? null,
+          }))
+          : [],
+        winner_prize: t.prize_type === 'winner_takes_all' && winnerRow ? (winnerRow.amount ?? winnerRow.prize ?? '') : '',
+        sponsors: Array.isArray(t.sponsors)
+          ? t.sponsors.map((s) => ({ id: s.id, name: s.name || '', username: '', logo: s.logo || null, hadLogo: !!s.logo }))
+          : [],
+        points_win: t.league?.points_win ?? 3,
+        points_draw: t.league?.points_draw ?? 1,
+        points_loss: t.league?.points_loss ?? 0,
+        players_per_team: t.league?.players_per_team ?? '',
+        tiebreakers: Array.isArray(t.league?.tiebreakers) ? t.league.tiebreakers : [],
+      });
+      setEpoch((n) => n + 1);
       const shaped = {
         tournament_title: t.tournament_title || t.title || t.name || '',
         tournament_description: t.tournament_description || '',
         tournament_rules: t.tournament_rules || '',
         tournament_game: t.game || '',
         game_mode: t.game_mode || '',
+        series_id: t.series_id != null ? String(t.series_id) : '',
         bracket_type: t.bracket_type || t.format || '',
         tournament_type: t.tournament_type || 'online',
         tournament_visibility: t.tournament_visibility || 'public',
         tournament_access: t.tournament_access || 'individual',
         tournament_location: t.tournament_location || '',
         virtual_link: t.virtual_link || '',
+        // The venue stored as nothing, for a tournament that is not online, is
+        // a hidden venue: that is how the wizard's switch is kept.
+        hide_location: (t.tournament_type || 'online') !== 'online' && !t.tournament_location,
         start_date_and_time: forInput(t.start_date_and_time || t.start_date),
         end_date_and_time: forInput(t.end_date_and_time || t.end_date),
         reg_start_date_and_time: forInput(t.registration_opens_at || t.reg_start_date_and_time),
@@ -250,7 +300,22 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
     () => !!options && JSON.stringify(options) !== JSON.stringify(originalOptions || {}),
     [options, originalOptions]);
 
-  const dirty = changed.length > 0 || optionsChanged || !!logo || !!banner || !!rulesDoc;
+  const removalCount = Object.values(removed).filter(Boolean).length;
+  const touchedCount = Object.values(touched).filter(Boolean).length;
+  const dirty = changed.length > 0 || optionsChanged || !!logo || !!banner || !!rulesDoc
+    || removalCount > 0 || touchedCount > 0;
+
+  // The wizard's pieces report through one adapter. Stable on purpose: each of
+  // them runs an effect that lists it as a dependency.
+  const setExtraKey = useCallback((key, value) => setExtra((e) => (e ? { ...e, [key]: value } : e)), []);
+  const prizeUpdate = useCallback((key, value) => {
+    if (key === 'prize_distribution_type') setForm((f) => (f ? { ...f, prize_type: prizeOut(value) || f.prize_type } : f));
+    else if (key === 'prize_currency') setForm((f) => (f ? { ...f, prize_currency: value } : f));
+    else if (key === 'prize_pool_total') setForm((f) => (f ? { ...f, prize_pool_total: value === null ? '' : String(value) } : f));
+    else setExtraKey(key, value);
+  }, [setExtraKey]);
+  const sponsorsUpdate = useCallback((key, value) => { if (key === 'sponsors') setExtraKey('sponsors', value); }, [setExtraKey]);
+  const leagueUpdate = useCallback((key, value) => setExtraKey(key, value), [setExtraKey]);
 
   const save = async () => {
     if (saving || !tournamentId) return;
@@ -260,12 +325,58 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
     try {
       // Only what moved. The endpoint treats absent as unchanged, so sending
       // the whole form would write the ten columns this screen cannot show.
-      const hasFiles = !!(logo || banner || rulesDoc);
+      const sponsorRows = touched.sponsors ? (extra?.sponsors || []) : [];
+      const sponsorFiles = sponsorRows.some((s) => s?.logoFile instanceof File);
+      const hasFiles = !!(logo || banner || rulesDoc || sponsorFiles);
+
+      // The parts that are not plain form fields, as the API reads them.
+      const more = {};
+      if (removed.logo && !logo) more.clear_tournament_logo = true;
+      if (removed.banner && !banner) more.clear_tournament_banner = true;
+      if (removed.rules && !rulesDoc) more.clear_rules_document = true;
+      if (touched.prize && extra) {
+        // A winner-takes-all prize is one row the server writes from
+        // winner_prize; sending the table as well would wipe it.
+        if (form.prize_type === 'winner_takes_all') more.winner_prize = parseFloat(extra.winner_prize) || 0;
+        else {
+          more.prize_data = (extra.prize_distribution || []).map((prize, index) => ({
+            position: prize.position || index + 1,
+            amount: prize.amount ?? prize.prize ?? null,
+            currency: prize.currency || form.prize_currency || 'VC',
+            extras: prize.extras ?? prize.extra ?? '',
+            extras_amount: prize.extras_amount ?? null,
+          }));
+          more.prize_currency = form.prize_currency || 'VC';
+        }
+      }
+      if (touched.league && extra) {
+        more.points_win = String(extra.points_win ?? 3);
+        more.points_draw = String(extra.points_draw ?? 1);
+        more.points_loss = String(extra.points_loss ?? 0);
+        more.players_per_team = String(extra.players_per_team || form.team_size || 1);
+        more.tiebreakers = Array.isArray(extra.tiebreakers) ? extra.tiebreakers : [];
+      }
+      if (touched.sponsors) {
+        more.sponsor_names = sponsorRows.map((s) => s.name || '');
+        // The link to an account needs a type the server knows.
+        more.sponsor_types = sponsorRows.map((s) => (s.username ? 'user' : ''));
+        more.sponsor_usernames = sponsorRows.map((s) => s.username || '');
+        // A kept sponsor keeps its logo, unless the logo was cancelled.
+        more.sponsor_ids = sponsorRows.map((s) => (s.id && (s.logo || !s.hadLogo) ? String(s.id) : ''));
+      }
       let init;
       if (hasFiles) {
         const fd = new FormData();
         changed.forEach((k) => fd.append(k, form[k] === null ? '' : String(form[k])));
         if (optionsChanged) fd.append('options', JSON.stringify(options));
+        Object.entries(more).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
+        if (touched.sponsors) {
+          // Every slot, so the logos stay in step with the names by position.
+          sponsorRows.forEach((s) => {
+            if (s?.logoFile instanceof File) fd.append('sponsor_logos', s.logoFile);
+            else fd.append('sponsor_logos', new Blob([]), '');
+          });
+        }
         if (logo) fd.append('tournament_logo', logo);
         if (banner) fd.append('tournament_banner', banner);
         if (rulesDoc) fd.append('rules_document', rulesDoc);
@@ -274,6 +385,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         const payload = {};
         changed.forEach((k) => { payload[k] = form[k]; });
         if (optionsChanged) payload.options = options;
+        Object.assign(payload, more);
         init = {
           method: 'PUT',
           headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -345,12 +457,16 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         ? tt('tEdit.sumEntryPaid', '{n} VENT COINS to enter').replace('{n}', formatNumber(Number(form.entry_fee_price) || 0))
         : tt('tEdit.entryFree', 'Free'),
       pick(PRIZE_TYPES, form.prize_type)),
+    sponsors: extra && extra.sponsors.filter((x) => (x.name || '').trim()).length > 0
+      ? extra.sponsors.filter((x) => (x.name || '').trim()).map((x) => x.name).join(', ')
+      : tt('tEdit.sumNoSponsors', 'No sponsors yet'),
     links: (() => {
       const n = SOCIALS.filter(([k]) => (form[k] || '').trim()).length;
       return n === 0 ? tt('tEdit.sumNoLinks', 'No links yet')
         : plural(tt, n, 'tEdit.sumLinksOne', '{n} link', 'tEdit.sumLinks', '{n} links');
     })(),
   } : {};
+  const chosenSeries = (games.find((g) => (g.name || g.game_title) === form?.tournament_game)?.series) || [];
   const socialsShown = SOCIALS.filter(([k], i) => allLinks || i < SOCIALS_FIRST || (form?.[k] || '').trim());
 
   return (
@@ -415,7 +531,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               <label className={styles.field}>
                 <span className={styles.label}>{tt('tEdit.game', 'Game')}</span>
                 <select className={styles.input} value={form.tournament_game}
-                        onChange={(e) => set('tournament_game', e.target.value)}>
+                        onChange={(e) => { set('tournament_game', e.target.value); set('series_id', ''); }}>
                   <option value="">{tt('tEdit.gameNone', 'Not set')}</option>
                   {gameTitles.map((g) => <option key={g} value={g}>{g}</option>)}
                 </select>
@@ -423,6 +539,22 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                   {tt('tEdit.gameHint', 'Changing the game clears a series chosen under the old one, and any requirement that was about that game.')}
                 </span>
               </label>
+
+              {/* The edition of the game, for the titles that have editions. */}
+              {chosenSeries.length > 0 && (
+                <label className={styles.field}>
+                  <span className={styles.label}>{tt('tEdit.edition', 'Edition')}</span>
+                  <select className={styles.input} value={form.series_id}
+                          onChange={(e) => set('series_id', e.target.value)}>
+                    <option value="">{tt('tEdit.anyEdition', 'Any edition')}</option>
+                    {chosenSeries.map((sr) => (
+                      <option key={sr.id} value={String(sr.id)}>
+                        {sr.name}{sr.release_year ? ` (${sr.release_year})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
 
               {/* Whose name it runs in.
                   CEO, 4 September 2026: "how to add events or tournaments to
@@ -467,9 +599,23 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
 
               <label className={styles.field}>
                 <span className={styles.label}>{tt('tEdit.rulesDoc', 'Rules document')}</span>
+                {current.rules && !removed.rules && !rulesDoc && (
+                  <span className={styles.hint}>
+                    <a href={mediaUrl(current.rules)} target="_blank" rel="noreferrer">
+                      {tt('tEdit.rulesDocCurrent', 'Current file')}
+                    </a>
+                  </span>
+                )}
                 <input className={styles.file} type="file" accept=".pdf,.doc,.docx"
-                       onChange={(e) => setRulesDoc(e.target.files?.[0] || null)} />
+                       onChange={(e) => { setRulesDoc(e.target.files?.[0] || null); setRemoved((r) => ({ ...r, rules: false })); }} />
                 {rulesDoc && <span className={styles.hint}>{rulesDoc.name}</span>}
+                {current.rules && !removed.rules && !rulesDoc && (
+                  <button type="button" className={`${styles.moreLinks} quietBTN`}
+                          onClick={() => setRemoved((r) => ({ ...r, rules: true }))}>
+                    {tt('tEdit.rulesDocRemove', 'Remove the file')}
+                  </button>
+                )}
+                {removed.rules && !rulesDoc && <span className={styles.hint}>{tt('tEdit.rulesDocRemoved', 'The file comes off when you save.')}</span>}
               </label>
 
               </Fold>
@@ -478,25 +624,37 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               <div className={styles.artRow}>
                 <div className={styles.artBox}>
                   <span className={styles.label}>{tt('tEdit.logo', 'Logo')}</span>
-                  {(logoPreview || current.logo) && (
+                  {(logoPreview || (current.logo && !removed.logo)) && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img onError={hideBroken} className={styles.artLogo}
                          src={logoPreview || mediaUrl(current.logo)}
                          alt={tt('tEdit.logoAlt', 'The tournament logo')} />
                   )}
                   <input className={styles.file} type="file" accept="image/*"
-                         onChange={(e) => setLogo(e.target.files?.[0] || null)} />
+                         onChange={(e) => { setLogo(e.target.files?.[0] || null); setRemoved((r) => ({ ...r, logo: false })); }} />
+                  {(logoPreview || current.logo) && !removed.logo && (
+                    <button type="button" className={`${styles.moreLinks} quietBTN`}
+                            onClick={() => { setLogo(null); setRemoved((r) => ({ ...r, logo: true })); }}>
+                      {tt('tEdit.removeLogo', 'Remove the logo')}
+                    </button>
+                  )}
                 </div>
                 <div className={styles.artBox}>
                   <span className={styles.label}>{tt('tEdit.banner', 'Banner')}</span>
-                  {(bannerPreview || current.banner) && (
+                  {(bannerPreview || (current.banner && !removed.banner)) && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img onError={hideBroken} className={styles.artBanner}
                          src={bannerPreview || mediaUrl(current.banner)}
                          alt={tt('tEdit.bannerAlt', 'The tournament banner')} />
                   )}
                   <input className={styles.file} type="file" accept="image/*"
-                         onChange={(e) => setBanner(e.target.files?.[0] || null)} />
+                         onChange={(e) => { setBanner(e.target.files?.[0] || null); setRemoved((r) => ({ ...r, banner: false })); }} />
+                  {(bannerPreview || current.banner) && !removed.banner && (
+                    <button type="button" className={`${styles.moreLinks} quietBTN`}
+                            onClick={() => { setBanner(null); setRemoved((r) => ({ ...r, banner: true })); }}>
+                      {tt('tEdit.removeBanner', 'Remove the banner')}
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -618,7 +776,16 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.location', 'Venue')}</span>
                   <input className={styles.input} value={form.tournament_location}
+                         disabled={form.hide_location}
                          onChange={(e) => set('tournament_location', e.target.value)} />
+                </label>
+              )}
+
+              {form.tournament_type !== 'online' && (
+                <label className={styles.check}>
+                  <input type="checkbox" checked={!!form.hide_location}
+                         onChange={(e) => set('hide_location', e.target.checked)} />
+                  <span>{tt('tEdit.hideLocation', 'Keep the venue private (entrants are told another way)')}</span>
                 </label>
               )}
 
@@ -652,22 +819,21 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 )}
               </div>
 
-              <div className={styles.pair}>
-                <label className={styles.field}>
-                  <span className={styles.label}>{tt('tEdit.prizeType', 'Prize')}</span>
-                  <select className={styles.input} value={form.prize_type}
-                          onChange={(e) => set('prize_type', e.target.value)}>
-                    {PRIZE_TYPES.map(([v, k, d]) => <option key={v} value={v}>{tt(k, d)}</option>)}
-                  </select>
-                </label>
-                {form.prize_type !== 'no_prize' && (
-                  <label className={styles.field}>
-                    <span className={styles.label}>{tt('tEdit.prizePool', 'Announced prize pool')}</span>
-                    <input className={styles.input} type="number" min="0" value={form.prize_pool_total}
-                           onChange={(e) => set('prize_pool_total', e.target.value)} />
-                  </label>
-                )}
-              </div>
+              {/* The wizard's own prize step: type, currency, announced pool and
+                  every place. Sent only once somebody touches it. */}
+              {extra && (
+                <div onInputCapture={touch('prize')} onClickCapture={touch('prize')}>
+                  <PrizeDistributionInside key={`prize-${epoch}`}
+                    formData={{
+                      prize_distribution_type: prizeIn(form.prize_type),
+                      prize_distribution: extra.prize_distribution,
+                      prize_currency: form.prize_currency,
+                      prize_pool_total: form.prize_pool_total,
+                      winner_prize: extra.winner_prize,
+                    }}
+                    updateFormData={prizeUpdate} />
+                </div>
+              )}
 
               </Fold>
 
@@ -683,6 +849,32 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 entry_fee: form.entry_fee === 'Paid' ? Number(form.entry_fee_price) || 0 : 0,
               }} live
                                  updateFormData={(key, value) => { if (key === 'options') setOptions(value); }} />
+
+              {extra && isLeagueFormat(form.bracket_type) && (
+                <Fold title={tt('tEdit.secLeague', 'How the table is scored')}
+                      summary={`${extra.points_win}-${extra.points_draw}-${extra.points_loss}`}>
+                  <div onInputCapture={touch('league')} onClickCapture={touch('league')}>
+                    <LeagueSetup key={`league-${epoch}`}
+                      formData={{
+                        points_win: extra.points_win, points_draw: extra.points_draw,
+                        points_loss: extra.points_loss, players_per_team: extra.players_per_team,
+                        tiebreakers: extra.tiebreakers, team_size: form.team_size,
+                        max_number_of_participants: form.max_number_of_teams,
+                      }}
+                      updateFormData={leagueUpdate} />
+                  </div>
+                </Fold>
+              )}
+
+              {extra && (
+                <Fold title={tt('tEdit.secSponsors', 'Sponsors')} summary={summaries.sponsors}>
+                  <div onInputCapture={touch('sponsors')} onClickCapture={touch('sponsors')}>
+                    <Sponsors key={`sponsors-${epoch}`}
+                      formData={{ sponsors: extra.sponsors }}
+                      updateFormData={sponsorsUpdate} />
+                  </div>
+                </Fold>
+              )}
 
               <Fold title={tt('tEdit.secLinks', 'Where people can follow it')} summary={summaries.links}>
                 <div className={styles.socialGrid}>
@@ -710,7 +902,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                   {saving ? tt('ui.saving', 'Saving...') : tt('ui.save', 'Save')}
                 </button>
                 {dirty && <span className={styles.hint}>
-                  {plural(tt, changed.length + (optionsChanged ? 1 : 0) + (logo ? 1 : 0) + (banner ? 1 : 0) + (rulesDoc ? 1 : 0),
+                  {plural(tt, changed.length + (optionsChanged ? 1 : 0) + (logo ? 1 : 0) + (banner ? 1 : 0) + (rulesDoc ? 1 : 0) + removalCount + touchedCount,
                     'tEdit.pendingOne', '{n} change not saved yet',
                     'tEdit.pending', '{n} changes not saved yet')}
                 </span>}
