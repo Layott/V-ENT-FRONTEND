@@ -8,8 +8,8 @@
   z-index: 3000;
   display: flex;
   flex-direction: column;
-  background-color: #0e0e10;
-  color: #f2f2f2;
+  background-color: var(--overlay-gray);
+  color: var(--white);
 }
 
 .stage {
@@ -27,7 +27,7 @@
   position: relative;
   overflow: hidden;
   border-radius: 12px;
-  background-color: #1a1b1e;
+  background-color: color-mix(in srgb, var(--white) 4%, var(--overlay-gray));
   width: min(100%, calc((100dvh - 11rem) * 0.8));
 }
 
@@ -44,7 +44,7 @@
   position: absolute;
   border-radius: 50%;
   /* design-allow hairline: this is the head framing guide drawn over the live camera, a mark to line a face up with, not structure around content */
-  border: 3px solid #f2f2f2;
+  border: 3px solid var(--white);
   pointer-events: none;
 }
 
@@ -58,7 +58,7 @@
   padding: 1.2rem;
   text-align: center;
   line-height: 1.5;
-  color: #d8d8da;
+  color: var(--ink-78);
 }
 
 .hint {
@@ -73,7 +73,7 @@
   justify-content: center;
   gap: 0.7rem;
   padding: 0.8rem 0.8rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
-  background-color: #17181b;
+  background-color: color-mix(in srgb, var(--black) 20%, var(--overlay-gray));
 }
 
 .primary,
@@ -87,8 +87,8 @@
   cursor: pointer;
 }
 
-.primary { background-color: var(--v-ent-grn, #4caf50); color: #0e0e10; }
-.secondary { background-color: #2a2b30; color: #f2f2f2; }
+.primary { background-color: var(--v-ent-success); color: var(--overlay-gray); }
+.secondary { background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray)); color: var(--white); }
 .primary:disabled,
 .secondary:disabled { opacity: 0.5; cursor: default; }
 
@@ -97,11 +97,11 @@
   height: 64px;
   border: 0;
   border-radius: 50%;
-  background-color: #f2f2f2;
+  background-color: var(--white);
   cursor: pointer;
 }
-.shutter:active { background-color: #b9b9bb; }
+.shutter:active { background-color: var(--ink-72); }
 
 .primary:focus-visible,
 .secondary:focus-visible,
-.shutter:focus-visible { outline: 3px solid #f2f2f2; outline-offset: 2px; }
+.shutter:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }
