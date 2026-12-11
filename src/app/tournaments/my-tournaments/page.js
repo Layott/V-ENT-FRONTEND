@@ -106,6 +106,10 @@ const MyTournaments = () => {
   }, []);
   const [tournaments, setTournaments] = useState([]);
   const [drafts, setDrafts] = useState([]);
+  // Tournaments this person helps run (inbox 684, 685): their own staff rows,
+  // kept apart from the ones they organise. Best effort; the page's own list
+  // is what drives loading and error.
+  const [helping, setHelping] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [retryKey, setRetryKey] = useState(0);
@@ -199,6 +203,21 @@ const MyTournaments = () => {
       cancelled = true;
     };
   }, [token, retryKey]);
+  useEffect(() => {
+    let cancelled = false;
+    if (!token) return undefined;
+    (async () => {
+      try {
+        const data = await ventFetch(API.TOURNAMENT.HELPING_LIST, { token });
+        if (!cancelled) setHelping(toTournamentArray(data));
+      } catch {
+        if (!cancelled) setHelping([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token, retryKey]);
   const handleRetry = () => setRetryKey(k => k + 1);
   const filtered = useMemo(() => {
     if (tab === 'active') return tournaments.filter(t => ACTIVE_STATUSES.includes(tournamentStatus(t)));
@@ -231,6 +250,46 @@ const MyTournaments = () => {
                 {tt('regDraft.unfinishedTitle', 'Registrations you have not finished')}
               </h2>
               {unfinished.map(d => <ResumeCard key={d.tournament.slug} draft={d} token={token} onGone={forgetUnfinished} />)}
+            </section>}
+
+          {/* What this person helps run, with the parts they hold. Each row
+              opens the console, which shows a helper only their own tabs. */}
+          {helping.length > 0 && <section className={styles.unfinished} aria-labelledby="helping-tournaments">
+              <h2 id="helping-tournaments" className={styles.unfinishedTitle}>
+                {tt('helping.title', 'Tournaments you help run')}
+              </h2>
+              <div className={styles.tournamentList}>
+                {helping.map((t, i) => {
+                  const ref = t?.slug || t?.id || '';
+                  const name = t?.name || t?.title || tx("Untitled Tournament");
+                  const held = Array.isArray(t?.permissions) ? t.permissions : [];
+                  return <div key={t?.id ?? i} className={styles.tournamentRow}>
+                    <div className={styles.tournamentInfo}>
+                      <div className={styles.titleLine}>
+                        <p className={styles.tournamentName}>{name}</p>
+                        <span className={styles.roleTag}>{tt('helping.roleTag', 'Helper')}</span>
+                      </div>
+                      <p className={styles.tournamentMeta}>
+                        <span>{t?.game || '-'}</span>
+                        <span>·</span>
+                        <span><LuCalendar /> {formatDate(t?.start_date)}</span>
+                        {held.length > 0 && <>
+                          <span>·</span>
+                          <span>{held.map(k => tt(`helping.perm.${k}`, k)).join(', ')}</span>
+                        </>}
+                      </p>
+                    </div>
+                    <div className={styles.rowActions}>
+                      <Link href={`/tournaments/${ref}`} className={styles.actionBtn}>
+                        <LuEye aria-hidden="true" /> {tt('myTournaments.view', 'View')}
+                      </Link>
+                      <Link href={`/tournaments/${ref}/manage`} className={styles.actionBtn}>
+                        <LuSettings aria-hidden="true" /> {tt('helper.openConsole', 'Help run this tournament')}
+                      </Link>
+                    </div>
+                  </div>;
+                })}
+              </div>
             </section>}
 
           {/* Tab nav */}
