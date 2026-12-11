@@ -248,9 +248,6 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         tournament_access: t.tournament_access || 'individual',
         tournament_location: t.tournament_location || '',
         virtual_link: t.virtual_link || '',
-        // The venue stored as nothing, for a tournament that is not online, is
-        // a hidden venue: that is how the wizard's switch is kept.
-        hide_location: (t.tournament_type || 'online') !== 'online' && !t.tournament_location,
         start_date_and_time: forInput(t.start_date_and_time || t.start_date),
         end_date_and_time: forInput(t.end_date_and_time || t.end_date),
         reg_start_date_and_time: forInput(t.registration_opens_at || t.reg_start_date_and_time),
@@ -371,11 +368,17 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         if (optionsChanged) fd.append('options', JSON.stringify(options));
         Object.entries(more).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
         if (touched.sponsors) {
-          // Every slot, so the logos stay in step with the names by position.
-          sponsorRows.forEach((s) => {
-            if (s?.logoFile instanceof File) fd.append('sponsor_logos', s.logoFile);
-            else fd.append('sponsor_logos', new Blob([]), '');
+          // Only the logos really chosen, each with the index of its sponsor:
+          // an empty file part is dropped by the server's parser, so a blank
+          // slot cannot hold a place and position would shift the logos.
+          const where = [];
+          sponsorRows.forEach((s, i) => {
+            if (s?.logoFile instanceof File) {
+              fd.append('sponsor_logos', s.logoFile);
+              where.push(i);
+            }
           });
+          fd.append('sponsor_logo_index', JSON.stringify(where));
         }
         if (logo) fd.append('tournament_logo', logo);
         if (banner) fd.append('tournament_banner', banner);
@@ -776,17 +779,17 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.location', 'Venue')}</span>
                   <input className={styles.input} value={form.tournament_location}
-                         disabled={form.hide_location}
                          onChange={(e) => set('tournament_location', e.target.value)} />
                 </label>
               )}
 
+              {/* The wizard's "hide the location" stores no venue at all, so an
+                  empty venue IS the hidden state: there is nothing else saved to
+                  show or to tick. */}
               {form.tournament_type !== 'online' && (
-                <label className={styles.check}>
-                  <input type="checkbox" checked={!!form.hide_location}
-                         onChange={(e) => set('hide_location', e.target.checked)} />
-                  <span>{tt('tEdit.hideLocation', 'Keep the venue private (entrants are told another way)')}</span>
-                </label>
+                <p className={styles.hint}>
+                  {tt('tEdit.locationEmptyHides', 'Leave the venue empty to keep it private. Nothing is shown to the public.')}
+                </p>
               )}
 
               {form.tournament_type !== 'physical' && (

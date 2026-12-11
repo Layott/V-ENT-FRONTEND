@@ -22,16 +22,16 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WIZARD = path.join(HERE, '..', 'src', 'components', 'create-tournament-component', 'CreateTournamentComponent.js');
 const EDIT = path.join(HERE, '..', 'src', 'app', 'tournaments', 'edit-tournament', 'page.js');
 
-// The wizard says one thing and the edit page another for these; the edit
-// name must appear on the edit page.
+// The wizard says one thing and the edit page sends another for these.
 export const ALIASES = {
   game: 'tournament_game',
   game_id: 'tournament_game',               // the game is picked by name
   min_number_of_participants: 'min_number_of_teams',
   max_number_of_participants: 'max_number_of_teams',
   entry_type: 'entry_fee',                  // Free or Paid
-  prize_data: 'prize_distribution',         // the rows, edited by the prize step
-  hide_location: 'hide_location',
+  // Hiding the venue stores no venue (create writes location = null), so the
+  // edit page's venue field, emptied, is the same act. No separate flag exists.
+  hide_location: 'tournament_location',
 };
 
 // Edited somewhere else on purpose, each with where.
@@ -42,8 +42,7 @@ export const EDITED_ELSEWHERE = {
 };
 
 export function stripComments(source) {
-  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, '');
+  return source.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
 }
 
 /** The names the wizard appends: `formDataToSend.append('name', ...)`. */
@@ -52,35 +51,75 @@ export function wizardFields(source) {
   return [...new Set([...own.matchAll(/formDataToSend\.append\(\s*'([a-z0-9_]+)'/g)].map((m) => m[1]))];
 }
 
+/** The text between the braces that open at `from`, braces balanced. */
+function block(source, from) {
+  const open = source.indexOf('{', from);
+  if (open < 0) return '';
+  let depth = 0;
+  for (let i = open; i < source.length; i += 1) {
+    if (source[i] === '{') depth += 1;
+    else if (source[i] === '}') { depth -= 1; if (depth === 0) return source.slice(open + 1, i); }
+  }
+  return '';
+}
+
+/**
+ * What the edit page really submits, read from where it builds the request:
+ * the keys of the form it loads (`const shaped = {...}`), the keys it sets on
+ * the extra parts (`more.name =`), what it appends to the FormData
+ * (`fd.append('name'`), what it sets on the JSON body (`payload.name =`) and
+ * the social link names it lists. A name in a label, a hint or a comment is
+ * none of these, so it does not count.
+ */
+export function editSends(editSource) {
+  const src = stripComments(editSource);
+  const sent = new Set();
+  const shapedAt = src.indexOf('const shaped');
+  if (shapedAt >= 0) {
+    // Top-level keys only: depth 0 inside the object.
+    const body = block(src, shapedAt);
+    let depth = 0; let line = '';
+    for (const ch of body) {
+      if (ch === '{' || ch === '(' || ch === '[') depth += 1;
+      if (ch === '}' || ch === ')' || ch === ']') depth -= 1;
+      if (ch === '\n' && depth === 0) { const m = /^\s*([a-z_][a-z0-9_]*)\s*:/.exec(line); if (m) sent.add(m[1]); line = ''; } else line += ch;
+    }
+    const m = /^\s*([a-z_][a-z0-9_]*)\s*:/.exec(line); if (m) sent.add(m[1]);
+  }
+  for (const m of src.matchAll(/\bmore\.([a-z0-9_]+)\s*=/g)) sent.add(m[1]);
+  for (const m of src.matchAll(/\bpayload\.([a-z0-9_]+)\s*=/g)) sent.add(m[1]);
+  for (const m of src.matchAll(/\bfd\.append\(\s*'([a-z0-9_]+)'/g)) sent.add(m[1]);
+  for (const m of src.matchAll(/\[\s*'([a-z0-9_]+_link)'\s*,/g)) sent.add(m[1]);
+  return sent;
+}
+
 export function missing(wizardSource, editSource, aliases = ALIASES, elsewhere = EDITED_ELSEWHERE) {
-  const edit = stripComments(editSource);
-  const handled = (name) => new RegExp(`(^|[^a-zA-Z0-9_])${name}([^a-zA-Z0-9_]|$)`).test(edit);
+  const sent = editSends(editSource);
   return wizardFields(wizardSource).filter((field) => {
     if (elsewhere[field]) return false;
-    if (field === 'sponsor_names' || field === 'sponsor_types' || field === 'sponsor_usernames') return !handled(field);
-    return !handled(aliases[field] || field);
+    return !sent.has(aliases[field] || field);
   });
 }
 
 function selfTest() {
   const wizard = "formDataToSend.append('tournament_title', a);\nformDataToSend.append('brand_new_field', b);\nformDataToSend.append('game_settings', c);";
-  const editOk = "const form = { tournament_title: '' };";
+  const shaped = (extra = '') => `const shaped = {\n  tournament_title: t.x || '',\n${extra}};\n`;
   let bad = 0;
   const fail = (m) => { console.log('FAIL: ' + m); bad += 1; };
-  const a = missing(wizard, editOk);
-  if (a.join() !== 'brand_new_field') fail('a field the edit page lacks must be named, got ' + a.join());
-  const b = missing(wizard, editOk + "\n// brand_new_field is handled\n/* brand_new_field */");
-  if (b.join() !== 'brand_new_field') fail('a field named only in a comment is not handled');
-  const c = missing(wizard, editOk + "\nconst x = { brand_new_field: 1 };");
-  if (c.length) fail('a handled field must pass, got ' + c.join());
-  const d = missing("formDataToSend.append('game', a);", "tournament_game: ''");
-  if (d.length) fail('an alias must pass, got ' + d.join());
-  const e = missing("formDataToSend.append('game_settings', a);", '');
-  if (e.length) fail('a field edited elsewhere must pass');
-  const f = missing("formDataToSend.append('tournament_titlex', a);", "tournament_title: ''");
-  if (f.join() !== 'tournament_titlex') fail('a longer name must not match a shorter one');
+  const eq = (got, want, why) => { if (got.join() !== want) fail(`${why}: wanted [${want}] got [${got.join()}]`); };
+  eq(missing(wizard, shaped()), 'brand_new_field', 'a field the edit page does not send is named');
+  eq(missing(wizard, shaped() + "// brand_new_field is handled\n/* brand_new_field */"), 'brand_new_field', 'a comment does not count');
+  eq(missing(wizard, shaped() + "<span className={styles.label}>{tt('k', 'brand_new_field')}</span>"), 'brand_new_field', 'a label does not count');
+  eq(missing(wizard, shaped() + "const w = { brand_new_field: 1 };"), 'brand_new_field', 'an unrelated object key does not count');
+  eq(missing(wizard, shaped("  brand_new_field: '',\n")), '', 'a key of the loaded form counts');
+  eq(missing(wizard, shaped() + "more.brand_new_field = 1;"), '', 'a key set on the extra parts counts');
+  eq(missing(wizard, shaped() + "fd.append('brand_new_field', x);"), '', 'a FormData append counts');
+  eq(missing("formDataToSend.append('game', a);", shaped("  tournament_game: '',\n")), '', 'an alias counts');
+  eq(missing("formDataToSend.append('game_settings', a);", ''), '', 'a field edited elsewhere is allowed');
+  eq(missing("formDataToSend.append('tournament_titlex', a);", shaped()), 'tournament_titlex', 'a longer name does not match a shorter one');
+  eq(missing("formDataToSend.append('facebook_link', a);", shaped() + "const S = [['facebook_link', 'Facebook']];"), '', 'a listed social link counts');
   if (bad) process.exit(1);
-  console.log('wizard-editable self-test: 6 cases pass');
+  console.log('wizard-editable self-test: 11 cases pass');
 }
 
 if (process.argv.includes('--self-test')) {
