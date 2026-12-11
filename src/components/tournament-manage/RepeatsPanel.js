@@ -10,7 +10,7 @@
 // alone: the blueprint doors answer anybody else with a 404, so this panel is
 // only mounted for the owner.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
@@ -32,6 +32,7 @@ export default function RepeatsPanel({ slug, token }) {
   const [note, setNote] = useState('');
   const [confirmOff, setConfirmOff] = useState(false);
   const [wizardFailed, setWizardFailed] = useState(false);
+  const loaded = useRef(false); // true once a row (or none) has been read
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -44,13 +45,15 @@ export default function RepeatsPanel({ slug, token }) {
     try {
       const res = await fetch(`${API}/tournament/blueprints/`, { headers: { Authorization: `Bearer ${token}` } });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok || body.status !== 'success') { setFailedToLoad(true); return; }
+      if (!res.ok || body.status !== 'success') { if (!loaded.current) setFailedToLoad(true); return; }
       const mine = (body.data.blueprints || []).filter((b) => b.tournament?.slug === slug);
       // One that is running first, so a paused leftover never hides it.
       mine.sort((a, b) => Number(b.active) - Number(a.active));
       setRow(mine[0] || null);
+      loaded.current = true;
       setFailedToLoad(false);
     } catch {
+      if (loaded.current) return; // a failed quiet refresh keeps what is shown
       setFailedToLoad(true);
     }
   }, [slug, token]);
@@ -88,7 +91,7 @@ export default function RepeatsPanel({ slug, token }) {
     setConfirmOff(false);
     if (row && row.every === every) return;
     if (row) {
-      send(`${API}/tournament/blueprints/${encodeURIComponent(row.token)}/`, 'PATCH', { every }, (data) => {
+      send(`${API}/tournament/blueprints/${encodeURIComponent(row.token)}/`, 'PATCH', { every, ...(row.every === 'none' ? { after_tournament: true } : {}) }, (data) => {
         setRow(data.blueprint);
         setNote(tt('repeats.changed', 'Saved. This tournament now repeats on the new schedule.'));
       });
