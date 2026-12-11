@@ -1462,6 +1462,27 @@
   .viewerPanels { margin: 1.25rem 2rem 0; }
 }
 
+.welcomePanel {
+  padding: 1rem 1.1rem;
+  border-radius: 14px;
+  background-color: var(--overlay-gray);
+}
+
+.welcomeTitle {
+  margin: 0 0 0.35rem;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--primary-bg);
+}
+
+.welcomeBody {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+}
+
 .eventStrip {
   display: flex;
   align-items: center;

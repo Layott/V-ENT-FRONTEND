@@ -246,6 +246,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         tournament_title: t.tournament_title || t.title || t.name || '',
         tournament_description: t.tournament_description || '',
         tournament_rules: t.tournament_rules || '',
+        welcome_message: t.welcome_message || '',
         tournament_game: t.game || '',
         game_mode: t.game_mode || '',
         series_id: t.series_id != null ? String(t.series_id) : '',
@@ -605,6 +606,13 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 <span className={styles.label}>{tt('tEdit.rules', 'Rules')}</span>
                 <textarea className={styles.area} rows={5} value={form.tournament_rules}
                           onChange={(e) => set('tournament_rules', e.target.value)} />
+              </label>
+
+              <label className={styles.field}>
+                <span className={styles.label}>{tt('tEdit.welcome', 'Welcome message')}</span>
+                <textarea className={styles.area} rows={3} maxLength={1000} value={form.welcome_message}
+                          onChange={(e) => set('welcome_message', e.target.value)} />
+                <span className={styles.hint}>{tt('tEdit.welcomeHint', 'Sent to every entrant when their place is confirmed, and shown on the tournament page. Leave it empty to send the standard welcome with the start time.')}</span>
               </label>
 
               <label className={styles.field}>
