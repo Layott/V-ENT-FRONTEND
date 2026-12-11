@@ -25,6 +25,8 @@ export const API = {
     PARTICIPANTS: (id) => `/tournament/get-tournament-participants/${id}/`,
     UPDATE_BRACKET: (id) => `/tournament/update-bracket/${id}/`,
     ORGANIZER_LIST: '/tournament/get-organizer-tournaments/',
+    // Tournaments the viewer helps run (a staff row), never their own.
+    HELPING_LIST: '/tournament/get-helping-tournaments/',
     REGISTER: '/tournament/register-tournament/',
     // Gate endpoints - live as of BE-tournament final contract (2026-07-06).
     GENERATE_BRACKET: (id) => `/tournament/${id}/generate-bracket/`,

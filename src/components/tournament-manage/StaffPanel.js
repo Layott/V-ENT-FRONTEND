@@ -44,8 +44,8 @@ export function permissionWords(tt) {
       hint: tt('staff.permHint.standings', 'How the table scores, adjustments, player stats and the MVP'),
     },
     caster: {
-      label: tt('staff.perm.caster', 'Caster'),
-      hint: tt('staff.permHint.caster', 'The studio, overlays and the run of show'),
+      label: tt('staff.perm.caster', 'Production'),
+      hint: tt('staff.permHint.caster', 'The broadcast: the studio, overlays and the run of show'),
     },
   };
 }
