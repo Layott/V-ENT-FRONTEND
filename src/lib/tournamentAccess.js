@@ -13,7 +13,7 @@
 export const PERMISSION_KEYS = ['structure', 'place', 'report', 'standings', 'caster'];
 
 /** Every console tab, in the order the tab row draws them. */
-export const CONSOLE_TABS = ['actions', 'match-control', 'participants', 'lineup', 'invitations',
+export const CONSOLE_TABS = ['actions', 'match-control', 'participants', 'pictures', 'lineup', 'invitations',
   'brackets', 'run-of-show', 'production', 'reminders', 'money', 'stats'];
 
 /** Which permissions open each tab a helper may see. Anything else is the organiser's. */
@@ -55,6 +55,8 @@ export function tabsFor(access, { battleRoyale = false } = {}) {
   if (access.can_manage === true) return [...CONSOLE_TABS];
   return CONSOLE_TABS.filter((tab) => {
     if (tab === 'lineup') return access.is_entrant === true;
+    // Anyone on the staff may take player pictures (inbox 660).
+    if (tab === 'pictures') return Boolean(access.role);
     const needs = [...(TAB_NEEDS[tab] || [])];
     if (tab === 'match-control' && battleRoyale) needs.push(...BATTLE_ROYALE_NEEDS);
     return needs.some((permission) => can(access, permission));

@@ -1,0 +1,107 @@
+/* The camera view. Full screen on a phone: a dark surface, the 4:5 frame sized
+   to fit above the buttons, the head guide drawn over it. The oval is the one
+   drawn guide mark; everything else is a filled surface. */
+
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 3000;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--overlay-gray);
+  color: var(--white);
+}
+
+.stage {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  padding: 0.6rem;
+}
+
+.frame {
+  position: relative;
+  overflow: hidden;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--white) 4%, var(--overlay-gray));
+  width: min(100%, calc((100dvh - 11rem) * 0.8));
+}
+
+.video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.oval {
+  position: absolute;
+  border-radius: 50%;
+  /* design-allow hairline: this is the head framing guide drawn over the live camera, a mark to line a face up with, not structure around content */
+  border: 3px solid var(--white);
+  pointer-events: none;
+}
+
+.centerNote {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1.2rem;
+  text-align: center;
+  line-height: 1.5;
+  color: var(--ink-78);
+}
+
+.hint {
+  margin: 0;
+  font-weight: var(--fw-semi-bold, 600);
+  text-align: center;
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.7rem;
+  padding: 0.8rem 0.8rem calc(0.8rem + env(safe-area-inset-bottom, 0px));
+  background-color: color-mix(in srgb, var(--black) 20%, var(--overlay-gray));
+}
+
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 0 1.1rem;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: var(--fw-semi-bold, 600);
+  cursor: pointer;
+}
+
+.primary { background-color: var(--v-ent-success); color: var(--overlay-gray); }
+.secondary { background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray)); color: var(--white); }
+.primary:disabled,
+.secondary:disabled { opacity: 0.5; cursor: default; }
+
+.shutter {
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 50%;
+  background-color: var(--white);
+  cursor: pointer;
+}
+.shutter:active { background-color: var(--ink-72); }
+
+.primary:focus-visible,
+.secondary:focus-visible,
+.shutter:focus-visible { outline: 3px solid var(--white); outline-offset: 2px; }

@@ -1,0 +1,70 @@
+/* Player pictures. Filled surfaces, no strokes, no motion. 44px+ targets. */
+
+.panel {
+  background-color: var(--overlay-gray);
+  border-radius: 14px;
+  padding: 1.2rem 1.3rem;
+  margin-bottom: 1.2rem;
+}
+
+.title { margin: 0 0 0.4rem; font-size: 1.05rem; font-weight: var(--fw-bold); color: var(--primary-bg); }
+.sub { margin: 0 0 1rem; max-width: 64ch; color: var(--ink-62); line-height: 1.5; }
+
+.note,
+.error {
+  margin: 0 0 0.8rem;
+  border-radius: 10px;
+  padding: 0.6rem 0.9rem;
+}
+.note { color: var(--primary-bg); background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray)); }
+.error { background-color: color-mix(in srgb, var(--v-ent-red) 14%, transparent); color: var(--v-ent-light-red); }
+
+.chips { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 1rem; }
+.chip {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 8px;
+  background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray));
+  color: var(--primary-bg);
+  font: inherit;
+  cursor: pointer;
+}
+.chip[aria-pressed='true'] { background-color: var(--v-ent-success); color: var(--overlay-gray); font-weight: var(--fw-bold); }
+
+.field { display: block; margin-bottom: 1rem; max-width: 22rem; }
+.label { display: block; margin-bottom: 0.3rem; color: var(--ink-62); font-size: 0.85rem; }
+.input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.8rem;
+  border: 0;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray));
+  color: var(--primary-bg);
+  font: inherit;
+}
+
+.actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+.primary,
+.secondary {
+  min-height: 48px;
+  padding: 0 1.2rem;
+  border: 0;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: var(--fw-semi-bold);
+  cursor: pointer;
+}
+.primary { background-color: var(--v-ent-success); color: var(--overlay-gray); }
+.secondary { background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray)); color: var(--primary-bg); }
+.hidden { display: none; }
+
+.done { list-style: none; margin: 1.2rem 0 0; padding: 0; display: flex; flex-direction: column; gap: 0.5rem; }
+.doneRow { display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem; border-radius: 12px; background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray)); color: var(--primary-bg); }
+.thumb { width: 48px; height: 60px; object-fit: cover; border-radius: 8px; }
+
+.chip:focus-visible,
+.input:focus-visible,
+.primary:focus-visible,
+.secondary:focus-visible { outline: 2px solid var(--primary-bg); outline-offset: 2px; }
