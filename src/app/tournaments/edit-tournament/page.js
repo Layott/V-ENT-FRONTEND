@@ -43,7 +43,7 @@ import Fold from '@/components/fold/Fold';
 import PrizeDistributionInside from '@/components/create-tournament-component/prize-distribution/prize-distribution-inside/PrizeDistributionInside';
 import Sponsors from '@/components/create-tournament-component/sponsors-links/sponsors/Sponsors';
 import LeagueSetup, { isLeagueFormat } from '@/components/create-tournament-component/format-participants/league-setup/LeagueSetup';
-import { formatNumber, formatWithZone } from '@/lib/datetime';
+import { formatNumber, formatWithZone, localInputToISO } from '@/lib/datetime';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -95,6 +95,13 @@ const SOCIALS_FIRST = 3;
 // The stored dates carry a zone; the control wants "YYYY-MM-DDTHH:mm" in local
 // time. Slicing the ISO string would shift the tournament by the offset, which
 // on a 7pm start is the difference between right and wrong.
+// The four instants the page edits. The picker gives local wall time with no
+// zone; the server runs on UTC and would read 09:30 as 09:30 UTC, an hour late
+// in Lagos. Sent through localInputToISO like the wizard does (timing model,
+// inbox 675).
+const DATE_KEYS = new Set(['start_date_and_time', 'end_date_and_time', 'reg_start_date_and_time', 'reg_end_date_and_time']);
+const outValue = (key, value) => (DATE_KEYS.has(key) && value ? localInputToISO(value) : value);
+
 const forInput = (value) => {
   if (!value) return '';
   const d = new Date(value);
@@ -364,7 +371,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
       let init;
       if (hasFiles) {
         const fd = new FormData();
-        changed.forEach((k) => fd.append(k, form[k] === null ? '' : String(form[k])));
+        changed.forEach((k) => fd.append(k, form[k] === null ? '' : String(outValue(k, form[k]))));
         if (optionsChanged) fd.append('options', JSON.stringify(options));
         Object.entries(more).forEach(([k, v]) => fd.append(k, typeof v === 'object' ? JSON.stringify(v) : String(v)));
         if (touched.sponsors) {
@@ -386,7 +393,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         init = { method: 'PUT', headers: { Authorization: `Bearer ${token}` }, body: fd };
       } else {
         const payload = {};
-        changed.forEach((k) => { payload[k] = form[k]; });
+        changed.forEach((k) => { payload[k] = outValue(k, form[k]); });
         if (optionsChanged) payload.options = options;
         Object.assign(payload, more);
         init = {
@@ -745,12 +752,12 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.start', 'Starts')}</span>
                   <DateField value={form.start_date_and_time} withTime
-                             onChange={(v) => set('start_date_and_time', v)} />
+                             onChange={(e) => set('start_date_and_time', e?.target ? e.target.value : e)} />
                 </label>
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.end', 'Ends')}</span>
                   <DateField value={form.end_date_and_time} withTime
-                             onChange={(v) => set('end_date_and_time', v)} />
+                             onChange={(e) => set('end_date_and_time', e?.target ? e.target.value : e)} />
                 </label>
               </div>
 
@@ -758,12 +765,12 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.regOpens', 'Registration opens')}</span>
                   <DateField value={form.reg_start_date_and_time} withTime
-                             onChange={(v) => set('reg_start_date_and_time', v)} />
+                             onChange={(e) => set('reg_start_date_and_time', e?.target ? e.target.value : e)} />
                 </label>
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.regCloses', 'Registration closes')}</span>
                   <DateField value={form.reg_end_date_and_time} withTime
-                             onChange={(v) => set('reg_end_date_and_time', v)} />
+                             onChange={(e) => set('reg_end_date_and_time', e?.target ? e.target.value : e)} />
                 </label>
               </div>
 

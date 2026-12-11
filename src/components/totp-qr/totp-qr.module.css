@@ -6,6 +6,7 @@
 }
 
 .box {
+  /* design-allow pure-black-or-white: a QR code needs a white quiet zone or phone cameras misread it (inbox 668) */
   background: #fff;
   border-radius: 12px;
   padding: 0.5rem;
