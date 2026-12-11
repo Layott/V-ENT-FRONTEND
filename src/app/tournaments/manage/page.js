@@ -35,6 +35,7 @@ import StagesPanel from '@/components/tournament-manage/StagesPanel';
 import BracketEditTools from '@/components/tournament-manage/BracketEditTools';
 import BracketVisualizer from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
 import MatchRoom from '@/components/view-tournament/match-room/MatchRoom';
+import MatchDiagram from '@/components/tournament-manage/MatchDiagram';
 import { statusWord as matchStatusWord } from '@/components/view-tournament/match-room/matchWords';
 import LineupPicker from '@/components/cards/LineupPicker';
 import LineupRulesPanel from '@/components/cards/LineupRulesPanel';
@@ -1264,7 +1265,30 @@ const MatchControlPanel = ({
   // The order the day is played in: time, then wave, then station. Matches with
   // no time yet go last, in bracket order. The helper sets all three in the
   // match room, so this list is the running order the venue screens follow.
-  const [byTime, setByTime] = useState(false);
+  // Three ways to see the same matches: the list in bracket order, the list in
+  // play order, and the whole competition drawn as a diagram (inbox 682). The
+  // choice is kept for the tab, so a reload comes back to it.
+  const [view, setViewState] = useState('bracket');
+  const byTime = view === 'play';
+  const viewKey = `vent.matchControl.view.${tournamentRef}`;
+  useEffect(() => {
+    try {
+      const kept = window.sessionStorage.getItem(viewKey);
+      if (['bracket', 'play', 'diagram'].includes(kept)) setViewState(kept);
+    } catch { /* not kept */ }
+  }, [viewKey]);
+  const setView = next => {
+    setViewState(next);
+    try { window.sessionStorage.setItem(viewKey, next); } catch { /* not kept */ }
+  };
+  // Pressing a match, from the list or the diagram, does the same thing.
+  const pressMatch = (id, ready) => {
+    setSelected(id);
+    if (!isLeague && ready) setOpenRoom(id);
+  };
+  // Changes whenever a result, a side or a status does, so the diagram reads
+  // its own data again at once after a save.
+  const revision = useMemo(() => matches.map(m => `${m.id}:${m.status}:${m.score_p1}-${m.score_p2}:${m.p1?.registration_id ?? ''}:${m.p2?.registration_id ?? ''}`).join('|'), [matches]);
   const shownMatches = byTime
     ? [...matches].sort((x, y) => {
         const tx_ = x.scheduled_at ? Date.parse(x.scheduled_at) : Infinity;
@@ -1279,9 +1303,46 @@ const MatchControlPanel = ({
   // follows it; the console above runs it, and "no bracket yet" beside a
   // finished battle royale was simply wrong (walk, 28 September 2026).
   if (!matches.length && hideWhenEmpty) return null;
-  if (!matches.length) {
+  const sortToggle = (
+    <div className={styles.matchListSort}>
+      <button type="button" aria-pressed={view === 'bracket'} onClick={() => setView('bracket')}
+              className={`${styles.tabBtn} ${view === 'bracket' ? styles.tabBtnActive : ''}`}>{tt('match.sortBracket', 'Bracket order')}</button>
+      <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}
+              className={`${styles.tabBtn} ${view === 'play' ? styles.tabBtnActive : ''}`}>{tt('match.sortPlay', 'Play order')}</button>
+      <button type="button" aria-pressed={view === 'diagram'} onClick={() => setView('diagram')}
+              className={`${styles.tabBtn} ${view === 'diagram' ? styles.tabBtnActive : ''}`}>{tt('match.viewDiagram', 'Diagram')}</button>
+    </div>
+  );
+  const matchRoom = openRoom && <MatchRoom matchId={openRoom} tournamentRef={tournamentRef} token={token}
+                              canRecord onClose={() => setOpenRoom(null)}
+                              // Quiet, so the console refreshes underneath the
+                              // room instead of blanking to its loading state,
+                              // which unmounted the room before the person who
+                              // recorded the result could read that it went in.
+                              onChanged={() => { onSaved?.({ quiet: true }); }} />;
+  const noMatches = !matches.length;
+  // The diagram: never remounted by a refresh, so where the person moved it
+  // stays put while the scores change underneath.
+  if (view === 'diagram') {
+    return <div className={styles.matchCtrlGrid}>
+        <div>
+          <h2 className={styles.panelTitle}>{tt('match.diagramTitle', 'Competition diagram')}</h2>
+          {sortToggle}
+          <MatchDiagram tournamentRef={tournamentRef} token={token} revision={revision}
+                        onPressMatch={m => pressMatch(m.match_id, Boolean(m.participant_1 && m.participant_2))} />
+        </div>
+        {isLeague && live && <div>
+          <TieScoring tie={{ tie_id: live.id }} token={token} showToast={showToast} onRecorded={onSaved} />
+        </div>}
+        {matchRoom}
+      </div>;
+  }
+  // No matches yet: the diagram can still say which stage draws when, so the
+  // toggle stays; only the list view has nothing to show.
+  if (noMatches) {
     return <div>
         <h2 className={styles.panelTitle}>{tt("ui.match.control.9540", "Match Control")}</h2>
+        {sortToggle}
         <p className={styles.panelSub}>
           {tt("ui.no.bracket.has.been.fd5b", "No bracket has been generated for this tournament yet. Once the bracket exists,\n          every match appears here for live scoring.")}
         </p>
@@ -1290,14 +1351,9 @@ const MatchControlPanel = ({
   return <div className={styles.matchCtrlGrid}>
       <div className={styles.matchList}>
         <h2 className={styles.panelTitle}>{tt("ui.all.matches.dfb5", "All Matches")}</h2>
-        <div className={styles.matchListSort}>
-          <button type="button" aria-pressed={!byTime} onClick={() => setByTime(false)}
-                  className={`${styles.tabBtn} ${!byTime ? styles.tabBtnActive : ''}`}>{tt('match.sortBracket', 'Bracket order')}</button>
-          <button type="button" aria-pressed={byTime} onClick={() => setByTime(true)}
-                  className={`${styles.tabBtn} ${byTime ? styles.tabBtnActive : ''}`}>{tt('match.sortPlay', 'Play order')}</button>
-        </div>
+        {sortToggle}
         {shownMatches.map(m => <button key={m.id} className={`${styles.matchListItem} ${live?.id === m.id ? styles.matchListActive : ''}`}
-                                  onClick={() => { setSelected(m.id); if (!isLeague && m.p1 && m.p2) setOpenRoom(m.id); }}>
+                                  onClick={() => pressMatch(m.id, Boolean(m.p1 && m.p2))}>
             <div className={styles.matchListTop}>
               <span className={styles.matchRound}>
                 {m.group ? `${tt('bracket.groupN', 'Group {g}').replace('{g}', String.fromCharCode(64 + m.group))} · ` : ''}
@@ -1333,13 +1389,7 @@ const MatchControlPanel = ({
         </div>
       )}
 
-      {openRoom && <MatchRoom matchId={openRoom} tournamentRef={tournamentRef} token={token}
-                              canRecord onClose={() => setOpenRoom(null)}
-                              // Quiet, so the console refreshes underneath the
-                              // room instead of blanking to its loading state,
-                              // which unmounted the room before the person who
-                              // recorded the result could read that it went in.
-                              onChanged={() => { onSaved?.({ quiet: true }); }} />}
+      {matchRoom}
     </div>;
 };
 

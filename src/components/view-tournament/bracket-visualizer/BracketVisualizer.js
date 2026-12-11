@@ -130,7 +130,7 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
   );
 };
 
-const roundTitle = (tt, round, index, count, side, format) => {
+export const roundTitle = (tt, round, index, count, side, format) => {
   // The formats whose matches have names share them with the console.
   if (['stepladder', 'page_playoff', 'winner_stays_on'].includes(norm(format))) {
     return matchName(tt, {

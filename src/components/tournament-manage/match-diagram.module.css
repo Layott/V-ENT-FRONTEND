@@ -1,0 +1,243 @@
+/* The match control diagram (inbox 682). Filled surfaces and space, no
+   outlines; the lines of a knockout tree are the drawing itself. */
+
+.wrap {
+  --dg-surface: var(--overlay-gray, #212225);
+  --dg-surface-2: color-mix(in srgb, var(--overlay-gray, #212225) 94%, white);
+  --dg-surface-3: color-mix(in srgb, var(--overlay-gray, #212225) 88%, white);
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.state {
+  color: var(--ink-50, rgba(255, 255, 255, 0.5));
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.tool {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 1rem;
+  background-color: var(--dg-surface-2);
+  color: var(--primary-bg);
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: var(--fs-p-size-mobile);
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+}
+
+.tool:hover { background-color: var(--dg-surface-3); }
+.tool:focus-visible,
+.viewport:focus-visible { outline: 2px solid var(--v-ent-light-gold, #E8C760); outline-offset: 2px; }
+
+.percent {
+  min-width: 3.2rem;
+  text-align: center;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+  font-size: var(--fs-p-size-mobile);
+  font-weight: var(--fw-medium);
+}
+
+.hint {
+  color: var(--ink-45, rgba(255, 255, 255, 0.45));
+  font-size: 0.75rem;
+}
+
+/* The window onto the canvas. It never scrolls itself: the canvas is moved. */
+.viewport {
+  position: relative;
+  overflow: hidden;
+  height: min(76vh, 900px);
+  min-height: 420px;
+  background-color: var(--dg-surface);
+  border-radius: 14px;
+  cursor: grab;
+  /* Pinch is ours, one finger drags the diagram; the page is scrolled from the margins above and below it. */
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.viewport:active { cursor: grabbing; }
+
+.canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 72px;
+  padding: 24px;
+  width: max-content;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.stageHead { display: flex; flex-direction: column; gap: 2px; }
+
+.stageName {
+  margin: 0;
+  color: var(--primary-bg);
+  font-size: var(--desktop-h6-size);
+  font-weight: var(--fw-bold);
+}
+
+.stageFormat {
+  margin: 0;
+  color: var(--ink-50, rgba(255, 255, 255, 0.5));
+  font-size: var(--fs-p-size-desktop);
+}
+
+.line {
+  margin: 0;
+  max-width: 340px;
+  padding: 16px;
+  background-color: var(--dg-surface-2);
+  border-radius: 12px;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.groupGrid { display: grid; gap: 20px; align-items: start; }
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  background-color: var(--dg-surface-2);
+  border-radius: 14px;
+}
+
+.blockTitle {
+  margin: 0;
+  color: var(--primary-bg);
+  font-size: 1.05rem;
+  font-weight: var(--fw-bold);
+}
+
+.groupMatches { display: flex; flex-direction: column; gap: 8px; }
+
+.table { display: flex; flex-direction: column; gap: 2px; font-size: 0.85rem; }
+
+.trow {
+  display: grid;
+  grid-template-columns: 24px 1fr 28px 34px 34px;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  color: var(--ink-80, rgba(255, 255, 255, 0.8));
+}
+
+.trow:nth-child(even) { background-color: var(--dg-surface-3); }
+.trowThrough { color: var(--primary-bg); font-weight: var(--fw-semi-bold); }
+.thead { color: var(--ink-45, rgba(255, 255, 255, 0.45)); font-size: 0.72rem; }
+.thead:nth-child(even) { background-color: transparent; }
+.cRank { color: var(--ink-60, rgba(255, 255, 255, 0.6)); }
+.cName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cNum { text-align: right; }
+.cPts { font-weight: var(--fw-bold); }
+
+.trees { display: flex; flex-direction: column; gap: 28px; }
+.treeBlock { display: flex; flex-direction: column; gap: 10px; }
+.tree { position: relative; }
+
+.colTitle {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.8rem;
+  font-weight: var(--fw-semi-bold);
+}
+
+.links { position: absolute; left: 0; pointer-events: none; }
+
+/* design-allow hairline: the join between two matches of a knockout tree is the diagram's own drawing, 2px and muted, not structure around content */
+.link {
+  fill: none;
+  stroke: var(--ink-30, rgba(255, 255, 255, 0.3));
+  stroke-width: 2;
+}
+
+.tree .node { position: absolute; }
+
+.node {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 10px;
+  background-color: var(--dg-surface);
+  border: none;
+  border-radius: 12px;
+  color: var(--ink-80, rgba(255, 255, 255, 0.8));
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.group .node { background-color: var(--dg-surface); }
+.node:hover { background-color: var(--dg-surface-3); }
+.node:focus-visible { outline: 2px solid var(--v-ent-light-gold, #E8C760); outline-offset: 2px; }
+.nodeLive { background-color: var(--dg-surface-3); }
+.nodeDone .sideName { color: var(--ink-60, rgba(255, 255, 255, 0.6)); }
+
+.meta {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--ink-45, rgba(255, 255, 255, 0.45));
+  font-size: 0.7rem;
+  line-height: 1.3;
+}
+
+.nodeLive .meta { color: var(--v-ent-success-light, #66bb6a); font-weight: var(--fw-semi-bold); }
+
+.side {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.sideName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sideTbd .sideName { color: var(--ink-45, rgba(255, 255, 255, 0.45)); font-style: italic; }
+.sideScore { font-variant-numeric: tabular-nums; font-weight: var(--fw-semi-bold); }
+.pen { margin-left: 4px; font-weight: var(--fw-regular); font-size: 0.75rem; }
+
+.sideWon { color: var(--v-ent-light-gold, #E8C760); font-weight: var(--fw-bold); }
+.sideWon .sideName { color: var(--v-ent-light-gold, #E8C760); }
+
+@media (prefers-reduced-motion: reduce) {
+  .canvas { will-change: auto; }
+}
+
+@media only screen and (max-width: 720px) {
+  .viewport { height: 58vh; min-height: 320px; }
+  .hint { flex-basis: 100%; }
+}
