@@ -8897,6 +8897,7 @@ const table = {
  "stages.advanceFailed": "That stage was not closed.",
  "rules.startFrom": "Start from a format",
  "rules.startFromHint": "Fills in the points, the tie-breakers and any placement table with what that format usually pays. Nothing is saved until you press Save, and saving one from another format also changes what this tournament is played as.",
+ "rules.staged": "This tournament runs in stages. Each stage is set up in the Brackets tab, which decides its format; these points score any stage that has no rules of its own.",
  "reset.codeResent": "A new code is on its way to your email.",
  "api.couldNotResendCode": "That code could not be sent again. Try once more in a moment.",
  "reset.resending": "Sending...",
