@@ -278,3 +278,42 @@
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
+
+/* ------------------------------------------------------------ compact rows
+   CEO, 11 December 2026: "make things much more compact very very much, i have
+   to scroll a lot to find anything". A row is a thumbnail and a line of facts;
+   the URL text, position, text layers and wiring open under Settings. Two
+   columns on a wide screen, one on a phone. */
+
+.rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(26rem, 1fr)); gap: 0.5rem; }
+.row { padding: 0.6rem 0.7rem; align-self: start; }
+.rowHead { display: flex; gap: 0.7rem; align-items: flex-start; }
+.rowThumb { flex: 0 0 auto; }
+.rowThumb > * { margin: 0; }
+.rowInfo { flex: 1 1 auto; min-width: 0; }
+.rowInfo .boundTo { margin-top: 0.2rem; font-size: 0.8rem; }
+.rowInfo .rowActions { margin-top: 0.4rem; gap: 0.35rem; }
+.rowInfo .copySmall, .rowInfo .ghostSmall, .rowInfo .chipOn { padding: 0 0.8rem; }
+.rowMore { margin-top: 0.5rem; }
+.rowMore .url { margin-top: 0; }
+.chipOn {
+  min-height: 44px;
+  border: none;
+  border-radius: 10px;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.88rem;
+  cursor: pointer;
+  background-color: var(--v-ent-gold, #D4AF37);
+  color: #131316;
+  font-weight: var(--fw-semi-bold, 600);
+}
+.chipOn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.subTitle { margin-top: 1rem; }
+.panel { padding: 0.9rem; }
+.templates { gap: 0.4rem; }
+.template { padding: 0.6rem 0.8rem; flex-basis: 13rem; }
+
+@media (max-width: 720px) {
+  .rows { grid-template-columns: 1fr; }
+  .rowHead { flex-direction: column; }
+}

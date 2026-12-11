@@ -86,6 +86,10 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
   // URL both retire the address sitting in somebody's OBS scene, and each
   // was a single press (walk, 18 September 2026).
   const [confirming, setConfirming] = useState(null);
+  // Which rows have their settings open, and whether the templates are. A row
+  // is a thumbnail and a line; everything else opens on request.
+  const [openRows, setOpenRows] = useState({});
+  const [showTemplates, setShowTemplates] = useState(false);
   const picker = useRef(null);
 
   const base = `${API}/${kind}/${ownerRef}/overlays/`;
@@ -353,10 +357,16 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
 
       {templates.length > 0 && (
         <>
-          <h4 className={styles.subTitle}>
-            {tt('overlay.templates', 'Start from one of ours')}
-          </h4>
-          <div className={styles.templates}>
+          <div className={styles.rowTop}>
+            <h4 className={styles.subTitle}>
+              {tt('overlay.templates', 'Start from one of ours')}
+            </h4>
+            <button type="button" className={showTemplates ? styles.chipOn : styles.ghostSmall}
+                    aria-expanded={showTemplates} onClick={() => setShowTemplates((v) => !v)}>
+              {showTemplates ? tt('overlay.hideTemplates', 'Hide') : tt('overlay.showTemplates', 'Show')}
+            </button>
+          </div>
+          {showTemplates && <div className={styles.templates}>
             {templates.map((t) => (
               <button
                 key={t.key}
@@ -372,7 +382,7 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                 <span className={styles.templateDetail}>{tt(`overlay.tpl.${kind}.${t.key}.detail`, t.detail)}</span>
               </button>
             ))}
-          </div>
+          </div>}
         </>
       )}
 
@@ -384,28 +394,44 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
           : <div className={styles.rows}>
               {rows.map((row) => (
                 <div key={row.id} className={styles.row}>
-                  <div className={styles.rowTop}>
-                    <span className={styles.name}>{row.name}</span>
-                    <span className={`${styles.binding} ${styles[`binding_${row.binding}`] || ''}`}>
-                      {binding[row.binding] || row.binding}
-                    </span>
+                  <div className={styles.rowHead}>
+                    <div className={styles.rowThumb}>
+                      <OverlayPreview url={row.url} title={row.name} replay={replay} />
+                    </div>
+                    <div className={styles.rowInfo}>
+                      <div className={styles.rowTop}>
+                        <span className={styles.name}>{row.name}</span>
+                        <span className={`${styles.binding} ${styles[`binding_${row.binding}`] || ''}`}>
+                          {binding[row.binding] || row.binding}
+                        </span>
+                      </div>
+                      {row.bound_to && (
+                        <p className={styles.boundTo}>
+                          {row.bound_to_kind === 'event'
+                            ? tt('overlay.boundToEvent', 'Bound to the event')
+                            : tt('overlay.boundToTournament', 'Bound to the tournament')}
+                          {': '}
+                          <strong>{row.bound_to}</strong>
+                        </p>
+                      )}
+                      <div className={styles.rowActions}>
+                        <button type="button" className={styles.copySmall}
+                                onClick={() => copy(row.url, row.id)}>
+                          {copied === row.id
+                            ? tt('overlay.copied', 'Copied')
+                            : tt('overlay.copyUrl', 'Copy the URL')}
+                        </button>
+                        <button type="button"
+                                className={openRows[row.id] ? styles.chipOn : styles.ghostSmall}
+                                aria-expanded={!!openRows[row.id]}
+                                onClick={() => setOpenRows((o) => ({ ...o, [row.id]: !o[row.id] }))}>
+                          {openRows[row.id]
+                            ? tt('overlay.lessSettings', 'Hide settings')
+                            : tt('overlay.moreSettings', 'Settings')}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                  {row.bound_to && (
-                    <p className={styles.boundTo}>
-                      {row.bound_to_kind === 'event'
-                        ? tt('overlay.boundToEvent', 'Bound to the event')
-                        : tt('overlay.boundToTournament', 'Bound to the tournament')}
-                      {': '}
-                      <strong>{row.bound_to}</strong>
-                    </p>
-                  )}
-                  {row.bound_fields?.length > 0 && (
-                    <p className={styles.boundFields}>
-                      {tt('overlay.fills', 'Fills')}
-                      {': '}
-                      {row.bound_fields.join(', ')}
-                    </p>
-                  )}
                   {row.notes?.length > 0 && (
                     <div className={styles.notes}>
                       {row.notes.map((n, i) => (
@@ -418,26 +444,17 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                       ))}
                     </div>
                   )}
-                  {/* What this overlay looks like right now, playing, at the
-                      size it will be on air. CEO, 3 September 2026: "the
-                      overlays in the studio should always autoplays in small
-                      boxes... so we can see how they'll look inside the
-                      streaming software when loaded in." The built-in graphics
-                      had this and the ones people upload did not, which is the
-                      half that matters most: a file somebody wrote themselves
-                      is the one they cannot picture.
-
-                      It is the real overlay URL in an iframe, so it polls the
-                      feed and fills itself exactly as OBS will. */}
-                  <OverlayPreview url={row.url} title={row.name} replay={replay} />
+                  {openRows[row.id] && (
+                  <div className={styles.rowMore}>
+                  {row.bound_fields?.length > 0 && (
+                    <p className={styles.boundFields}>
+                      {tt('overlay.fills', 'Fills')}
+                      {': '}
+                      {row.bound_fields.join(', ')}
+                    </p>
+                  )}
                   <code className={styles.url}>{row.url}</code>
                   <div className={styles.rowActions}>
-                    <button type="button" className={styles.copySmall}
-                            onClick={() => copy(row.url, row.id)}>
-                      {copied === row.id
-                        ? tt('overlay.copied', 'Copied')
-                        : tt('overlay.copyUrl', 'Copy the URL')}
-                    </button>
                     {confirming?.id === row.id
                       ? <>
                           <button type="button" className={styles.copySmall} disabled={busy}
@@ -462,7 +479,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                           </button>
                         </>}
                   </div>
-
                   {/* Where it sits on the frame. Only the places, and only
                       the nudge once it has been moved: a nudge on a file
                       sitting where its designer put it does nothing, and a
@@ -513,7 +529,10 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                   {/* Element by element wiring to the tournament, and the
                       design's own animation run from here (B9). */}
                   {kind === 'tournament' && token && (
-                    <DesignBinder ownerRef={ownerRef} overlayId={row.id} token={token} />
+                    <DesignBinder ownerRef={ownerRef} overlayId={row.id} token={token}
+                                  url={row.url} scripted={row.binding === 'scripted'} onSaved={() => setReplay((n) => n + 1)} />
+                  )}
+                  </div>
                   )}
                 </div>
               ))}
