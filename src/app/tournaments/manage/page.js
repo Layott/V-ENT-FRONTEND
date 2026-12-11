@@ -481,6 +481,11 @@ const ManageContent = ({ slug }) => {
               <Link href={`/tournaments/${tournament.slug || tournament.tournament_id}`} className={styles.outlineBtn}>
                 <LuEye aria-hidden="true" /> {tt("ui.view.public.page.13b1", "View Public Page")}
               </Link>
+              {/* Every detail chosen at creation, editable again (inbox 665):
+                  name, dates, rules, location, pictures, prizes, sponsors. */}
+              {runsIt && <Link href={`/tournaments/${tournament.slug || tournament.tournament_id}/edit`} className={styles.outlineBtn}>
+                <LuPencil aria-hidden="true" /> {tt('manage.editDetails', 'Edit details')}
+              </Link>}
               {ownsIt && <button type="button" className={styles.outlineBtn} disabled={copying} onClick={duplicate}>
                 <LuCopy aria-hidden="true" /> {copying ? tt('dup.working', 'Copying...') : tt('dup.button', 'Duplicate')}
               </button>}
