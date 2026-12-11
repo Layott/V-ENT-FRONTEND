@@ -10,6 +10,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { useViewer, sameUser, usernameOf } from '@/lib/gating';
 import { useAdminCapabilities } from '@/components/admin-bar/AdminBar';
 import StaffPanel from '@/components/tournament-manage/StaffPanel';
+import PlayerPicturesPanel from '@/components/player-pictures/PlayerPicturesPanel';
 import ActionsList from '@/components/tournament-manage/ActionsList';
 import { can, tabsFor } from '@/lib/tournamentAccess';
 import BlueprintForm, { defaultName } from '@/components/blueprints/BlueprintForm';
@@ -76,6 +77,10 @@ const TABS = [{
 }, {
   id: 'participants',
   label: 'Participants'
+}, {
+  // Taking and framing player pictures. Open to anyone on the staff (inbox 660).
+  id: 'pictures',
+  label: 'Player pictures'
 }, {
   // A player's EAFC squad for this tournament. Its own tab because it is the
   // one thing on this console a PLAYER does rather than an organiser, and the
@@ -612,6 +617,8 @@ const ManageContent = ({ slug }) => {
                             onSubmitted={() => setLineupEpoch((n) => n + 1)} />
             </>}
             {shown === 'participants' && <ParticipantsPanel participants={participants} />}
+            {shown === 'pictures' && <PlayerPicturesPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                                                         token={token} participants={participants} />}
             {shown === 'invitations' && <>
               <InvitationsPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} />
               {/* Putting somebody in directly, and squads made of players from
