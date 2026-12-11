@@ -27,6 +27,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DateField from '@/components/date-field/DateField';
 import { appLocale } from '@/lib/appLocale';
+import { formatPrice, isForeign, tierIsFree } from '@/lib/eventMoney';
 import styles from './manage-event.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import EventConsoleTabs from '@/components/event-console-tabs/EventConsoleTabs';
@@ -120,6 +121,7 @@ export const ManageEventContent = ({
   const [newSession, setNewSession] = useState({ title: '', starts_at: '', stage: '', capacity: '' });
   const [queue, setQueue] = useState(null);
   const [newTier, setNewTier] = useState({ name: '', price: '', quantity: '', perks: '', day: '' });
+  const [priceCode, setPriceCode] = useState('NGN');
   const [pricing, setPricing] = useState(null);   // tier id being priced
   // Every rule about how many tickets one address may hold: across the event,
   // per ticket type, and per day. One payload because the three are edited on
@@ -382,6 +384,9 @@ export const ManageEventContent = ({
           return;
         }
         const ev = body?.data?.event || body?.data || {};
+        // What the ticket prices are in (inbox 642), for the add-a-type form,
+        // which has no tier yet to read it from.
+        setPriceCode(String(ev.currency || 'NGN').toUpperCase());
         setVenueLoaded({
           // The kind decides whether there is a venue at all (inbox 588).
           kind: ev.event_type || '',
@@ -1316,9 +1321,12 @@ export const ManageEventContent = ({
                           <div className={styles.rowMain}>
                             <strong className={styles.rowName}>{row.name}</strong>
                             <span className={styles.code}>
-                              {row.price_vc > 0
-                                ? `${row.price_vc} VC`
-                                : tt('manage.tierFree', 'Free')}
+                              {/* In the currency the event is priced in (inbox 642). */}
+                              {tierIsFree(row)
+                                ? tt('manage.tierFree', 'Free')
+                                : isForeign(row.currency)
+                                  ? formatPrice(row.price_local, row.currency, appLocale())
+                                  : `${row.price_vc} VC`}
                             </span>
                             <span className={styles.muted}>
                               {tt('manage.tierSold', '{sold} of {total} sold')
@@ -1348,16 +1356,25 @@ export const ManageEventContent = ({
                                 without opening the panel. Saved rules used to
                                 leave the row reading exactly as before, which
                                 looked like the save had not happened. */}
-                            {row.early_bird_quantity > 0 && row.early_bird_price_vc != null && <span className={styles.muted}>
-                              {tt('manage.tierRuleEarly', 'First {n} at {now} VC, then {after} VC')
-                                .replace('{n}', row.early_bird_quantity)
-                                .replace('{now}', row.price_vc)
-                                .replace('{after}', row.early_bird_price_vc)}
+                            {row.early_bird_quantity > 0 && row.early_bird_price != null && <span className={styles.muted}>
+                              {isForeign(row.currency)
+                                ? tt('manage.tierRuleEarlyMoney', 'First {n} at {now}, then {after}')
+                                  .replace('{n}', row.early_bird_quantity)
+                                  .replace('{now}', formatPrice(row.price_local, row.currency, appLocale()))
+                                  .replace('{after}', formatPrice(row.early_bird_price, row.currency, appLocale()))
+                                : tt('manage.tierRuleEarly', 'First {n} at {now} VC, then {after} VC')
+                                  .replace('{n}', row.early_bird_quantity)
+                                  .replace('{now}', row.price_vc)
+                                  .replace('{after}', row.early_bird_price_vc)}
                             </span>}
-                            {row.group_min > 0 && row.group_price_vc != null && <span className={styles.muted}>
-                              {tt('manage.tierRuleGroup', 'Groups of {n} or more at {price} VC each')
-                                .replace('{n}', row.group_min)
-                                .replace('{price}', row.group_price_vc)}
+                            {row.group_min > 0 && row.group_price != null && <span className={styles.muted}>
+                              {isForeign(row.currency)
+                                ? tt('manage.tierRuleGroupMoney', 'Groups of {n} or more at {price} each')
+                                  .replace('{n}', row.group_min)
+                                  .replace('{price}', formatPrice(row.group_price, row.currency, appLocale()))
+                                : tt('manage.tierRuleGroup', 'Groups of {n} or more at {price} VC each')
+                                  .replace('{n}', row.group_min)
+                                  .replace('{price}', row.group_price_vc)}
                             </span>}
                             {row.is_hidden && <span className={styles.offBadge}>
                               {tt('manage.tierRuleCode', 'Needs the access code')}
@@ -1401,8 +1418,11 @@ export const ManageEventContent = ({
                               </button>
                             </div> : editing === row.id ? <div className={styles.editRow}>
                               <input className={styles.input} type="number" min="0"
-                                     defaultValue={row.price_ngn}
-                                     placeholder={tt('manage.tierPriceNgn', 'Price in naira')}
+                                     step={isForeign(row.currency) ? '0.01' : undefined}
+                                     defaultValue={isForeign(row.currency) ? row.price_local : row.price_ngn}
+                                     placeholder={isForeign(row.currency)
+                                       ? tt('manage.tierPriceIn', 'Price in {code}').replace('{code}', row.currency)
+                                       : tt('manage.tierPriceNgn', 'Price in naira')}
                                      onChange={e => { row._price = e.target.value; }} />
                               <input className={styles.input} type="number" min={row.sold}
                                      defaultValue={row.quantity}
@@ -1665,9 +1685,13 @@ export const ManageEventContent = ({
                     <input className={styles.input} value={newTier.name}
                            placeholder={tt('manage.tierName', 'Name, e.g. VIP')}
                            onChange={e => setNewTier(v => ({ ...v, name: e.target.value }))} />
-                    <input className={styles.input} type="number" min="0" step="1000" value={newTier.price}
-                           placeholder={tt('manage.tierPriceNgn', 'Price in naira')}
-                           title={tt('createEvent.priceWholeCoins', 'Whole thousands: 1,000 naira is one VENT COIN, and a wallet pays in whole coins.')}
+                    <input className={styles.input} type="number" min="0" step={isForeign(priceCode) ? '0.01' : '1000'} value={newTier.price}
+                           placeholder={isForeign(priceCode)
+                             ? tt('manage.tierPriceIn', 'Price in {code}').replace('{code}', priceCode)
+                             : tt('manage.tierPriceNgn', 'Price in naira')}
+                           title={isForeign(priceCode)
+                             ? tt('createEvent.priceForeignHint', 'In {code}, to the penny. 0 makes it free.').replace('{code}', priceCode)
+                             : tt('createEvent.priceWholeCoins', 'Whole thousands: 1,000 naira is one VENT COIN, and a wallet pays in whole coins.')}
                            onChange={e => setNewTier(v => ({ ...v, price: e.target.value }))} />
                     <input className={styles.input} type="number" min="0" value={newTier.quantity}
                            placeholder={tt('manage.tierQuantity', 'How many')}

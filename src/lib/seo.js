@@ -1,6 +1,7 @@
 import { headers } from 'next/headers';
 import { privateTitle } from './seoCopy.js';
 import { recordCopy } from './seoRecordCopy.js';
+import { eventCurrency, formatPrice, isForeign } from './eventMoney.js';
 
 // Everything the site says about itself to a crawler or a link preview.
 //
@@ -369,7 +370,13 @@ export async function eventMetadata(e, slug, { path } = {}) {
     || [
       when ? copy.t('event.on', { kind, date: when }) : copy.t('event.plain', { kind }),
       e.location ? `${e.location}.` : null,
-      cheapest > 0 ? copy.t('event.from', { price: copy.num(cheapest) }) : copy.t('event.free'),
+      // In the currency the event is priced in (inbox 642): a Glasgow
+      // night is "from GBP 10", never "from 10 naira".
+      cheapest > 0
+        ? (isForeign(eventCurrency(e))
+          ? copy.t('event.fromMoney', { price: formatPrice(cheapest, eventCurrency(e), locale) })
+          : copy.t('event.from', { price: copy.num(cheapest) }))
+        : copy.t('event.free'),
     ].filter(Boolean).join(' '),
   );
 
@@ -763,7 +770,8 @@ export function gameSubEvents(games, e, path, names = {}) {
         url: absolute(`${path}?tab=games`),
         location: e?.location
           ? { '@type': 'Place', name: g.place ? `${g.place}, ${e.location}` : e.location,
-              address: { '@type': 'PostalAddress', addressLocality: e.location, addressCountry: 'NG' } }
+              address: { '@type': 'PostalAddress', addressLocality: e.location,
+                         ...(isForeign(eventCurrency(e)) ? {} : { addressCountry: 'NG' }) } }
           : { '@type': 'VirtualLocation', url: absolute(path) },
         ...(g.places ? { maximumAttendeeCapacity: g.places } : {}),
       };
@@ -799,7 +807,8 @@ export function eventLd(e, path, games = null, gameNames = {}) {
           : 'https://schema.org/OnlineEventAttendanceMode',
     location: e.location
       ? { '@type': 'Place', name: e.location,
-          address: { '@type': 'PostalAddress', addressLocality: e.location, addressCountry: 'NG' } }
+          address: { '@type': 'PostalAddress', addressLocality: e.location,
+                     ...(isForeign(eventCurrency(e)) ? {} : { addressCountry: 'NG' }) } }
       : { '@type': 'VirtualLocation', url: e.event_link || absolute(path) },
     ...(e.banner ? { image: [e.banner] } : {}),
     ...(gameSubEvents(games, e, path, gameNames).length
@@ -813,7 +822,8 @@ export function eventLd(e, path, games = null, gameNames = {}) {
           '@type': 'Offer',
           name: tier.name,
           price: Number(tier.price || 0),
-          priceCurrency: 'NGN',
+          // What the tier is priced in (inbox 642): GBP for a Glasgow night.
+          priceCurrency: tier.currency || eventCurrency(e),
           url: absolute(path),
           availability:
             tierLeft(tier) > 0

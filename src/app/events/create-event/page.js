@@ -2,10 +2,10 @@
 
 import { appLocale } from '@/lib/appLocale';
 import { withLocalDatesAsISO } from '@/lib/datetime';
-import { useCurrency } from '@/lib/money';
 import { apiMessage } from '@/lib/apiMessage';
-import { NGN_PER_COIN, formatNgn } from '@/lib/currency';
-import { formatMoney } from '@/lib/money';
+import { NGN_PER_COIN } from '@/lib/currency';
+import { formatPrice, isForeign, priceProblem, priceStep } from '@/lib/eventMoney';
+import usePriceCurrencies from '@/hooks/usePriceCurrencies';
 import { formatNumber } from '@/lib/datetime';
 import InfoTip from '@/components/info-tip/InfoTip';
 import OrganizationPicker from '@/components/organization-picker/OrganizationPicker';
@@ -122,9 +122,11 @@ const CreateEventPage = () => {
   const {
     language
   } = useLanguage();
+  // The currencies the ticket prices may be set in (inbox 642): what the
+  // payment account can charge, from the server, naira first.
   const {
-    rates
-  } = useCurrency();
+    currencies: priceCurrencies
+  } = usePriceCurrencies();
   // The games list is whatever rows the platform actually has.
   const {
     games: gameRows,
@@ -371,11 +373,20 @@ const CreateEventPage = () => {
         : tt('createEvent.ticketsOver', '{sold} tickets for {capacity} places, more tickets than places.');
   const ticketsLine = ticketsAgainstCapacity.replace('{sold}', ticketsShown).replaceAll('{capacity}', capacityShown);
   // A price of nothing is free; anything else in the currency it was typed in.
+  const priceCurrency = priceCurrencies.find(c => c.code === (formData.currency || 'NGN')) || priceCurrencies[0];
   const tierPriceText = price => {
     const n = Number(price) || 0;
     if (n <= 0) return tt('ui.free.75f5', 'Free');
-    const code = formData.currency || 'NGN';
-    return code === 'NGN' ? formatNgn(n) : formatMoney(n, code, undefined, appLocale());
+    return formatPrice(n, formData.currency || 'NGN', appLocale());
+  };
+  // Moving to another currency clears the prices rather than letting 2,000
+  // naira be read as 2,000 pounds; every tier then asks for its price again.
+  const changeCurrency = code => {
+    setFormData(p => p.currency === code ? p : ({
+      ...p,
+      currency: code,
+      ticket_types: p.ticket_types.map(t => ({ ...t, price: '' }))
+    }));
   };
 
   const validateStep = s => {
@@ -412,12 +423,23 @@ const CreateEventPage = () => {
       if (formData.ticket_types.length === 0) {
         e.ticket_types = tt('createEvent.needATier', 'Add a ticket tier, or mark the event free entry.');
       } else {
-        const bad = formData.ticket_types.find(t => !t.name || t.price < 0 || t.quantity < 1);
+        const bad = formData.ticket_types.find(t => !t.name || t.price === '' || t.price === null || t.price < 0 || t.quantity < 1);
         if (bad) e.ticket_types = tt('createEvent.tierIncomplete', 'Every tier needs a name, a price of zero or more, and at least one place.');
-        // The same rule every price door applies (PRICE_NOT_WHOLE_COINS),
-        // asked here so the answer lands beside the field rather than at
-        // Publish, two steps later.
-        const notWhole = !bad && formData.ticket_types.find(t => Number(t.price) % NGN_PER_COIN !== 0);
+        // The rule for the event's currency (inbox 642), the same one the
+        // server applies, asked here so the answer lands beside the field
+        // rather than at Publish, two steps later.
+        const code = formData.currency || 'NGN';
+        const words = {
+          invalid: tt('createEvent.priceInvalid', 'A price has to be a number of zero or more.'),
+          wholeCoins: '',
+          precision: tt('createEvent.pricePrecision', 'A price in {code} goes to two decimal places at most.').replace('{code}', code),
+          minimum: tt('createEvent.priceMinimum', 'The least a card can be charged in {code} is {minimum}. Set a higher price, or 0 for free.')
+            .replace('{code}', code).replace('{minimum}', formatPrice(priceCurrency?.minimum, code, appLocale()))
+        };
+        const foreignBad = !bad && isForeign(code) && formData.ticket_types
+          .map(t => [t, priceProblem(t.price, priceCurrency, NGN_PER_COIN, words)]).find(([, why]) => why);
+        if (foreignBad) e.ticket_types = `${foreignBad[0].name}: ${foreignBad[1]}`;
+        const notWhole = !bad && !isForeign(code) && formData.ticket_types.find(t => Number(t.price) % NGN_PER_COIN !== 0);
         if (notWhole) {
           const lower = Math.floor(Number(notWhole.price) / NGN_PER_COIN) * NGN_PER_COIN;
           e.ticket_types = tt('createEvent.tierNotWholeCoins', '{name}: a price has to be a whole number of VENT COINS. The nearest are {lower} and {upper} naira.')
@@ -544,7 +566,7 @@ const CreateEventPage = () => {
           setErrors({ submit: message });
         } else
         // A refusal about a tier belongs on the tiers step, beside the field.
-        if (data.code === 'PRICE_NOT_WHOLE_COINS' || /^tiers\b|ticket_types/.test(String(data.field || ''))) {
+        if (['PRICE_NOT_WHOLE_COINS', 'PRICE_TOO_PRECISE', 'PRICE_BELOW_MINIMUM', 'PRICE_INVALID', 'CURRENCY_NOT_CHARGEABLE'].includes(data.code) || /^tiers\b|ticket_types/.test(String(data.field || ''))) {
           setStep(3);
           setErrors({ ticket_types: message, submit: message });
         } else {
@@ -821,15 +843,17 @@ const CreateEventPage = () => {
                     <FaExclamationCircle /> {errors.ticket_types}
                   </div>}
 
-                {!freeEntry && rates && rates.length > 0 && <label className={styles.label} style={{
+                {!freeEntry && priceCurrencies.length > 1 && <label className={styles.label} style={{
               marginBottom: '1.1rem'
             }}>
-                    <span className="fieldLabelRow">{tt("createEvent.currency", "Currency")}</span>
-                    <select className={styles.input} value={formData.currency || 'NGN'} onChange={e => update('currency', e.target.value)}>
-                      {rates.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+                    <span className="fieldLabelRow">{tt("createEvent.priceCurrency", "Ticket prices in")}</span>
+                    <select className={styles.input} value={formData.currency || 'NGN'} onChange={e => changeCurrency(e.target.value)}>
+                      {priceCurrencies.map(c => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
                     </select>
                     <span className={styles.tzNote}>
-                      {tt("createEvent.currencyNote", "Prices are settled in naira. Another currency is shown to buyers as a guide, at the rate the platform holds.")}
+                      {isForeign(formData.currency)
+                        ? tt("createEvent.currencyForeignNote", "Buyers pay exactly these prices in {code}, by card. VENT COINS cannot pay for tickets priced in another currency.").replace('{code}', formData.currency)
+                        : tt("createEvent.currencyNairaNote", "Buyers pay in naira, by card or with VENT COINS. Selling to people abroad? Price the tickets in their currency instead.")}
                     </span>
                   </label>}
 
@@ -842,9 +866,11 @@ const CreateEventPage = () => {
                         </label>
                         <label className={styles.label}>
                           <span className="fieldLabelRow">{tt("createEvent.priceIn", "Price ({code})").replace('{code}', formData.currency || 'NGN')} <InfoTip id="tierPrice" /></span>
-                          <input type="number" className={styles.input} value={t.price} onChange={e => updateTicket(i, 'price', Number(e.target.value))} min={0} step={NGN_PER_COIN} />
+                          <input type="number" className={styles.input} value={t.price} onChange={e => updateTicket(i, 'price', e.target.value === '' ? '' : Number(e.target.value))} min={0} step={priceStep(priceCurrency, NGN_PER_COIN)} />
                           <span className={styles.freeEntryHint}>
-                            {tt('createEvent.priceWholeCoins', 'Whole thousands: 1,000 naira is one VENT COIN, and a wallet pays in whole coins.')}
+                            {isForeign(formData.currency)
+                              ? tt('createEvent.priceForeignHint', 'In {code}, to the penny. 0 makes it free.').replace('{code}', formData.currency)
+                              : tt('createEvent.priceWholeCoins', 'Whole thousands: 1,000 naira is one VENT COIN, and a wallet pays in whole coins.')}
                           </span>
                         </label>
                         <label className={styles.label}>
