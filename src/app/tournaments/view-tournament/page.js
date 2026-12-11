@@ -499,6 +499,11 @@ export const ViewTournamentContent = ({
               sidebar and ran into each other as one band (design review,
               inbox 629). Empty when none of them has anything to say. */}
           <div className={styles.viewerPanels}>
+          {/* The welcome for somebody whose place is confirmed (inbox 663). */}
+          {!isOrganizer && tournament.my_welcome && <div className={styles.welcomePanel}>
+              <p className={styles.welcomeTitle}>{tt('tournament.youreIn', "You're in")}</p>
+              <p className={styles.welcomeBody}>{tournament.my_welcome}</p>
+            </div>}
           {/* What to do next for this viewer, with its deadline (P4a). One
               list for the check-in, the match and the register button, so
               they cannot disagree. Renders nothing when there is nothing due. */}
