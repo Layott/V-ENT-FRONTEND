@@ -23,6 +23,18 @@ import { useAutoRefresh } from '@/lib/useLiveData';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
+// Pasted addresses separated by commas, spaces, semicolons or new lines. The
+// server collapses duplicates again; this is so the count shown is the count sent.
+const splitAddresses = (text) => {
+  const seen = new Set();
+  const out = [];
+  for (const part of String(text || '').split(/[\s,;]+/)) {
+    const a = part.trim().toLowerCase();
+    if (a && !seen.has(a)) { seen.add(a); out.push(a); }
+  }
+  return out;
+};
+
 export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   const tt = useT();
   const [rows, setRows] = useState([]);
@@ -34,6 +46,12 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [report, setReport] = useState(null);
+  // A failed load is not an empty list (CEO, 11 December 2026, inbox 671: the
+  // list answered 429 and the panel said "Nobody yet."). Rows are kept, and
+  // the panel says it could not load.
+  const [loaded, setLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentRef || !token) return;
@@ -42,9 +60,15 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json().catch(() => ({}));
-      if (data?.status === 'success') setRows(data.data?.invitations || []);
+      if (res.ok && data?.status === 'success') {
+        setRows(data.data?.invitations || []);
+        setLoaded(true);
+        setLoadFailed(false);
+      } else {
+        setLoadFailed(true);
+      }
     } catch {
-      // The list not loading is worth nothing next to the form still working.
+      setLoadFailed(true);
     }
   }, [tournamentRef, token]);
 
@@ -56,15 +80,17 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   const send = async () => {
     const name = who.trim();
     if (!name) return;
+    const addresses = kind === 'email' ? splitAddresses(name) : [];
     setBusy(true);
     setError('');
+    setReport(null);
     try {
       const res = await fetch(`${API}/tournament/${tournamentRef}/invitations/`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
         body: JSON.stringify({
           ...(kind === 'team' ? { team: name }
-            : kind === 'email' ? { email: name }
+            : kind === 'email' ? { emails: addresses }
               : { username: name }),
           message: message.trim(),
         }),
@@ -76,6 +102,17 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
       }
       setWho('');
       setMessage('');
+      if (kind === 'email') {
+        const counts = data.data?.counts || {};
+        const refused = (data.data?.results || []).filter((r) => r.result === 'refused');
+        setReport({
+          sent: (counts.invited || 0) + (counts.reopened || 0),
+          reminded: counts.reminded || 0,
+          refused,
+        });
+        await load();
+        return;
+      }
       showToast?.(data.data?.reminded
         ? tt('invite.reminded', 'They have been reminded.')
         : tt('invite.sent', 'Invitation sent.'));
@@ -90,11 +127,14 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   const withdraw = async (id) => {
     setBusy(true);
     try {
-      await fetch(`${API}/tournament/${tournamentRef}/invitations/${id}/`, {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/invitations/${id}/`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
       });
+      if (!res.ok) setError(tt('invite.failed', 'That did not go through.'));
       await load();
+    } catch {
+      setError(tt('invite.failed', 'That did not go through.'));
     } finally {
       setBusy(false);
     }
@@ -107,10 +147,17 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
     withdrawn: tt('invite.withdrawn', 'Withdrawn'),
   };
 
+  const addressCount = kind === 'email' ? splitAddresses(who).length : 0;
+  const sendLabel = kind === 'email'
+    ? (addressCount === 1
+      ? tt('invite.sendOne', 'Send 1 invitation')
+      : tt('invite.sendMany', 'Send {n} invitations').replace('{n}', String(addressCount)))
+    : tt('invite.send', 'Send the invitation');
+
   const placeholder = kind === 'team'
     ? tt('invite.teamName', 'Team name')
     : kind === 'email'
-      ? tt('invite.emailAddress', 'Email address')
+      ? tt('invite.emailAddresses', 'Paste email addresses, separated by commas, spaces or new lines')
       : tt('invite.username', 'Username');
 
   return (
@@ -147,14 +194,22 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
       {/* A player or a team is picked from a rough spelling (inbox 416); an
           email address is typed, because nobody can be listed for one. */}
       {kind === 'email'
-        ? <input
-            className={styles.input}
-            value={who}
-            onChange={(e) => setWho(e.target.value)}
-            type="email"
-            placeholder={placeholder}
-            aria-label={placeholder}
-          />
+        ? <>
+            <textarea
+              className={`${styles.input} ${styles.textarea}`}
+              value={who}
+              onChange={(e) => setWho(e.target.value)}
+              rows={5}
+              placeholder={placeholder}
+              aria-label={placeholder}
+            />
+            <p className={styles.muted} aria-live="polite">
+              {addressCount === 1
+                ? tt('invite.oneAddress', '1 address')
+                : tt('invite.nAddresses', '{n} addresses').replace('{n}', String(addressCount))}
+              {addressCount > 100 && ` ${tt('invite.overCap', 'Send at most 100 at a time.')}`}
+            </p>
+          </>
         : <div className={styles.pickerCell}>
             <NamePicker kind={kind === 'team' ? 'team' : 'user'} value={who} onChange={setWho}
                         token={token} placeholder={placeholder} />
@@ -173,13 +228,38 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
       <button
         type="button"
         className={styles.send}
-        disabled={busy || !who.trim()}
+        disabled={busy || !who.trim() || (kind === 'email' && (addressCount < 1 || addressCount > 100))}
         onClick={send}
-      >{tt('invite.send', 'Send the invitation')}</button>
+      >{busy ? tt('invite.sending', 'Sending...') : sendLabel}</button>
+
+      {report && (
+        <div className={styles.report} role="status">
+          <p className={styles.reportLine}>
+            {tt('invite.reportSent', '{n} sent.').replace('{n}', String(report.sent))}
+            {report.reminded > 0 && ` ${tt('invite.reportReminded', '{n} reminded.').replace('{n}', String(report.reminded))}`}
+            {report.refused.length > 0 && ` ${tt('invite.reportRefused', '{n} not sent.').replace('{n}', String(report.refused.length))}`}
+          </p>
+          {report.refused.map((r) => (
+            <p key={r.email} className={styles.reportRefused}>
+              {r.email}: {apiMessage(tt, r, 'invite.failed', 'That did not go through.')}
+            </p>
+          ))}
+        </div>
+      )}
 
       <h4 className={styles.subTitle}>{tt('invite.sentTitle', 'Who you have asked')}</h4>
+      {loadFailed && (
+        <p className={styles.error} role="alert">
+          {tt('invite.loadFailed', 'Could not load the invitations just now.')}{' '}
+          <button type="button" className={styles.withdraw} onClick={() => load()}>
+            {tt('invite.tryAgain', 'Try again')}
+          </button>
+        </p>
+      )}
       {rows.length === 0
-        ? <p className={styles.muted}>{tt('invite.none', 'Nobody yet.')}</p>
+        ? (loaded && !loadFailed
+          ? <p className={styles.muted}>{tt('invite.none', 'Nobody yet.')}</p>
+          : null)
         : <div className={styles.rows}>
             {rows.map((row) => (
               <div key={row.id} className={styles.row}>
