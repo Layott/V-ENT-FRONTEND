@@ -396,7 +396,7 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                 <div key={row.id} className={styles.row}>
                   <div className={styles.rowHead}>
                     <div className={styles.rowThumb}>
-                      <OverlayPreview url={row.url} title={row.name} replay={replay} />
+                      <OverlayPreview url={row.url} title={row.name} replay={replay} slotGroup="uploaded-overlays" maxLive={4} slotId={String(row.id)} />
                     </div>
                     <div className={styles.rowInfo}>
                       <div className={styles.rowTop}>
