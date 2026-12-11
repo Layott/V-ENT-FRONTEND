@@ -16,6 +16,8 @@ import SponsorsLinks from './sponsors-links/SponsorsLinks';
 import Review from './review/Review';
 import styles from './create-tournament-component.module.css';
 import { scrollBehavior } from '@/lib/scrollMotion';
+import { repeatBodyFromWizard } from '@/lib/blueprintSchedule';
+import { viewerZone } from '@/lib/datetime';
 
 // Refusals that name the helper or game setting they are about (B5).
 const HELPER_CODES = ['USER_NOT_FOUND', 'ALREADY_ORGANISER', 'UNKNOWN_PERMISSION', 'PERMISSIONS_REQUIRED',
@@ -334,6 +336,21 @@ const CreateTournamentComponent = ({ draftId = null, orgRef = null }) => {
       // The readable address, so the organiser lands on the link they will copy.
       const tournamentSlug = data?.slug || data?.data?.slug || data?.tournament?.slug || null;
 
+      // The repeat chosen on the schedule step becomes a blueprint of the
+      // tournament just made, through the same door the console uses. Read
+      // before the form is cleared. A refusal is shown, never swallowed: the
+      // tournament exists, so the organiser lands on its console, where
+      // Repeats can be set again.
+      const repeatBody = isDraft ? null : repeatBodyFromWizard(formData, tournamentSlug, viewerZone());
+      let repeatFailed = false;
+      if (repeatBody) {
+        try {
+          await ventFetch('/tournament/blueprints/', { method: 'POST', token, body: repeatBody });
+        } catch {
+          repeatFailed = true;
+        }
+      }
+
       setFormData({});
       setLogoFile(null);
       setBannerFile(null);
@@ -346,6 +363,8 @@ const CreateTournamentComponent = ({ draftId = null, orgRef = null }) => {
 
       if (isDraft) {
         router.push('/tournaments/drafts');
+      } else if (repeatFailed && tournamentSlug) {
+        router.push(`/tournaments/${tournamentSlug}/manage?repeat=failed`);
       } else if (tournamentId) {
         // Land on the readable address, which is what the organiser will copy.
         router.push(`/tournaments/${tournamentSlug || tournamentId}`);

@@ -14,6 +14,7 @@ const EVERY_WORDS = {
   week: ['blueprint.every.week', 'Every week'],
   fortnight: ['blueprint.every.fortnight', 'Every two weeks'],
   month: ['blueprint.every.month', 'Every month'],
+  year: ['blueprint.every.year', 'Every year'],
 };
 
 /** How often, in the words a chip shows. */
@@ -24,7 +25,7 @@ export function everyWord(tt, every) {
 }
 
 /** The choices, in the order the chips are drawn. */
-export const EVERY_CHOICES = ['week', 'fortnight', 'month', 'day', 'none'];
+export const EVERY_CHOICES = ['week', 'fortnight', 'month', 'year', 'day', 'none'];
 
 /** "Every week, from 24 Oct 2026, 18:00 WAT", or why it is not running. */
 export function scheduleSentence(tt, row, when) {
@@ -64,4 +65,33 @@ export function pausedWords(tt, row) {
       'Paused: the tournament it copies was deleted or is no longer yours. Point it at another tournament you run.');
   }
   return tt('blueprint.paused', 'Paused');
+}
+
+/** What the create wizard's schedule step says, in the words the blueprint model uses. */
+const WIZARD_EVERY = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' };
+
+/**
+ * The blueprint a finished create wizard asks for, or null for a one-time
+ * tournament. The tournament is the first run, so "max number of cycles" N
+ * means N - 1 editions after it, and the schedule begins one step after the
+ * tournament (`after_tournament`, answered by the server). Editions are made
+ * as drafts for the organiser to check; Repeats on the console can publish them.
+ */
+export function repeatBodyFromWizard(formData, slug, zone) {
+  if (!formData || formData.scheduleType !== 'recurring' || !slug) return null;
+  const every = WIZARD_EVERY[formData.recurrenceFrequency];
+  if (!every) return null;
+  let endsAfter = null;
+  if (formData.endCriteria === 'after-cycles') {
+    const cycles = parseInt(formData.number_cycle, 10);
+    if (!(cycles > 1)) return null;
+    endsAfter = Math.min(cycles - 1, 520);
+  }
+  return {
+    tournament: slug,
+    every,
+    after_tournament: true,
+    timezone: zone || 'Africa/Lagos',
+    ends_after: endsAfter,
+  };
 }

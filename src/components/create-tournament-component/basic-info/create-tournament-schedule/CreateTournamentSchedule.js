@@ -141,7 +141,11 @@ const CreateTournamentSchedule = ({
     if (!formData?.start_date_and_time || !recurrenceFrequency) return null;
     const baseDate = new Date(formData.start_date_and_time);
     const next = new Date(baseDate);
-    if (recurrenceFrequency === "monthly") {
+    if (recurrenceFrequency === "daily") {
+      next.setDate(next.getDate() + 1);
+    } else if (recurrenceFrequency === "weekly") {
+      next.setDate(next.getDate() + 7);
+    } else if (recurrenceFrequency === "monthly") {
       next.setMonth(next.getMonth() + 1);
     } else if (recurrenceFrequency === "yearly") {
       next.setFullYear(next.getFullYear() + 1);
@@ -153,7 +157,11 @@ const CreateTournamentSchedule = ({
     const baseDate = new Date(formData.start_date_and_time);
     const last = new Date(baseDate);
     const cycles = parseInt(formData.number_cycle, 10) - 1;
-    if (recurrenceFrequency === "monthly") {
+    if (recurrenceFrequency === "daily") {
+      last.setDate(last.getDate() + cycles);
+    } else if (recurrenceFrequency === "weekly") {
+      last.setDate(last.getDate() + 7 * cycles);
+    } else if (recurrenceFrequency === "monthly") {
       last.setMonth(last.getMonth() + cycles);
     } else if (recurrenceFrequency === "yearly") {
       last.setFullYear(last.getFullYear() + cycles);
@@ -262,17 +270,6 @@ const CreateTournamentSchedule = ({
                 </label>)}
             </div>
 
-            <div className={styles.optionContainer}>
-              <label className={styles.optionLabel}>
-                <input type="radio" name="recurrenceFrequency" value="monthly" className={styles.optionInput} onChange={handleRecurrenceFrequencyChange} />
-                {tt("ui.monthly.d31e", "Monthly")}
-              </label>
-
-              <label className={styles.optionLabel}>
-                <input type="radio" name="recurrenceFrequency" value="yearly" className={styles.optionInput} onChange={handleRecurrenceFrequencyChange} />
-                {tt("ui.yearly.7622", "Yearly")}
-              </label>
-            </div>
 
             <div className={styles.nextCycleContainer}>
               <p className={styles.nextCycleParagraph}>

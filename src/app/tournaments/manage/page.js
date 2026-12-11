@@ -11,6 +11,7 @@ import { useViewer, sameUser, usernameOf } from '@/lib/gating';
 import { useAdminCapabilities } from '@/components/admin-bar/AdminBar';
 import StaffPanel from '@/components/tournament-manage/StaffPanel';
 import ActionsList from '@/components/tournament-manage/ActionsList';
+import RepeatsPanel from '@/components/tournament-manage/RepeatsPanel';
 import { can, tabsFor } from '@/lib/tournamentAccess';
 import BlueprintForm, { defaultName } from '@/components/blueprints/BlueprintForm';
 import blueprintStyles from '@/components/blueprints/blueprints.module.css';
@@ -518,6 +519,8 @@ const ManageContent = ({ slug }) => {
                              submitLabel={tt('blueprint.createIt', 'Save the blueprint')}
                              onCancel={() => setBlueprinting(false)} onSubmit={saveBlueprint} />
             </section>}
+          {/* Repeats (inbox 665): the same blueprint the create wizard makes. */}
+          {ownsIt && <RepeatsPanel slug={tournament.slug} token={token} />}
           {blueprintSaved && <p className={blueprintStyles.note} role="status">
               {tt('blueprint.savedFromConsole', 'Saved. {name} makes its editions from now on.').replace('{name}', blueprintSaved)}{' '}
               <Link href="/tournaments/my-tournaments?tab=blueprints">{tt('blueprint.seeThem', 'See your blueprints')}</Link>
