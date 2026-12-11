@@ -1990,6 +1990,7 @@ const table = {
  "media.name": "Name it",
  "media.namePlaceholder": "Zainab walk-on",
  "studio.previewResting": "Scroll to it to play",
+ "studio.showPreview": "Show preview",
  "media.slot": "Fills which name in your overlays",
  "media.slotHint": "Give it a name and your own uploaded overlays can pull it in: a designer writes data-vent-src=\"asset.hero\" and whatever you name hero appears there. A picture of a player also shows up on that player, alongside their profile photo.",
  "media.tags": "Words to find it by",
