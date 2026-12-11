@@ -248,6 +248,9 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
   // the confirm press (P4b). Nothing changes until that press.
   const [preview, setPreview] = useState(null);
   const previewSeq = useRef(0);
+  // Which stage's "who skips the stages before" list is open, by row key
+  // (inbox 694). Closed by default: the list is for choosing, not reading.
+  const [directOpen, setDirectOpen] = useState({});
 
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
 
@@ -2053,18 +2056,38 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                   </div>
                   <div className={styles.field}>
                     <span className={styles.fieldLabel}>{tt('stages.direct', 'Seeded straight into this stage (they skip the stages before)')}</span>
+                    {/* CEO, Challengers Cup day (inbox 694): every entrant drawn
+                        as a chip under this label read as if every name were
+                        seeded. Say who skips, and open the list only to choose. */}
                     {entrants.length === 0
                       ? <p className={styles.note}>{tt('stages.directNone', 'Nobody has entered yet.')}</p>
-                      : <div className={styles.chips}>
-                          {entrants.map(p => (
-                            <button key={p.registration_id} type="button" disabled={busy}
-                                    className={`${styles.chip} ${row.direct_entrants.includes(p.registration_id) ? styles.chipOn : ''}`}
-                                    aria-pressed={row.direct_entrants.includes(p.registration_id)}
-                                    onClick={() => toggleDirect(index, p.registration_id)}>
-                              {p.participant?.name || '-'}
-                            </button>
-                          ))}
-                        </div>}
+                      : <>
+                          {(() => {
+                            const skipping = entrants
+                              .filter(p => row.direct_entrants.includes(p.registration_id))
+                              .map(p => p.participant?.name || '-');
+                            return <p className={styles.note}>{skipping.length === 0
+                              ? tt('stages.directNobody', 'Nobody skips the stages before this one.')
+                              : tt('stages.directPicked', 'Skipping the stages before: {names}').replace('{names}', skipping.join(', '))}</p>;
+                          })()}
+                          <button type="button" className={styles.ghost} disabled={busy}
+                                  aria-expanded={Boolean(directOpen[row.key])}
+                                  onClick={() => setDirectOpen(open => ({ ...open, [row.key]: !open[row.key] }))}>
+                            {directOpen[row.key]
+                              ? tt('stages.directDone', 'Done choosing')
+                              : tt('stages.directChoose', 'Choose who skips them')}
+                          </button>
+                          {directOpen[row.key] && <div className={styles.chips}>
+                            {entrants.map(p => (
+                              <button key={p.registration_id} type="button" disabled={busy}
+                                      className={`${styles.chip} ${row.direct_entrants.includes(p.registration_id) ? styles.chipOn : ''}`}
+                                      aria-pressed={row.direct_entrants.includes(p.registration_id)}
+                                      onClick={() => toggleDirect(index, p.registration_id)}>
+                                {p.participant?.name || '-'}
+                              </button>
+                            ))}
+                          </div>}
+                        </>}
                   </div>
                 </>}
 
