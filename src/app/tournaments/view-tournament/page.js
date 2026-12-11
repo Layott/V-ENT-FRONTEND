@@ -266,6 +266,20 @@ export const ViewTournamentContent = ({
       .catch(() => { if (!gone) setMyDraft(null); });
     return () => { gone = true; };
   }, [token, draftRef]);
+  // Somebody who helps run this tournament (a TournamentStaff row) or an admin
+  // who is not its creator (inbox 685, 11 December 2026): the page used to
+  // offer Manage to the creator alone, so a helper had no way to the console
+  // but a pasted link. The server's /access/ is the one rule for who may open
+  // it; nothing is decided here while it is loading or when signed out.
+  const [consoleAccess, setConsoleAccess] = useState(null);
+  useEffect(() => {
+    if (!token || !draftRef) { setConsoleAccess(null); return undefined; }
+    let gone = false;
+    ventFetch(`/tournament/${draftRef}/access/`, { token })
+      .then((res) => { if (!gone) setConsoleAccess(res || null); })
+      .catch(() => { if (!gone) setConsoleAccess(null); });
+    return () => { gone = true; };
+  }, [token, draftRef]);
   // Sharing needs somewhere to say what happened, including the case where the
   // clipboard is refused and the link itself has to be shown.
 
@@ -323,6 +337,9 @@ export const ViewTournamentContent = ({
     || (creatorName && session?.user?.username
       && String(creatorName) === String(session.user.username))
   );
+  const isHelper = !isOrganizer && !!consoleAccess && (
+    consoleAccess.can_manage === true
+    || (Array.isArray(consoleAccess.permissions) && consoleAccess.permissions.length > 0));
   // Shortening this tournament's address.
   //
   // CEO, 2 September: "NO SHORTEN LINK OPTION?" - the events side had this and
@@ -473,6 +490,8 @@ export const ViewTournamentContent = ({
                   </Link>}
                   {isOrganizer ? <Link href={`/tournaments/${id}/manage`}>
                       <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.manage.bf58", "Manage")}</button>
+                    </Link> : isHelper ? <Link href={`/tournaments/${id}/manage`}>
+                      <button className={`${styles.primaryBtn} redBTN`}>{tt("helper.openConsole", "Help run this tournament")}</button>
                     </Link> : tournament.is_registered ?
                 // The API refuses a second registration, so say so instead
                 // of offering a button that always errors.
@@ -603,7 +622,7 @@ export const ViewTournamentContent = ({
           {/* Panel content */}
           <div className={styles.panel}>
             {activeTab === 'overview' && <OverviewPanel tournament={tournament} token={token}
-              isOrganizer={isOrganizer} tournamentRef={id} />}
+              isOrganizer={isOrganizer} isHelper={isHelper} tournamentRef={id} />}
             {activeTab === 'rules' && <RulesPanel tournament={tournament} />}
             {activeTab === 'bracket' && <BracketPanel tournamentId={id}
               /* The fixtures endpoint takes the numeric id, not the slug, and
@@ -634,6 +653,7 @@ const OverviewPanel = ({
   // panel had neither, so the organiser's own routes had nowhere to live and
   // "Manage" on the hero was the only one anywhere.
   isOrganizer,
+  isHelper,
   tournamentRef
 }) => {
   const tt = useT();
@@ -764,6 +784,12 @@ const OverviewPanel = ({
                 for following a person - the only follow the platform has is of
                 an organisation - so rather than wire a promise to nothing, it
                 does the thing it can actually do. */}
+            {isHelper && <div className={styles.ownerLinks}>
+                <Link href={`/tournaments/${tournamentRef}/manage`} className={styles.ownerLink}>
+                  <span>{tt('helper.openConsoleLong', 'You help run this tournament. Open the console')}</span>
+                  <span className={styles.ownerArrow} aria-hidden="true">→</span>
+                </Link>
+              </div>}
             {!isOrganizer && organizerHandle && <Link
               href={`/u/${organizerHandle}`}
               className={styles.outlineBtn}
