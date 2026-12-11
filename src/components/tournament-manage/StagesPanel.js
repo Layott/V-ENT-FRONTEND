@@ -39,6 +39,7 @@ import { lineWords } from '@/lib/stageGraph';
 import { UNDECIDED, decidedSentence, decideSentence, isUndecided, statusSentence, titleOf } from '@/lib/formatDecision';
 import StageGraph from '@/components/stage-graph/StageGraph';
 import FeedsPanel from './FeedsPanel';
+import PlacePairs, { pickPlace } from './PlacePairs';
 import { useT } from '@/i18n/LanguageProvider';
 import DateField from '@/components/date-field/DateField';
 import WatchFormat from '@/components/format-explainer/WatchFormat';
@@ -233,6 +234,16 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
   // The stage being closed: the server's list of who goes through, which the
   // organiser may reorder before committing.
   const [closing, setClosing] = useState(null);
+  // A link that waits for the press, into a stage placed by hand (inbox 705):
+  // who it sends and the first round they would make, which the organiser
+  // rearranges before sending. Nothing is drawn until that send.
+  const [placing, setPlacing] = useState(null);
+  const placingRef = useRef(null);
+  const placingLine = placing?.line?.id;
+  useEffect(() => {
+    // Opened from a button in the stage row; the panel is under the list.
+    if (placingLine) placingRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [placingLine]);
   // Whether entrants must have their in-game ID (FC Mobile user ID, eFootball
   // owner ID) on their profile to enter. The requirement already existed
   // (`game_details`); the football preset is where an organiser needs it.
@@ -487,6 +498,7 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
       cross: tt('stages.placeCross', 'Group winners meet runners-up of another group'),
       by_record: tt('stages.placeRecord', 'By record'),
       random: tt('stages.placeRandom', 'At random'),
+      manual: tt('stages.placeManual', 'By hand'),
     }[row.placement || 'cross'];
     // A battle royale has lobbies, not a first round: nobody "meets" anybody,
     // they are spread across lobbies by how they finished (walk, 28 September).
@@ -555,15 +567,18 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
     if (target) setDraftLines([...draftLines, newLine(sourceKey, target.key)]);
   };
 
-  const sendLine = async (row, line) => {
+  // `order`: the people in the order the organiser placed them (inbox 705).
+  const sendLine = async (row, line, order = null) => {
     setBusy(true);
     setProblem('');
     try {
       const res = await fetch(`${API}/tournament/${tournamentRef}/stages/${row.id}/lines/${line.id}/pull/`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: '{}',
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...auth },
+        body: JSON.stringify(order ? { order } : {}),
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.status === 'success') {
+        setPlacing(null);
         after();
         if (showToast) showToast(tt('stages.lines.sentToast', 'Sent to {target}.').replace('{target}', labelOf(line.target)));
         return;
@@ -944,13 +959,19 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
         return;
       }
       const sending = (body.data.lines || []).filter(l => !l.fired_at);
+      const perLine = sending.length > 1 || sending.some(l => l.fire === 'manual');
       setClosing({ row, next: body.data.next, finished: body.data.finished,
                    open: body.data.open_matches, disputes: body.data.open_disputes > 0,
                    through: body.data.advancing || [],
                    // One link into the next stage reads as one list the
                    // organiser may reorder; several are shown link by link.
                    lines: sending,
-                   perLine: sending.length > 1 || sending.some(l => l.fire === 'manual'),
+                   perLine,
+                   // Placed by hand (inbox 705): the next stage's first round,
+                   // for the organiser to rearrange before it is drawn.
+                   pairs: !perLine && body.data.next?.placement === 'manual'
+                     ? (sending[0]?.pairs || null) : null,
+                   picked: null,
                    // Closing a stage whose every link waits for a press sends
                    // nobody yet, and a next stage drawn early (P1d) is not
                    // drawn again: its seats fill. The panel said "{next} is
@@ -964,13 +985,46 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
     }
   };
 
-  const moveThrough = (index, by) => setClosing(prev => {
+  const moveRow = (prev, index, by) => {
     const list = [...prev.through];
     const to = index + by;
     if (to < 0 || to >= list.length) return prev;
     [list[index], list[to]] = [list[to], list[index]];
     return { ...prev, through: list, reordered: true };
-  });
+  };
+  const moveThrough = (index, by) => setClosing(prev => moveRow(prev, index, by));
+  const movePlacing = (index, by) => setPlacing(prev => moveRow(prev, index, by));
+
+  // Placing by hand (inbox 705): a press on a name picks it, a second trades.
+  const pickClosing = id => setClosing(prev => pickPlace(prev, id));
+  const pickPlacing = id => setPlacing(prev => pickPlace(prev, id));
+  const pickedName = state => (state?.through || [])
+    .find(r => r.registration_id === state.picked)?.name || '';
+
+  // A link that waits for the press, into a stage placed by hand: who it
+  // sends, read from the server, before anything is sent (inbox 705).
+  const byHand = line => rows.find(r => r.id === line.target)?.placement === 'manual';
+  const openPlacing = async (row, line) => {
+    setBusy(true);
+    setProblem('');
+    try {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/stages/${row.id}/advance/preview/`,
+        { headers: auth });
+      const body = await res.json().catch(() => ({}));
+      const found = (body.data?.lines || []).find(l => l.id === line.id);
+      if (!res.ok || body.status !== 'success' || !found) {
+        setProblem(apiMessage(tt, body, 'stages.previewFailed',
+          'Could not work out who goes through.'));
+        return;
+      }
+      setPlacing({ row, line, target: labelOf(line.target), through: found.rows || [],
+                   pairs: found.pairs || null, picked: null, reordered: false });
+    } catch {
+      networkFail();
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const confirmClose = async (ignoreDisputes = false) => {
     setBusy(true);
@@ -1393,8 +1447,8 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                 </div>
 
                 {waitingToSend.map(l => (
-                  <button key={l.id} type="button" className={styles.save} disabled={busy}
-                          onClick={() => sendLine(row, l)}>
+                  <button key={l.id} type="button" className={styles.save} disabled={busy || Boolean(placing)}
+                          onClick={() => (byHand(l) ? openPlacing(row, l) : sendLine(row, l))}>
                     {tt('stages.lines.sendNow', 'Send to {target} now').replace('{target}', labelOf(l.target))}
                   </button>
                 ))}
@@ -2048,8 +2102,14 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                     <Chips value={row.placement || 'cross'} disabled={busy} label={tt('stages.placement', 'How the ones coming through are placed')}
                            options={[['cross', tt('stages.placeCross', 'Group winners meet runners-up of another group')],
                                      ['by_record', tt('stages.placeRecord', 'By record')],
-                                     ['random', tt('stages.placeRandom', 'At random')]]}
+                                     ['random', tt('stages.placeRandom', 'At random')],
+                                     ['manual', tt('stages.placeManual', 'By hand')]]}
                            onChange={v => setField(index, 'placement', v)} />
+                    {row.placement === 'manual' && (
+                      <span className={styles.note}>
+                        {tt('stages.placeManualNote', 'Before this stage is drawn you see who comes through. In a knockout you see its first-round matches and can swap any two players before anyone is sent.')}
+                      </span>
+                    )}
                   </div>
                   <div className={styles.field}>
                     <span className={styles.fieldLabel}>{tt('stages.direct', 'Seeded straight into this stage (they skip the stages before)')}</span>
@@ -2481,6 +2541,10 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                     ? tt('stages.confirmHintSeats',
                       'These go through to {next}, as the stage’s own table has them. Move anybody up or down within their group if a place needs correcting. {next} is already drawn, so each one takes the seat waiting for their group and place.')
                       .replace(/\{next\}/g, nameOf(closing.next))
+                  : closing.pairs
+                  ? tt('stages.confirmHintByHand',
+                    'These go through to {next}, which is drawn with the first round below in the same press. Press a name, then another, to swap the two players.')
+                    .replace(/\{next\}/g, nameOf(closing.next))
                   : closing.next?.placement === 'random'
                   ? tt('stages.confirmHintRandom',
                     'These go through to {next}. {next} places them at random when it is drawn, in the same press, so the order here does not decide who meets whom.')
@@ -2509,7 +2573,18 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                   </ol>
                 </div>
               ))}
-              {!closing.perLine && <ol className={styles.through}>
+              {!closing.perLine && closing.pairs && <>
+                <PlacePairs tt={tt} pairs={closing.pairs} picked={closing.picked} busy={busy}
+                            movable={new Set(closing.through.map(r => r.registration_id))}
+                            onPick={pickClosing} />
+                {closing.picked != null && (
+                  <p className={styles.note} role="status">
+                    {tt('stages.byHand.pickedHint', 'Now press the player {name} swaps with.')
+                      .replace('{name}', pickedName(closing))}
+                  </p>
+                )}
+              </>}
+              {!closing.perLine && !closing.pairs && <ol className={styles.through}>
                 {closing.through.map((entry, i) => (
                   <li key={entry.registration_id} className={styles.throughRow}>
                     <span className={styles.order}>{i + 1}</span>
@@ -2558,6 +2633,65 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
             )}
             <button type="button" className={styles.quiet} disabled={busy}
                     onClick={() => { setClosing(null); setProblem(''); }}>
+              {tt('ui.cancel.0f8e', 'Cancel')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Placing by hand before a link that waits for the press sends
+          (inbox 705): who goes, and the first round they make. */}
+      {placing && (
+        <div className={styles.confirm} ref={placingRef}>
+          <p className={styles.confirmTitle}>
+            {tt('stages.byHand.title', 'Place the players for {target}').replace('{target}', placing.target)}
+          </p>
+          <p className={styles.hint}>
+            {placing.pairs
+              ? tt('stages.byHand.hintPairs', 'This is the first round {target} will be drawn with. Press a name, then another, to swap the two players. Nothing is drawn until you send.')
+                .replace(/\{target\}/g, placing.target)
+              : tt('stages.byHand.hintList', 'They go to {target} in this order. Move anybody up or down, then send them. Nothing is drawn until you send.')
+                .replace(/\{target\}/g, placing.target)}
+          </p>
+          {placing.pairs
+            ? <PlacePairs tt={tt} pairs={placing.pairs} picked={placing.picked} busy={busy}
+                          movable={new Set(placing.through.map(r => r.registration_id))}
+                          onPick={pickPlacing} />
+            : <ol className={styles.through}>
+                {placing.through.map((entry, i) => (
+                  <li key={entry.registration_id} className={styles.throughRow}>
+                    <span className={styles.order}>{i + 1}</span>
+                    <span className={styles.throughName}>
+                      {entry.name}
+                      {entry.group ? ` (${tt('bracket.groupN', 'Group {g}').replace('{g}', groupLetter(entry.group))}, ${entry.rank})` : ''}
+                    </span>
+                    <span className={styles.rowActions}>
+                      <button type="button" className={styles.iconBtn} disabled={busy || i === 0}
+                              aria-label={tt('rules.moveUp', 'Move up')} onClick={() => movePlacing(i, -1)}>
+                        <LuArrowUp aria-hidden="true" />
+                      </button>
+                      <button type="button" className={styles.iconBtn} disabled={busy || i === placing.through.length - 1}
+                              aria-label={tt('rules.moveDown', 'Move down')} onClick={() => movePlacing(i, 1)}>
+                        <LuArrowDown aria-hidden="true" />
+                      </button>
+                    </span>
+                  </li>
+                ))}
+              </ol>}
+          {placing.picked != null && (
+            <p className={styles.note} role="status">
+              {tt('stages.byHand.pickedHint', 'Now press the player {name} swaps with.')
+                .replace('{name}', pickedName(placing))}
+            </p>
+          )}
+          <div className={styles.editorActions}>
+            <button type="button" className={styles.save} disabled={busy || !placing.through.length}
+                    onClick={() => sendLine(placing.row, placing.line,
+                      placing.reordered ? placing.through.map(r => r.registration_id) : null)}>
+              {tt('stages.lines.sendNow', 'Send to {target} now').replace('{target}', placing.target)}
+            </button>
+            <button type="button" className={styles.quiet} disabled={busy}
+                    onClick={() => { setPlacing(null); setProblem(''); }}>
               {tt('ui.cancel.0f8e', 'Cancel')}
             </button>
           </div>

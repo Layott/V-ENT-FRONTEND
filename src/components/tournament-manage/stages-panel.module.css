@@ -564,3 +564,72 @@
   padding: 0.7rem 0.8rem;
   margin-top: 0.5rem;
 }
+
+/* Placing by hand (inbox 705): the knockout's first round, one filled row a
+   match, each name a chip one step up from its row. Pressed = the gold fill
+   every chip here uses for "on". */
+.pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.9rem 0;
+  padding: 0;
+}
+
+.pairRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  background-color: #33343a;
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+
+.pairLabel {
+  flex: 0 0 4.6rem;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.84rem;
+}
+
+.pairSides {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pairSide {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pairVs {
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.84rem;
+}
+
+.pairName {
+  background-color: #3d3e45;
+  color: rgba(255, 255, 255, 0.88);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.pairName:hover { background-color: #46474e; }
+.pairName.chipOn,
+.pairName.chipOn:hover { background-color: rgba(212, 175, 55, 0.22); color: var(--v-ent-light-gold, #E8C760); }
+
+.pairBye {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.88rem;
+}
