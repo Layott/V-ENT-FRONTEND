@@ -16,6 +16,7 @@ import { sectionCopy } from "@/lib/seoCopy";
 import { serverLocale } from "@/i18n/server";
 import { DICT_SCRIPTS } from "@/i18n/generated/scripts";
 import Script from "next/script";
+import { preconnect } from "react-dom";
 
 // Metadata is declared, not hand-written into <head>.
 //
@@ -90,6 +91,16 @@ export default async function RootLayout({ children }) {
   // now names a cached script that carries it, loaded before hydration.
   const initialTable = locale !== 'en' ? { code: locale } : null;
   const dictScript = initialTable ? DICT_SCRIPTS[locale] : null;
+  // Open the connection to the API while the page's scripts are still
+  // downloading (inbox 664). The box is in New Jersey, a trip from Lagos is
+  // about 180 ms and a fresh secure connection three of them, so every page
+  // waited ~0.5 s more for its first data than it had to. Two hints because the
+  // browser keeps separate connections for script fetches (anonymous CORS)
+  // and for pictures (credentialed).
+  if (process.env.NEXT_PUBLIC_API_URL) {
+    preconnect(process.env.NEXT_PUBLIC_API_URL, { crossOrigin: 'anonymous' });
+    preconnect(process.env.NEXT_PUBLIC_API_URL);
+  }
   return (
     <SessionWrapper initialTable={initialTable}>
       {/* `lang` is corrected on the client by LanguageProvider once the
