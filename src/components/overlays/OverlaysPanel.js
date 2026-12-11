@@ -51,6 +51,10 @@ const PLACE = {
   bottom_right: { key: 'overlay.placeBottomRight', fallback: 'Bottom right' },
 };
 
+// Notes whose sentence never changes, so the screen can translate them by code.
+// The others carry the file's own names in the sentence and are shown as sent.
+const NOTE_KEYS = new Set(['not_driven', 'stage_size', 'loops_forever']);
+
 export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, showToast }) {
   const tt = useT();
   const [rows, setRows] = useState([]);
@@ -58,7 +62,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
   const [fieldHelp, setFieldHelp] = useState([]);
   const [repeatHelp, setRepeatHelp] = useState([]);
   const [templates, setTemplates] = useState([]);
-  const [warnings, setWarnings] = useState([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -134,7 +137,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
     if (!file) return;
     setBusy(true);
     setError('');
-    setWarnings([]);
     try {
       const body = new FormData();
       body.append('file', file);
@@ -149,8 +151,7 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
         setError(apiMessage(tt, data, 'overlay.failed', 'That did not upload.'));
         return;
       }
-      // Said here, at upload, rather than found on air.
-      setWarnings(data.data?.warnings || []);
+      // Its notes arrive with the listing, on this file's own card.
       showToast?.(tt('overlay.uploaded', 'Overlay uploaded.'));
       await load();
     } catch {
@@ -220,7 +221,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
   const startFrom = async (key) => {
     setBusy(true);
     setError('');
-    setWarnings([]);
     try {
       const res = await fetch(base, {
         method: 'POST',
@@ -235,7 +235,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
         setError(apiMessage(tt, data, 'overlay.templateFailed', 'That template did not load.'));
         return;
       }
-      setWarnings(data.data?.warnings || []);
       showToast?.(tt('overlay.templateAdded', 'Added. Copy its URL into OBS.'));
       await load();
     } catch {
@@ -295,12 +294,6 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
       </div>
 
       {error && <p className={styles.error} role="alert">{error}</p>}
-
-      {warnings.length > 0 && (
-        <div className={styles.warnings}>
-          {warnings.map((w) => <p key={w} className={styles.warning}>{w}</p>)}
-        </div>
-      )}
 
       {showPrompt && (
         <div className={styles.promptBox}>
@@ -412,6 +405,18 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
                       {': '}
                       {row.bound_fields.join(', ')}
                     </p>
+                  )}
+                  {row.notes?.length > 0 && (
+                    <div className={styles.notes}>
+                      {row.notes.map((n, i) => (
+                        <p key={`${n.code}-${i}`}
+                           className={n.level === 'warning' ? styles.warning : styles.note}>
+                          {NOTE_KEYS.has(n.code)
+                            ? tt(`overlay.note.${n.code}`, n.text)
+                            : n.text}
+                        </p>
+                      ))}
+                    </div>
                   )}
                   {/* What this overlay looks like right now, playing, at the
                       size it will be on air. CEO, 3 September 2026: "the
