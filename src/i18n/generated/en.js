@@ -13805,7 +13805,7 @@ const table = {
  "tEdit.rulesDocRemoved": "The file comes off when you save.",
  "tEdit.removeLogo": "Remove the logo",
  "tEdit.removeBanner": "Remove the banner",
- "tEdit.hideLocation": "Keep the venue private (entrants are told another way)",
+ "tEdit.locationEmptyHides": "Leave the venue empty to keep it private. Nothing is shown to the public.",
  "tEdit.secLeague": "How the table is scored",
  "tEdit.secSponsors": "Sponsors",
  "tEdit.sumNoSponsors": "No sponsors yet",
