@@ -64,3 +64,124 @@
   height: 18px;
   accent-color: var(--v-ent-grn, #4caf50);
 }
+
+/* Controls and the live preview side by side (inbox 670). The preview column
+   sticks, so scrolling a long list of elements never hides what a change did.
+   On a phone it stacks with the preview on top and still sticks. Filled
+   surfaces only. */
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.previewColumn {
+  min-width: 0;
+  position: sticky;
+  top: 0.75rem;
+  align-self: start;
+  z-index: 2;
+}
+
+.previewStick {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.7rem;
+  border-radius: 12px;
+  background-color: #212225;
+}
+
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+  order: 2;
+}
+
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: 10px;
+  background-color: #34353b;
+}
+
+.frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+  border: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+
+.resting {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  text-align: center;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.86rem;
+}
+
+.previewNote {
+  margin: 0;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.said {
+  margin: 0;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background-color: rgba(76, 175, 80, 0.18);
+  color: var(--v-ent-grn, #4caf50);
+}
+
+@media (max-width: 900px) {
+  .workspace {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Smaller on a phone so the controls under it still have room. */
+  .previewStick {
+    padding: 0.5rem;
+  }
+
+  .previewNote {
+    display: none;
+  }
+}
+
+.explain {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 12px;
+  background-color: #33343a;
+}
+
+.explainText {
+  margin: 0;
+  max-width: 64ch;
+  color: var(--primary-bg);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.explain a {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
