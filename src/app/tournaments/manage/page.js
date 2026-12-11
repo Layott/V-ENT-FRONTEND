@@ -1303,14 +1303,6 @@ const MatchControlPanel = ({
   // follows it; the console above runs it, and "no bracket yet" beside a
   // finished battle royale was simply wrong (walk, 28 September 2026).
   if (!matches.length && hideWhenEmpty) return null;
-  if (!matches.length) {
-    return <div>
-        <h2 className={styles.panelTitle}>{tt("ui.match.control.9540", "Match Control")}</h2>
-        <p className={styles.panelSub}>
-          {tt("ui.no.bracket.has.been.fd5b", "No bracket has been generated for this tournament yet. Once the bracket exists,\n          every match appears here for live scoring.")}
-        </p>
-      </div>;
-  }
   const sortToggle = (
     <div className={styles.matchListSort}>
       <button type="button" aria-pressed={view === 'bracket'} onClick={() => setView('bracket')}
@@ -1328,6 +1320,7 @@ const MatchControlPanel = ({
                               // which unmounted the room before the person who
                               // recorded the result could read that it went in.
                               onChanged={() => { onSaved?.({ quiet: true }); }} />;
+  const noMatches = !matches.length;
   // The diagram: never remounted by a refresh, so where the person moved it
   // stays put while the scores change underneath.
   if (view === 'diagram') {
@@ -1342,6 +1335,17 @@ const MatchControlPanel = ({
           <TieScoring tie={{ tie_id: live.id }} token={token} showToast={showToast} onRecorded={onSaved} />
         </div>}
         {matchRoom}
+      </div>;
+  }
+  // No matches yet: the diagram can still say which stage draws when, so the
+  // toggle stays; only the list view has nothing to show.
+  if (noMatches) {
+    return <div>
+        <h2 className={styles.panelTitle}>{tt("ui.match.control.9540", "Match Control")}</h2>
+        {sortToggle}
+        <p className={styles.panelSub}>
+          {tt("ui.no.bracket.has.been.fd5b", "No bracket has been generated for this tournament yet. Once the bracket exists,\n          every match appears here for live scoring.")}
+        </p>
       </div>;
   }
   return <div className={styles.matchCtrlGrid}>

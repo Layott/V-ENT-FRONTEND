@@ -3,8 +3,8 @@
 
 .wrap {
   --dg-surface: var(--overlay-gray, #212225);
-  --dg-surface-2: #2a2b30;
-  --dg-surface-3: #33343a;
+  --dg-surface-2: color-mix(in srgb, var(--overlay-gray, #212225) 94%, white);
+  --dg-surface-3: color-mix(in srgb, var(--overlay-gray, #212225) 88%, white);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -63,6 +63,7 @@
   background-color: var(--dg-surface);
   border-radius: 14px;
   cursor: grab;
+  /* Pinch is ours, one finger drags the diagram; the page is scrolled from the margins above and below it. */
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
@@ -237,6 +238,6 @@
 }
 
 @media only screen and (max-width: 720px) {
-  .viewport { height: 70vh; min-height: 360px; }
+  .viewport { height: 58vh; min-height: 320px; }
   .hint { flex-basis: 100%; }
 }
