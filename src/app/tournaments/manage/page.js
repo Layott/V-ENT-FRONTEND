@@ -1324,7 +1324,9 @@ const MatchControlPanel = ({
   // The diagram: never remounted by a refresh, so where the person moved it
   // stays put while the scores change underneath.
   if (view === 'diagram') {
-    return <div className={styles.matchCtrlGrid}>
+    // The whole content width: inside the list's two-column grid the canvas
+    // was the list column's width and "fit" landed at 18% (walk, 11 Dec).
+    return <div className={isLeague && live ? styles.matchCtrlGrid : undefined}>
         <div>
           <h2 className={styles.panelTitle}>{tt('match.diagramTitle', 'Competition diagram')}</h2>
           {sortToggle}
