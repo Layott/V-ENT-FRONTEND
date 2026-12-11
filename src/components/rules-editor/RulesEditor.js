@@ -204,7 +204,12 @@ export default function RulesEditor({ tournamentId, token, onSaved, canEdit = tr
       <div className={styles.head}>
         <div>
           <h3 className={styles.title}>{tt('rules.title', 'How this tournament is scored')}</h3>
-          {meta?.format && <p className={styles.formatNote}>{formatSummary(tt, meta.format.key, meta.format.summary)}</p>}
+          {/* Run in stages (inbox 674): the stages decide the format, so the
+              one-format summary would describe something not being played. */}
+          {meta?.staged
+            ? <p className={styles.formatNote}>{tt('rules.staged',
+                'This tournament runs in stages. Each stage is set up in the Brackets tab, which decides its format; these points score any stage that has no rules of its own.')}</p>
+            : meta?.format && <p className={styles.formatNote}>{formatSummary(tt, meta.format.key, meta.format.summary)}</p>}
         </div>
         {canEdit && (
           <button type="button" className={styles.ghost} onClick={reset} disabled={saving}>
@@ -215,7 +220,7 @@ export default function RulesEditor({ tournamentId, token, onSaved, canEdit = tr
 
       {/* Starting from a standard set. Chips rather than a dropdown because
           there are eight and the summary matters as much as the name. */}
-      {canEdit && !meta?.locked && presets?.formats?.length > 0 && (
+      {canEdit && !meta?.locked && !meta?.staged && presets?.formats?.length > 0 && (
         <section className={styles.block}>
           <h4 className={styles.blockTitle}>
             {tt('rules.startFrom', 'Start from a format')}
