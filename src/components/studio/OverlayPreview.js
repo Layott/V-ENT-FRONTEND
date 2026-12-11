@@ -30,27 +30,42 @@
 import { useRef } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import useOnScreen from '@/lib/useOnScreen';
+import { useSlot } from '@/lib/previewSlots';
 import styles from './overlay-preview.module.css';
 
-export default function OverlayPreview({ url, title, replay = 0, extraQuery = '' }) {
+// `slotGroup` caps how many previews of that group play at once (`maxLive`).
+// A card that has no slot rests and plays when pressed. Without a group there
+// is no cap, which is how the studio's own few graphics behave.
+export default function OverlayPreview({ url, title, replay = 0, extraQuery = '', slotGroup = '', maxLive = 4, slotId = '' }) {
   const tt = useT();
   const box = useRef(null);
-  const onScreen = useOnScreen(box);
+  const onScreen = useOnScreen(box, { rootMargin: slotGroup ? '60px' : '200px' });
+  const slot = useSlot(slotGroup, slotId || url || title, onScreen && !!url, maxLive);
+  const playing = slotGroup ? slot.live : onScreen;
 
   const joiner = url && url.includes('?') ? '&' : '?';
   const src = url ? `${url}${joiner}${extraQuery ? `${extraQuery}&` : ''}vent_replay=${replay}` : '';
 
   return (
     <div className={styles.preview} ref={box}>
-      {onScreen && url
+      {playing && url
         ? (
           <iframe key={`${url}-${replay}`} className={styles.frame}
                   title={title} src={src} loading="lazy" scrolling="no" />
         )
         : (
-          <span className={styles.resting}>
-            {tt('studio.previewResting', 'Scroll to it to play')}
-          </span>
+          slotGroup && onScreen && url
+            ? (
+              <button type="button" className={styles.showBtn} onClick={slot.take}>
+                <span className={styles.showName}>{title}</span>
+                <span>{tt('studio.showPreview', 'Show preview')}</span>
+              </button>
+            )
+            : (
+              <span className={styles.resting}>
+                {tt('studio.previewResting', 'Scroll to it to play')}
+              </span>
+            )
         )}
     </div>
   );
