@@ -996,8 +996,8 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
   const movePlacing = (index, by) => setPlacing(prev => moveRow(prev, index, by));
 
   // Placing by hand (inbox 705): a press on a name picks it, a second trades.
-  const pickClosing = id => setClosing(prev => pickPlace(prev, id));
-  const pickPlacing = id => setPlacing(prev => pickPlace(prev, id));
+  const pickClosing = id => setClosing(prev => (prev ? pickPlace(prev, id) : prev));
+  const pickPlacing = id => setPlacing(prev => (prev ? pickPlace(prev, id) : prev));
   const pickedName = state => (state?.through || [])
     .find(r => r.registration_id === state.picked)?.name || '';
 
@@ -1024,6 +1024,34 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
     } finally {
       setBusy(false);
     }
+  };
+
+  // Who goes through can change while the panel is open (a result corrected
+  // at the desk): read it again just before sending, and show the new list
+  // rather than send the old one (review of inbox 705).
+  const sendPlaced = async () => {
+    const { row, line, through, reordered } = placing;
+    const ids = list => list.map(r => r.registration_id).sort((a, b) => a - b).join(',');
+    setBusy(true);
+    let fresh = null;
+    try {
+      const res = await fetch(`${API}/tournament/${tournamentRef}/stages/${row.id}/advance/preview/`,
+        { headers: auth });
+      const body = await res.json().catch(() => ({}));
+      fresh = (body.data?.lines || []).find(l => l.id === line.id) || null;
+    } catch {
+      // The send below answers for itself.
+    } finally {
+      setBusy(false);
+    }
+    if (fresh && ids(fresh.rows || []) !== ids(through)) {
+      setPlacing(prev => prev && ({ ...prev, through: fresh.rows || [], pairs: fresh.pairs || null,
+                                    picked: null, reordered: false }));
+      setProblem(tt('stages.byHand.changed',
+        'Who goes through has changed since you opened this. Check the matches again, then send.'));
+      return;
+    }
+    sendLine(row, line, reordered ? through.map(r => r.registration_id) : null);
   };
 
   const confirmClose = async (ignoreDisputes = false) => {
@@ -1287,7 +1315,9 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
           button instead: up here it sat 2,000px above the button on a long
           plan, and pressing save seemed to do nothing (walk of P3, 17
           October 2026). */}
-      {problem && !draft && <p className={styles.problem} role="alert">{problem}</p>}
+      {/* The closing and placing panels draw it beside their own buttons, for
+          the same reason (inbox 705 walk). */}
+      {problem && !draft && !closing && !placing && <p className={styles.problem} role="alert">{problem}</p>}
 
       {/* The in-game ID, for a game with a preset. Two players on phones
           find each other by it, and a result is checked against it. */}
@@ -2620,6 +2650,7 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
               )}
             </>
           )}
+          {problem && <p className={styles.problem} role="alert">{problem}</p>}
           <div className={styles.editorActions}>
             {closing.finished && (
               <button type="button" className={styles.save} disabled={busy || (!closing.through.length && !closing.manualOnly)}
@@ -2684,10 +2715,10 @@ export default function StagesPanel({ tournamentRef, token, can = {}, showToast,
                 .replace('{name}', pickedName(placing))}
             </p>
           )}
+          {problem && <p className={styles.problem} role="alert">{problem}</p>}
           <div className={styles.editorActions}>
             <button type="button" className={styles.save} disabled={busy || !placing.through.length}
-                    onClick={() => sendLine(placing.row, placing.line,
-                      placing.reordered ? placing.through.map(r => r.registration_id) : null)}>
+                    onClick={sendPlaced}>
               {tt('stages.lines.sendNow', 'Send to {target} now').replace('{target}', placing.target)}
             </button>
             <button type="button" className={styles.quiet} disabled={busy}

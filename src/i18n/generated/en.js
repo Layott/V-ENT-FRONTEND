@@ -11288,6 +11288,7 @@ const table = {
  "stages.byHand.vs": "v",
  "stages.byHand.bye": "Bye",
  "stages.byHand.pickedHint": "Now press the player {name} swaps with.",
+ "stages.byHand.changed": "Who goes through has changed since you opened this. Check the matches again, then send.",
  "stages.placeRandom": "At random",
  "stages.placeRecord": "By record",
  "stages.placement": "How the ones coming through are placed",
