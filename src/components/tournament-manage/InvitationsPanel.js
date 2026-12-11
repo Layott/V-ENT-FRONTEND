@@ -53,6 +53,8 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
 
+  const pickKind = (next) => { setKind(next); setReport(null); setError(''); };
+
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentRef || !token) return;
     try {
@@ -108,6 +110,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
         setReport({
           sent: (counts.invited || 0) + (counts.reopened || 0),
           reminded: counts.reminded || 0,
+          already: counts.already_invited || 0,
           refused,
         });
         await load();
@@ -149,7 +152,9 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
 
   const addressCount = kind === 'email' ? splitAddresses(who).length : 0;
   const sendLabel = kind === 'email'
-    ? (addressCount === 1
+    ? (addressCount === 0
+      ? tt('invite.sendNone', 'Send invitations')
+      : addressCount === 1
       ? tt('invite.sendOne', 'Send 1 invitation')
       : tt('invite.sendMany', 'Send {n} invitations').replace('{n}', String(addressCount)))
     : tt('invite.send', 'Send the invitation');
@@ -175,19 +180,19 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
           type="button"
           className={`${styles.kindChip} ${kind === 'player' ? styles.kindChipOn : ''}`}
           aria-pressed={kind === 'player'}
-          onClick={() => setKind('player')}
+          onClick={() => pickKind('player')}
         >{tt('invite.aPlayer', 'A player')}</button>
         <button
           type="button"
           className={`${styles.kindChip} ${kind === 'team' ? styles.kindChipOn : ''}`}
           aria-pressed={kind === 'team'}
-          onClick={() => setKind('team')}
+          onClick={() => pickKind('team')}
         >{tt('invite.aTeam', 'A team')}</button>
         <button
           type="button"
           className={`${styles.kindChip} ${kind === 'email' ? styles.kindChipOn : ''}`}
           aria-pressed={kind === 'email'}
-          onClick={() => setKind('email')}
+          onClick={() => pickKind('email')}
         >{tt('invite.anEmail', 'An email address')}</button>
       </div>
 
@@ -207,7 +212,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
               {addressCount === 1
                 ? tt('invite.oneAddress', '1 address')
                 : tt('invite.nAddresses', '{n} addresses').replace('{n}', String(addressCount))}
-              {addressCount > 100 && ` ${tt('invite.overCap', 'Send at most 100 at a time.')}`}
+              {addressCount > 50 && ` ${tt('invite.overCap', 'Send at most 50 at a time.')}`}
             </p>
           </>
         : <div className={styles.pickerCell}>
@@ -228,7 +233,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
       <button
         type="button"
         className={styles.send}
-        disabled={busy || !who.trim() || (kind === 'email' && (addressCount < 1 || addressCount > 100))}
+        disabled={busy || !who.trim() || (kind === 'email' && (addressCount < 1 || addressCount > 50))}
         onClick={send}
       >{busy ? tt('invite.sending', 'Sending...') : sendLabel}</button>
 
@@ -236,6 +241,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
         <div className={styles.report} role="status">
           <p className={styles.reportLine}>
             {tt('invite.reportSent', '{n} sent.').replace('{n}', String(report.sent))}
+            {report.already > 0 && ` ${tt('invite.reportAlready', '{n} already asked in the last day, not mailed again.').replace('{n}', String(report.already))}`}
             {report.reminded > 0 && ` ${tt('invite.reportReminded', '{n} reminded.').replace('{n}', String(report.reminded))}`}
             {report.refused.length > 0 && ` ${tt('invite.reportRefused', '{n} not sent.').replace('{n}', String(report.refused.length))}`}
           </p>
@@ -259,7 +265,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
       {rows.length === 0
         ? (loaded && !loadFailed
           ? <p className={styles.muted}>{tt('invite.none', 'Nobody yet.')}</p>
-          : null)
+          : <p className={styles.muted} role="status">{loadFailed ? null : tt('invite.loading', 'Loading...')}</p>)
         : <div className={styles.rows}>
             {rows.map((row) => (
               <div key={row.id} className={styles.row}>
