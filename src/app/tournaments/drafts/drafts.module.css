@@ -123,35 +123,6 @@
   margin: 0;
 }
 
-/* ── Progress ── */
-.progressWrap {
-  margin-top: 0.4rem;
-}
-
-.progressLabel {
-  display: flex;
-  justify-content: space-between;
-  font-size: 0.72rem;
-  color: var(--ink-55, rgba(255, 255, 255, 0.55));
-  margin-bottom: 0.4rem;
-}
-
-.progressPercent { color: var(--primary-bg); font-weight: var(--fw-bold); }
-
-.progressBar {
-  height: 6px;
-  background-color: rgba(255,255,255,0.06);
-  border-radius: 8px;
-  overflow: hidden;
-}
-
-.progressFill {
-  height: 100%;
-  background-color: var(--v-ent-success);
-  border-radius: 8px;
-  transition: width 0.4s ease;
-}
-
 /* ── Actions ── */
 .draftActions {
   display: flex;

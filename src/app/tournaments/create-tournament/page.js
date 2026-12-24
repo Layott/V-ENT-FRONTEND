@@ -122,7 +122,10 @@ function CreateTournamentPageInner() {
     data: session,
     status
   } = useSession();
-  const [ready, setReady] = useState(!draftId);
+  // The form reads the draft this browser holds, which the server cannot see.
+  // Drawn on the server it is an empty form that is thrown away a moment later
+  // with whatever was typed into it, so it waits for the browser.
+  const [ready, setReady] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
   useEffect(() => {
     if (!draftId) {
@@ -201,7 +204,7 @@ function CreateTournamentPageInner() {
           </div> : ready ? <CreateTournamentComponent draftId={draftId} orgRef={draftId ? null : searchParams.get('org')} /> : <div className={styles.loadingState}>
             <div className={styles.loadingCard}>
               <div className={styles.spinner} />
-              <span>{tt("ui.loading.draft.b83b", "Loading your draft…")}</span>
+              <span>{draftId ? tt("ui.loading.draft.b83b", "Loading your draft…") : tt("createTournament.opening", "Opening the form")}</span>
             </div>
           </div>}
       </main>
