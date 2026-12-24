@@ -14,6 +14,7 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DeleteControl from '@/components/delete-control/DeleteControl';
 import RowMenu from '@/components/admin/RowMenu';
 import { ventFetch, API, tokenFrom, toTournamentArray, tournamentStatus, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './my-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { tournamentStatusLabel } from '@/lib/tournamentStatus';
@@ -81,10 +82,6 @@ const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
 }) : '-';
 const draftTitle = d => d?.title || d?.name || d?.tournament_title || 'Untitled draft';
 const draftUpdated = d => d?.updated_at || d?.last_edited || d?.modified_at || d?.created_at || null;
-const draftProgress = d => {
-  const n = Number(d?.progress ?? d?.completion_percent ?? 0);
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
-};
 const MyTournaments = () => {
   const tx = useTx();
   const tt = useT();
@@ -341,7 +338,7 @@ const MyTournaments = () => {
                         <span>·</span>
                         <span>{tt("ui.last.edit.06e6", "Last edit")} {formatDate(draftUpdated(d))}</span>
                         <span>·</span>
-                        <span>{draftProgress(d)}{tt("ui.complete.dfdc", "% complete")}</span>
+                        <span>{draftNeedsLine(d, tt)}</span>
                       </p>
                     </div>
                     <div className={styles.rowActions}>

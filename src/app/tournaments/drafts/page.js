@@ -14,6 +14,7 @@ import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import { ventFetch, API, tokenFrom, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { draftNeeds, draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './drafts.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
@@ -30,10 +31,6 @@ const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
 // unexpected payload never crashes the page.
 const draftTitle = d => d?.title || d?.name || d?.tournament_title || 'Untitled draft';
 const draftGame = d => d?.game || d?.game_name || '-';
-const draftProgress = d => {
-  const n = Number(d?.progress ?? d?.completion_percent ?? 0);
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
-};
 const draftUpdated = d => d?.updated_at || d?.last_edited || d?.modified_at || d?.created_at || null;
 const Drafts = () => {
   const tx = useTx();
@@ -185,7 +182,7 @@ const Drafts = () => {
               </Link>
             </div> : <div className={styles.draftGrid}>
               {drafts.map(draft => {
-            const progress = draftProgress(draft);
+            const ready = draftNeeds(draft, tt).length === 0;
             const busy = busyId === draft.id;
             const anyBusy = busyId != null;
             return <div key={draft.id} className={styles.draftCard}>
@@ -194,25 +191,15 @@ const Drafts = () => {
                       <span className={styles.draftBadge}>{tt("ui.draft.6a38", "DRAFT")}</span>
                     </div>
                     <h2 className={styles.draftTitle}>{draftTitle(draft)}</h2>
-                    <p className={styles.draftMeta}>{tt("ui.last.edited.7e2f", "Last edited")} {formatDate(draftUpdated(draft))}</p>
+                    {draftUpdated(draft) && <p className={styles.draftMeta}>{tt("ui.last.edited.7e2f", "Last edited")} {formatDate(draftUpdated(draft))}</p>}
 
-                    <div className={styles.progressWrap}>
-                      <div className={styles.progressLabel}>
-                        <span>{tt("ui.setup.progress.1a8a", "Setup progress")}</span>
-                        <span className={styles.progressPercent}>{progress}%</span>
-                      </div>
-                      <div className={styles.progressBar}>
-                        <div className={styles.progressFill} style={{
-                    width: `${progress}%`
-                  }} />
-                      </div>
-                    </div>
+                    <p className={styles.draftMeta}>{draftNeedsLine(draft, tt)}</p>
 
                     <div className={styles.draftActions}>
                       <button className={`${styles.actionBtn} ${styles.editBtn}`} onClick={() => handleEdit(draft)} disabled={anyBusy}>
                         <LuPencil /> {tt("ui.edit.5301", "Edit")}
                       </button>
-                      <button className={`${styles.actionBtn} ${styles.publishBtn}`} onClick={() => handlePublish(draft)} disabled={anyBusy || progress < 80} title={progress < 80 ? tx("Complete setup to publish") : ''}>
+                      <button className={`${styles.actionBtn} ${styles.publishBtn}`} onClick={() => handlePublish(draft)} disabled={anyBusy || !ready}>
                         <LuRocket /> {busy ? tx("Publishing…") : 'Publish'}
                       </button>
                       <button className={`${styles.actionBtn} ${styles.deleteBtn}`} onClick={() => handleDelete(draft)} disabled={anyBusy}

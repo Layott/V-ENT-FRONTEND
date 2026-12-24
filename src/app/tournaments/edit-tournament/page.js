@@ -147,6 +147,8 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
   const [extra, setExtra] = useState(null);
   const [touched, setTouched] = useState({ prize: false, sponsors: false, league: false });
   const [epoch, setEpoch] = useState(0);
+  // After the box's own handler, never in the capture phase: a state change
+  // there redraws the box with its old value and the key just pressed is lost.
   const touch = (group) => () => setTouched((t) => (t[group] ? t : { ...t, [group]: true }));
   const [logo, setLogo] = useState(null);
   const [banner, setBanner] = useState(null);
@@ -840,7 +842,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               {/* The wizard's own prize step: type, currency, announced pool and
                   every place. Sent only once somebody touches it. */}
               {extra && (
-                <div onInputCapture={touch('prize')} onClickCapture={touch('prize')}>
+                <div onInput={touch('prize')} onClick={touch('prize')}>
                   <PrizeDistributionInside key={`prize-${epoch}`}
                     formData={{
                       prize_distribution_type: prizeIn(form.prize_type),
@@ -871,7 +873,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               {extra && isLeagueFormat(form.bracket_type) && (
                 <Fold title={tt('tEdit.secLeague', 'How the table is scored')}
                       summary={`${extra.points_win}-${extra.points_draw}-${extra.points_loss}`}>
-                  <div onInputCapture={touch('league')} onClickCapture={touch('league')}>
+                  <div onInput={touch('league')} onClick={touch('league')}>
                     <LeagueSetup key={`league-${epoch}`}
                       formData={{
                         points_win: extra.points_win, points_draw: extra.points_draw,
@@ -886,7 +888,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
 
               {extra && (
                 <Fold title={tt('tEdit.secSponsors', 'Sponsors')} summary={summaries.sponsors}>
-                  <div onInputCapture={touch('sponsors')} onClickCapture={touch('sponsors')}>
+                  <div onInput={touch('sponsors')} onClick={touch('sponsors')}>
                     <Sponsors key={`sponsors-${epoch}`}
                       formData={{ sponsors: extra.sponsors }}
                       updateFormData={sponsorsUpdate} />
