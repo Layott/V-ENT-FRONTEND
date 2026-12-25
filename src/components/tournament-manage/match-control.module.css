@@ -93,6 +93,10 @@
 .match:hover,
 .picked { background-color: #2a2b30; }
 
+/* One card: what opens the match, and under it what starts it. */
+.startable { border-radius: 12px; background-color: var(--overlay-gray, #212225); }
+.starting { padding: 0.1rem 0.9rem 0.8rem; }
+
 .view:focus-visible,
 .fold:focus-visible,
 .match:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

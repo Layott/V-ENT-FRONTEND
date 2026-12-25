@@ -4,6 +4,14 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.10.0 - 2026-12-25
+
+### Added
+- Start match: whoever records results starts a match in Match Control, in the match itself, on a station's page or on the floor, where a game house's people can too. No score is needed, several matches play at once, and a wrong press can be undone until there is a score.
+
+### Fixed
+- The Start button on a station's page no longer writes a 0-0 score.
+
 ## v1.9.0 - 2026-12-25
 
 ### Changed

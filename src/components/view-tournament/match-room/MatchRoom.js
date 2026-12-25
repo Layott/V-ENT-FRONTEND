@@ -26,6 +26,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatDateTime, formatWithZone, isoToLocalInput, localInputToISO } from '@/lib/datetime';
 import DateField from '@/components/date-field/DateField';
+import MatchStart from '@/components/match-start/MatchStart';
 import { roomText, statusWord } from './matchWords';
 import styles from './match-room.module.css';
 import { matchName } from '@/lib/matchName';
@@ -1615,6 +1616,12 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
             </section>
           )}
 
+          {staff && (
+            <MatchStart path={`/tournament/match/${matchId}/start/`} token={token} strong
+                        start={match.start} startedAt={match.started_at}
+                        onDone={async () => { await load(); if (onChanged) onChanged(); }}
+                        onRefused={() => load({ quiet: true })} />
+          )}
           {body}
         </>}
       </div>

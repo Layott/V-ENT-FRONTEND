@@ -17,6 +17,7 @@ import { apiMessage } from '@/lib/apiMessage';
 import { signInHref } from '@/lib/gating';
 import { formatDateTime } from '@/lib/datetime';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import MatchStart from '@/components/match-start/MatchStart';
 import { call } from '@/components/venue-shows/VenueShows';
 import styles from './station-board.module.css';
 
@@ -128,7 +129,7 @@ export default function FloorBoard({ tournamentRef }) {
               </Link>
               <h1 className={styles.title}>{board.tournament.title}</h1>
               <p className={styles.facts}>
-                {tt('floor.sub', 'Set which station each match is played on. Players see it on their match.')}
+                {tt('floor.sub', 'Set which station each match is played on, and start it when both sides are there. Players see it on their match.')}
               </p>
             </div>
 
@@ -195,6 +196,10 @@ export default function FloorBoard({ tournamentRef }) {
                           </option>)}
                         </select>}
                       </div>
+                      <MatchStart path={`${base}${m.match_id}/start/`} token={token} start={m.start}
+                                  startedAt={m.started_at} name={m.label}
+                                  onDone={data => { turn.current += 1; setBoard(data); }}
+                                  onRefused={() => load({ quiet: true })} />
                       {m.station && isBroken(m.station) && <p className={styles.broken}>
                           {tt('floor.moveOff', '{station} is out of order. Move this match to another station.').replace('{station}', () => m.station)}
                         </p>}
