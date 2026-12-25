@@ -5671,6 +5671,7 @@ const table = {
  "wallet.withdrawTitle": "Withdraw",
  "wallet.withdrawSubtitle": "Turn VENT COINS into naira in your bank, or USDT in your own crypto wallet.",
  "wallet.railBank": "Bank, in naira",
+ "wallet.withdrawSubtitleBank": "Turn VENT COINS into naira in your bank.",
  "wallet.railUsdt": "USDT, to a crypto wallet",
  "wallet.usdtNotOpen": "Payouts in USDT are not open yet. A bank transfer is the way out today, and we will write to everybody when crypto payouts start.",
  "wallet.usdtNotOpenShort": "USDT payouts are not open yet. Use a bank transfer.",
