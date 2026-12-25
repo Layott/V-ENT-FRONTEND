@@ -22,6 +22,7 @@ import UserChip from '@/components/user-chip/UserChip';
 import VendorOrders from '@/components/vendor-orders/VendorOrders';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import BackLink from '@/components/back-link/BackLink';
+import WaitingReviews from '@/components/reviews/WaitingReviews';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const STATUS_FILTERS = [{
   id: 'all'
@@ -324,6 +325,8 @@ const MyTickets = () => {
               {tt("ui.browse.events.2251", "Browse events")}
             </Link>
           </div>
+
+          <WaitingReviews />
 
           <div className={styles.controlsRow}>
             <div className={styles.filterRow}>

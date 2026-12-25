@@ -40,9 +40,17 @@ if (!blueprints) {
   });
 
   test('the organiser sees every tab', () => {
-    const organiser = { role: 'organiser', can_manage: true, can_record_results: true,
+    const organiser = { role: 'organiser', can_manage: true, may_own: true, can_record_results: true,
       is_entrant: false, permissions: PERMISSION_KEYS };
     assert.deepEqual(tabsFor(organiser), ALL_TABS);
+  });
+
+  // The organisation's tournaments people run it; its money stays the
+  // organiser's (inbox 645).
+  test('an area holder sees every tab but money', () => {
+    const holder = { role: 'org', can_manage: true, may_own: false, can_record_results: true,
+      is_entrant: false, permissions: PERMISSION_KEYS };
+    assert.deepEqual(tabsFor(holder), ALL_TABS.filter((tab) => tab !== 'money'));
   });
 
   // Anybody on the staff may take player pictures (inbox 660).

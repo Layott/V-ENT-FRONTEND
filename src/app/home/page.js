@@ -1,5 +1,7 @@
 'use client';
 
+import RatingLine from '@/components/reviews/RatingLine';
+
 import { appLocale } from '@/lib/appLocale';
 import Image from 'next/image';
 import { bannerOf, bannerStyle, teamLogo } from '@/lib/mediaUrl';
@@ -140,7 +142,8 @@ const mapTournamentCard = t => ({
   start_date: t.start_date || t.start_date_and_time || t.start || null,
   prize_pool: Number(t.prize_pool ?? t.prize_pool_vc ?? 0) || 0,
   // As typed and in coins (inbox 444); prizeText reads it.
-  prize: t.prize && typeof t.prize === 'object' ? t.prize : null
+  prize: t.prize && typeof t.prize === 'object' ? t.prize : null,
+  rating: t.rating
 });
 const mapEventCard = e => ({
   id: e.id,
@@ -149,7 +152,8 @@ const mapEventCard = e => ({
   name: e.name || e.title || e.event_title || 'Event',
   event_type: e.event_type || e.type || '',
   location: e.location || e.venue || 'TBA',
-  start_date: e.start_date || e.start_date_and_time || e.start || null
+  start_date: e.start_date || e.start_date_and_time || e.start || null,
+  rating: e.rating
 });
 const mapTeamCard = t => ({
   id: t.id,
@@ -564,6 +568,7 @@ const HomePage = () => {
                     </div>
                     <div className={styles.gridBody}>
                       <h3 className={styles.gridTitle}>{t.name}</h3>
+                      <RatingLine rating={t.rating} />
                       <p className={styles.gridMeta}>
                         <LuCalendar className={styles.metaIcon} />
                         {formatDate(t.start_date)}
@@ -607,6 +612,7 @@ const HomePage = () => {
                     </div>
                     <div className={styles.gridBody}>
                       <h3 className={styles.gridTitle}>{e.name}</h3>
+                      <RatingLine rating={e.rating} />
                       <p className={styles.gridMeta}>
                         <LuMapPin className={styles.metaIcon} />
                         {e.location}
@@ -778,6 +784,7 @@ const HomePage = () => {
                         <h3 className={styles.recoTitle}>{t.name}</h3>
                         <span className={styles.gameChip}>{t.game}</span>
                       </div>
+                      <RatingLine rating={t.rating} />
                       <div className={styles.recoMetaRow}>
                         <p className={styles.gridMeta}>
                           <LuCalendar className={styles.metaIcon} />

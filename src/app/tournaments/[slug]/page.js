@@ -2,12 +2,13 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import JsonLd from '@/components/seo/JsonLd';
 import {
-  breadcrumbLd, buildMetadata, clamp, fetchRecordForMetadata, tournamentLd,
+  breadcrumbLd, buildMetadata, clamp, fetchForMetadata, fetchRecordForMetadata, tournamentLd,
   tournamentMetadata,
 } from '@/lib/seo';
 import ServedSummary from '@/components/seo/ServedSummary';
 import TournamentBySlugClient from './TournamentBySlugClient';
 import { toSlugAddress } from '@/lib/slugAddress';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 
 // `/tournaments/naija-free-fire-weekly-12`.
 //
@@ -51,11 +52,13 @@ const TournamentBySlug = async props => {
   // words the route gives a search result, under the record's own h1.
   const described = await generateMetadata(props);
 
+  const reviews = t ? await fetchForMetadata(reviewsPath('tournament', t.slug || slug)) : null;
+
   return (
     <>
       <JsonLd
         data={[
-          tournamentLd(t, path),
+          withReviews(tournamentLd(t, path), reviews),
           breadcrumbLd([
             { name: 'Home', path: '/' },
             { name: 'Tournaments', path: '/tournaments' },

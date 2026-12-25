@@ -12,6 +12,7 @@
 // Only the organiser (or an admin) sees this panel: a helper never adds or
 // changes another, whatever they hold.
 
+import Link from 'next/link';
 import { useCallback, useEffect, useState } from 'react';
 import UserChip from '@/components/user-chip/UserChip';
 import UserPicker from '@/components/user-picker/UserPicker';
@@ -74,6 +75,13 @@ export default function StaffPanel({ tournamentRef, token }) {
   const words = permissionWords(tt);
   const [rows, setRows] = useState([]);
   const [invites, setInvites] = useState([]);
+  // The organisation it sits under and who there can run it (inbox 645).
+  const [organisation, setOrganisation] = useState(null);
+  const orgRoles = {
+    owner: tt('ui.org.role.owner.5d18', 'owner'),
+    admin: tt('ui.org.role.admin.2c47', 'admin'),
+    manager: tt('ui.org.role.manager.9b03', 'manager'),
+  };
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -104,6 +112,7 @@ export default function StaffPanel({ tournamentRef, token }) {
       if (ok) {
         setRows(body.data.staff || []);
         setInvites(body.data.invites || []);
+        setOrganisation(body.data.organisation || null);
         if (!quiet) setError('');
       } else if (!quiet) {
         setError(apiMessage(tt, body, 'staff.loadFailed', 'Could not load who helps run this tournament.'));
@@ -218,6 +227,27 @@ export default function StaffPanel({ tournamentRef, token }) {
       {loading && <p className={styles.muted}>{tt('staff.loading', 'Loading who helps...')}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {note && <p className={styles.note} role="status">{note}</p>}
+
+      {organisation && (
+        <div className={styles.rows}>
+          <p className={styles.muted}>
+            {tt('staff.orgRuns', 'These people at {name} can also run it, all but its money. Change them on the organisation.')
+              .replace('{name}', () => organisation.name)}{' '}
+            <Link href={`/organizations/${organisation.slug}`}>{tt('staff.orgOpen', 'Open the organisation')}</Link>
+          </p>
+          {organisation.people.map((person) => (
+            <div key={person.username} className={styles.row}>
+              <div className={styles.rowHead}>
+                <UserChip user={person} size={36} secondary
+                          className={styles.rowMain}
+                          nameClassName={styles.rowName}
+                          handleClassName={styles.rowMeta} />
+                <span className={styles.muted}>{orgRoles[person.role] || person.role}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {!loading && (
         <div className={styles.rows}>

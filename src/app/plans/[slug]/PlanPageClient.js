@@ -1,5 +1,6 @@
 'use client';
 
+import ReviewsSection from '@/components/reviews/ReviewsSection';
 // One membership, readable by anybody, joinable by somebody with an account.
 //
 // The Subscribe button is never rendered live to a stranger to be refused on
@@ -345,6 +346,8 @@ const PlanPageClient = ({ slug }) => {
           </p>
         ) : null}
       </section>
+
+      <ReviewsSection kind="membership" refId={plan.slug} />
     </div>,
   );
 };

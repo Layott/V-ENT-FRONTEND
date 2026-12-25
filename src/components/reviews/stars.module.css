@@ -1,0 +1,42 @@
+.show {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15em;
+  color: var(--v-ent-gold);
+}
+
+.show > span {
+  display: inline-flex;
+}
+
+.pick {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.star {
+  min-width: 44px;
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: transparent;
+  border: 0;
+  border-radius: 10px;
+  color: var(--ink-45);
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.star[data-on] {
+  color: var(--v-ent-gold);
+}
+
+.star:disabled {
+  cursor: default;
+}
+
+.star:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}

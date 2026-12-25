@@ -66,6 +66,7 @@ export default function SignInScreen({ creating = false }) {
   const [notice, setNotice] = useState(null);
   const [reason, setReason] = useState(null);
   const [expired, setExpired] = useState(false);
+  const [failed, setFailed] = useState('');
   const [last, setLast] = useState('');
   const [next, setNext] = useState(null);
   const nameSeq = useRef(0);
@@ -84,15 +85,16 @@ export default function SignInScreen({ creating = false }) {
     // pages (inbox 455).
     if (creating) rememberNext(wanted);
 
-    const failed = params.get('error');
-    if (!failed) return;
+    const code = params.get('error');
+    if (!code) return;
     // Some refusals have an answer, and a generic sentence hides it.
     const known = {
       'sso-no-email': tt('msg.ssoNoEmail', 'That community did not share your email address, so we cannot tell which V-ENT account is yours. Sign in with your email and password, then connect it under Settings, Linked accounts.'),
       'sso-unavailable': tt('msg.ssoUnavailable', 'That sign-in is switched off at the moment.'),
       'sso-cancelled': tt('msg.ssoCancelled', 'That sign-in was cancelled.'),
     };
-    setNotice({ type: 'error', text: known[failed] || params.get('message') || tt('msg.signInDidNotComplete', 'Sign-in did not complete. Please try again.') });
+    // Stays on the page: a toast was gone before somebody back from Google read it.
+    setFailed(known[code] || params.get('message') || tt('msg.signInDidNotComplete', 'Sign-in did not complete. Please try again.'));
     params.delete('error');
     params.delete('message');
     const rest = params.toString();
@@ -299,6 +301,7 @@ export default function SignInScreen({ creating = false }) {
                       ? tt('ui.session.expired.please.sign.4b19', 'Your session expired. Please sign in again.')
                       : reason || tt('signIn.say', 'New or returning, the same buttons get you in.')}
                   </p>
+                  {failed && <p className={styles.problem} role="alert">{failed}</p>}
                   {providers()}
                   <p className={styles.terms}>
                     {tt('signIn.terms', 'By continuing you agree to our')}{' '}

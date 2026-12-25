@@ -82,6 +82,14 @@
   white-space: nowrap;
 }
 
+.halfTime {
+  grid-column: 2;
+  justify-self: center;
+  color: var(--bv-muted, rgba(255, 255, 255, 0.6));
+  font-size: 0.78rem;
+  margin-top: -0.5rem;
+}
+
 .seatsTitle {
   color: var(--bv-muted, rgba(255, 255, 255, 0.55));
   font-family: 'ClashGrotesk-Variable', sans-serif;

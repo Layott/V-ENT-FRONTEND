@@ -1,5 +1,6 @@
 'use client';
 
+import RatingLine from '@/components/reviews/RatingLine';
 import { appLocale } from '@/lib/appLocale';
 import { eventCurrency, formatPrice } from '@/lib/eventMoney';
 import { useAutoRefresh } from '@/lib/useLiveData';
@@ -375,6 +376,7 @@ const EventsListingContent = () => {
                         </div>
                         <div className={styles.featuredFooter}>
                           <span className={styles.priceLabel}>{tx(tier.label)}</span>
+                          <RatingLine rating={e.rating} />
                           {/* A count of nobody is noise; it shows once somebody is
                               going (design review, inbox 629). */}
                           {Number(e.attendees_count) > 0 && <span className={styles.attendingChip}>
@@ -510,6 +512,7 @@ const EventsListingContent = () => {
                         </div>
                         <div className={styles.cardFooter}>
                           <span className={styles.priceLabel}>{tx(tier.label)}</span>
+                          <RatingLine rating={e.rating} />
                           {Number(e.attendees_count) > 0 && <span className={styles.attendingChip}>
                             <FaUsers /> {formatNumber(e.attendees_count)} {tt("ui.attending.5ae7", "attending")}
                           </span>}

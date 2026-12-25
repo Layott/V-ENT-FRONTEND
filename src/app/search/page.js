@@ -1,5 +1,6 @@
 'use client';
 
+import RatingLine from '@/components/reviews/RatingLine';
 import { appLocale } from '@/lib/appLocale';
 import { formatLabel } from '@/lib/formatLabel';
 import FounderBadge from '@/components/founder-badge/FounderBadge';
@@ -12,7 +13,7 @@ import { CiSearch } from 'react-icons/ci';
 import { TiArrowSortedDown } from 'react-icons/ti';
 import { MdOutlineClose, MdOutlineFilterList, MdOutlineLocationOn, MdOutlineEvent, MdBusiness } from 'react-icons/md';
 import { LuGamepad2, LuTrophy, LuCalendar, LuUsers } from 'react-icons/lu';
-import { FaUsers, FaUserCircle, FaStar, FaRegCommentAlt, FaTv, FaShoppingBag, FaHistory } from 'react-icons/fa';
+import { FaUsers, FaUserCircle, FaRegCommentAlt, FaTv, FaShoppingBag, FaHistory } from 'react-icons/fa';
 import { RiShoppingCart2Line } from 'react-icons/ri';
 import { FiBookOpen, FiPlayCircle } from 'react-icons/fi';
 import { HiOutlineUserGroup } from 'react-icons/hi2';
@@ -893,6 +894,7 @@ const TournamentCard = ({
       <div className={styles.tCardBody}>
         <Tag on="card">{t.game}</Tag>
         <h3 className={styles.tCardTitle}>{t.name}</h3>
+        <RatingLine rating={t.rating} />
         <div className={styles.tCardMeta}>
           <div className={styles.metaRow}>
             <LuTrophy className={styles.metaIcon} />
@@ -932,6 +934,7 @@ const EventCard = ({
       </div>
       <div className={styles.tCardBody}>
         <h3 className={styles.tCardTitle}>{e.name}</h3>
+        <RatingLine rating={e.rating} />
         <div className={styles.tCardMeta}>
           <div className={styles.metaRow}>
             <MdOutlineLocationOn className={styles.metaIcon} />
@@ -1029,7 +1032,7 @@ const ListingCard = ({
         <Avatar src={mediaUrl(l.seller?.avatar)} name={l.seller?.username}
                 className={styles.sellerAvatar} fill />
         <span className={styles.sellerHandle}>@{l.seller?.username}</span>
-        <span className={styles.sellerRating}><FaStar /> {Number(l.seller?.rating || 0).toFixed(1)}</span>
+        <RatingLine rating={l.rating} />
       </div>
     </div>
   </Link>;
@@ -1055,8 +1058,7 @@ const ProductCard = ({
         {p.sale_price && <span className={styles.priceStrike}>{p.price_vent_coins.toLocaleString()}</span>}
       </div>
       <div className={styles.productMeta}>
-        <span className={styles.metaPair}><FaStar /> {p.rating}</span>
-        <span className={styles.metaPair}>{p.review_count} {tt("ui.reviews.7b2c", "reviews")}</span>
+        <RatingLine rating={p.rating} />
       </div>
     </div>
   </Link>;
@@ -1112,7 +1114,7 @@ const MangaCard = ({
       <h3 className={styles.mangaTitle}>{tx(m.title)}</h3>
       <p className={styles.mangaGenres}>{(m.genres || []).join(', ')}</p>
       <div className={styles.mangaFooter}>
-        <span className={styles.metaPair}><FaStar /> {m.rating}</span>
+        <RatingLine rating={m.rating} />
         <span className={styles.metaPair}>{m.total_chapters} {tt("ui.chapters.1fb0", "chapters")}</span>
       </div>
     </div>

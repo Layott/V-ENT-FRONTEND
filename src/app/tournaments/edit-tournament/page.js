@@ -40,6 +40,7 @@ import { authHeader } from '@/lib/authHeader';
 import { placesText } from '@/lib/slots';
 import TournamentOptions from '@/components/create-tournament-component/format-participants/tournament-options/TournamentOptions';
 import Fold from '@/components/fold/Fold';
+import VenueShows from '@/components/venue-shows/VenueShows';
 // The wizard's own pieces, reused so a prize table, a sponsor row and the league
 // points are one component whether they are made or changed (inbox 665).
 import PrizeDistributionInside from '@/components/create-tournament-component/prize-distribution/prize-distribution-inside/PrizeDistributionInside';
@@ -111,6 +112,11 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
   // same short list both wizards and the event console fill their picker from,
   // and empty for most people, who then never see the field.
   const [myOrgs, setMyOrgs] = useState([]);
+  // The one it is under now, listed even when this person could not attach it.
+  const [currentOrg, setCurrentOrg] = useState(null);
+  // False for the organisation's tournaments people (inbox 645): they edit it,
+  // and the fee, the prizes and whose name it runs in stay the organiser's.
+  const [mayOwn, setMayOwn] = useState(true);
   const [current, setCurrent] = useState({ logo: '', banner: '', rules: '' });
   // Taking a picture or the rules file off again. A file field cannot be
   // emptied by sending nothing, so removal is its own flag.
@@ -160,17 +166,26 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
     setLoading(true);
     setError('');
     try {
-      const [res, fmt, orgs] = await Promise.all([
+      const [res, fmt, orgs, mine] = await Promise.all([
         fetch(`${API}/tournament/view-tournament/${ref}/`, {
           headers: token ? { Authorization: `Bearer ${token}` } : {},
         }),
         fetch(`${API}/tournament/formats/`).catch(() => null),
         token
-          ? fetch(`${API}/organization/mine/`, {
+          ? fetch(`${API}/organization/mine/?for=tournaments`, {
+              headers: { Authorization: `Bearer ${token}` },
+            }).catch(() => null)
+          : null,
+        token
+          ? fetch(`${API}/tournament/${ref}/access/`, {
               headers: { Authorization: `Bearer ${token}` },
             }).catch(() => null)
           : null,
       ]);
+      if (mine && mine.ok) {
+        const who = (await mine.json().catch(() => ({})))?.data;
+        setMayOwn(!(who?.role === 'org' && !who?.may_own));
+      }
       const body = await res.json().catch(() => ({}));
       if (fmt && fmt.ok) {
         const fb = await fmt.json().catch(() => ({}));
@@ -263,6 +278,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
         organization: t.organization?.id != null ? String(t.organization.id) : '',
         ...Object.fromEntries(SOCIALS.map(([k]) => [k, t[k] || ''])),
       };
+      setCurrentOrg(t.organization?.id != null ? t.organization : null);
       setOriginal(shaped);
       setForm(shaped);
       setOriginalOptions(t.options || {});
@@ -578,9 +594,11 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               {myOrgs.length > 0 && (
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.org', 'Run by')}</span>
-                  <select className={styles.input} value={form.organization}
+                  <select className={styles.input} value={form.organization} disabled={!mayOwn}
                           onChange={(e) => set('organization', e.target.value)}>
                     <option value="">{tt('tEdit.orgNone', 'Just me')}</option>
+                    {currentOrg && !myOrgs.some((org) => org.id === currentOrg.id)
+                      && <option value={currentOrg.id}>{currentOrg.name}</option>}
                     {myOrgs.map((org) => (
                       <option key={org.id} value={org.id}>{org.name}</option>
                     ))}
@@ -735,6 +753,12 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 </label>
               </div>
 
+              {/* A private one: which venues may still show it (inbox 651).
+                  On the saved value, which is what the server answers by. */}
+              {original?.tournament_visibility === 'private' && token && (
+                <VenueShows kind="tournament" recordRef={tournamentId} token={token} />
+              )}
+
               <div className={styles.pair}>
                 {/* A team size only where teams enter (inbox 588). */}
                 {takesTeams(form.tournament_access) && <label className={styles.field}>
@@ -851,7 +875,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
               <div className={styles.pair}>
                 <label className={styles.field}>
                   <span className={styles.label}>{tt('tEdit.entryFee', 'Entry')}</span>
-                  <select className={styles.input} value={form.entry_fee} disabled={held.finished}
+                  <select className={styles.input} value={form.entry_fee} disabled={held.finished || !mayOwn}
                           onChange={(e) => set('entry_fee', e.target.value)}>
                     {unchosen('entry_fee')}
                     <option value="Free">{tt('tEdit.entryFree', 'Free')}</option>
@@ -862,7 +886,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                   <label className={styles.field}>
                     <span className={styles.label}>{tt('tEdit.entryPrice', 'Entry fee in VENT COINS')}</span>
                     <input className={styles.input} type="number" min="0" value={form.entry_fee_price}
-                           disabled={held.finished}
+                           disabled={held.finished || !mayOwn}
                            onChange={onNumberTyped((v) => set('entry_fee_price', v))} />
                   </label>
                 )}
@@ -870,7 +894,10 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
 
               {/* The wizard's own prize step: type, currency, announced pool and
                   every place. Sent only once somebody touches it. */}
-              {extra && (
+              {!mayOwn && <p className={styles.hint}>
+                {tt('tEdit.moneyOrganiserOnly', 'Only the organiser can change the entry fee, the prizes and whose name this runs in.')}
+              </p>}
+              {extra && mayOwn && (
                 <div onInput={touch('prize')} onClick={touch('prize')}>
                   <PrizeDistributionInside key={`prize-${epoch}`}
                     formData={{
@@ -898,6 +925,7 @@ export const EditTournamentContent = ({ slug: slugFromPath }) => {
                 entry_fee: form.entry_fee === 'Paid' ? Number(form.entry_fee_price) || 0 : 0,
                 score_confirmation_mode: form.score_confirmation_mode,
                 refund_locked: held.refunds,
+                money_locked: !mayOwn,
                 max_number_of_participants: form.player_size,
                 team_size: form.team_size,
               }} live

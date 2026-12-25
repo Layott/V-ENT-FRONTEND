@@ -27,6 +27,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DateField from '@/components/date-field/DateField';
 import SponsorEditor from '@/components/sponsor-editor/SponsorEditor';
+import VenueShows from '@/components/venue-shows/VenueShows';
 import styles from './edit-event.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import EventConsoleTabs from '@/components/event-console-tabs/EventConsoleTabs';
@@ -543,6 +544,12 @@ export const EditEventContent = ({ slug: slugFromPath }) => {
                   </span>
                 </span>
               </label>
+
+              {/* Off the listing is an event's private: which venues may still
+                  show it (inbox 651). On the saved value. */}
+              {original && !original.is_listed && ref && token && (
+                <VenueShows kind="event" recordRef={ref} token={token} />
+              )}
 
               <label className={styles.checkRow}>
                 <input type="checkbox" checked={form.min_age >= 18}

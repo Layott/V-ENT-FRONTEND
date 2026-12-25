@@ -18,6 +18,7 @@ import Link from 'next/link';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
 import Sidebar from '@/components/sidebar/Sidebar';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -383,6 +384,8 @@ const PremiumClient = () => {
           </>
         )}
       </section>
+
+      <ReviewsSection kind="plan" refId="premium" />
     </>,
   );
 };

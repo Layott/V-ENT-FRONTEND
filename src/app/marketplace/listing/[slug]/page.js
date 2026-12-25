@@ -6,6 +6,7 @@ import { absolute, breadcrumbLd, buildMetadata, clamp, fetchForMetadata, current
 import ListingClient from './ListingClient';
 import { recordCopy } from '@/lib/seoRecordCopy';
 import { toSlugAddress } from '@/lib/slugAddress';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 
 // `/marketplace/listing/league-coaching-plat-and-below`.
 //
@@ -81,12 +82,15 @@ const ListingPage = async props => {
   // words the route gives a search result, under the record's own h1.
   const described = await generateMetadata(props);
 
+  const reviews = listing
+    ? await fetchForMetadata(reviewsPath('listing', listing.slug || slug)) : null;
+
   return (
     <>
       {listing && (
         <JsonLd
           data={[
-            {
+            withReviews({
               '@context': 'https://schema.org',
               // A service listing is a Service; everything else is a Product.
               // Saying Product about an hour of coaching is the kind of wrong
@@ -104,12 +108,7 @@ const ListingPage = async props => {
                   ? 'https://schema.org/InStock'
                   : 'https://schema.org/OutOfStock',
               } : undefined,
-              aggregateRating: listing.seller_record?.rating ? {
-                '@type': 'AggregateRating',
-                ratingValue: listing.seller_record.rating,
-                reviewCount: listing.seller_record.reviews,
-              } : undefined,
-            },
+            }, reviews),
             breadcrumbLd([
               { name: 'Home', path: '/' },
               { name: 'Vermillion City', path: '/marketplace' },

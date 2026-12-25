@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { FaStar } from 'react-icons/fa';
+import RatingLine from '@/components/reviews/RatingLine';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -183,11 +183,7 @@ const MyList = () => {
                 <p className={styles.itemMeta}>
                   {fill(tt('anime.chapterCount', '{n} chapters'), { n: s.chapters })}
                 </p>
-                {s.rating != null && (
-                  <p className={styles.itemRating}>
-                    <FaStar /> {s.rating}
-                  </p>
-                )}
+                <RatingLine rating={s.rating} />
               </div>
             </div>
           ))}

@@ -16,6 +16,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { returnReference } from '@/lib/payReturn';
 import BackLink from '@/components/back-link/BackLink';
+import RatingLine from '@/components/reviews/RatingLine';
 import Link from 'next/link';
 
 // Thin wrapper: loads the real tournament (real entry_fee_price + prize_pool)
@@ -93,6 +94,8 @@ const RegisterTournamentContent = ({
 
         <div className={styles.rightPaneContainer}>
           <BackLink href="/tournaments">{tt('back.toTournaments', 'Back to tournaments')}</BackLink>
+          <RatingLine rating={tournament?.rating}
+            href={`/tournaments/${tournament?.slug}#reviews`} />
           <h1 className={styles.srOnlyTitle}>
             {tournament?.tournament_title
               ? tt("registerTournament.titleNamed", "Register for {name}")

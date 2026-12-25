@@ -141,6 +141,13 @@ export default function TopBox({ tournament, tournamentRef, token, onOpenMatch, 
       break;
     case 'play':
       tone = styles.now;
+      // A half-time score never ends a match, so the match still reads as played.
+      if (state.action?.action === 'confirm_score') {
+        title = fill(tt('topbox.halfConfirm', '{name} sent the half-time score. Is it right?'), { name: opponent });
+        detail = tt('topbox.halfConfirmDetail', 'Confirm it, or say what is wrong.');
+        action = open(tt('topbox.halfCheck', 'Check the half-time score'));
+        break;
+      }
       title = fill(tt('topbox.play', 'Your match: you play {name}'), { name: opponent });
       detail = [
         match.scheduled_at ? formatWithZone(match.scheduled_at) : null,

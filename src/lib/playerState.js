@@ -37,7 +37,8 @@ export function placeOf(standings, regId) {
 }
 
 /** The result still waiting to be confirmed, from the match record. */
-export const waitingReport = match => (match?.score_submissions || []).find(s => !s.confirmed) || null;
+export const waitingReport = match => (match?.score_submissions || [])
+  .find(s => !s.confirmed && s.period !== 'half') || null;
 
 /**
  * Who sent the result that is waiting, from the match record and never from

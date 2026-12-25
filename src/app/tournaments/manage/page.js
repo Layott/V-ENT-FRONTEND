@@ -377,8 +377,14 @@ const ManageContent = ({ slug }) => {
     || (tournament?.stages || []).some(s => formatKey(s.format) === 'battle_royale');
   // Over: nobody is invited or reminded any more.
   const over = tournament?.status === 'completed' || tournament?.status === 'cancelled';
-  const visibleTabs = (runsIt ? TABS.map(t => t.id)
+  // Running it: the organiser, an admin, or the organisation's tournaments
+  // people (inbox 645). Its money, cancel and helpers stay the organiser's and
+  // an admin's (`may_own`).
+  const runsAll = runsIt || access?.can_manage === true;
+  const mayOwn = runsIt || access?.may_own === true;
+  const visibleTabs = (runsAll ? TABS.map(t => t.id)
     : tabsFor(access, { battleRoyale, lineups: tournament?.lineups !== 'off' }))
+    .filter(t => t !== 'money' || mayOwn)
     .filter(t => !(over && (t === 'invitations' || t === 'reminders')))
     // Over and it never used lineups: there is nothing to pick or to set.
     .filter(t => !(over && t === 'lineup' && tournament?.lineups === 'off'));
@@ -594,7 +600,7 @@ const ManageContent = ({ slug }) => {
               </Link>
               {/* Every detail chosen at creation, editable again (inbox 665):
                   name, dates, rules, location, pictures, prizes, sponsors. */}
-              {runsIt && <Link href={`/tournaments/${tournament.slug || tournament.tournament_id}/edit`} className={styles.outlineBtn}>
+              {runsAll && <Link href={`/tournaments/${tournament.slug || tournament.tournament_id}/edit`} className={styles.outlineBtn}>
                 <LuPencil aria-hidden="true" /> {tt('manage.editDetails', 'Edit details')}
               </Link>}
               {ownsIt && <button type="button" className={styles.outlineBtn} disabled={copying} onClick={duplicate}>
@@ -638,7 +644,7 @@ const ManageContent = ({ slug }) => {
               the server sends each helper the kinds their permissions reach. */}
           {decided && (runsIt || helps) && over && <EndBox
             tournament={tournament} participants={participants} tournamentRef={reference} token={token}
-            canPrize={Boolean(access?.can_manage)} canCorrect={holds('report') && !battleRoyale} showToast={showToast} onOpenTab={openTab}
+            canPrize={mayOwn} canCorrect={holds('report') && !battleRoyale} showToast={showToast} onOpenTab={openTab}
             onChanged={() => load({ quiet: true })} />}
           {reopened && <p className={blueprintStyles.note} role="status">
               {battleRoyale
@@ -666,10 +672,11 @@ const ManageContent = ({ slug }) => {
           <div className={styles.tabBody}>
             {/* Read again when the tournament moves on: it keeps its own copy. */}
             {shown === 'actions' && <ActionsPanel key={tournament.status} slug={slug} embedded onChanged={() => load({ quiet: true })}
-                onOpenTab={openTab} drawn={drawn} battleRoyale={battleRoyale} cancelRefusal={access?.cancel_refusal || null}>
+                onOpenTab={openTab} drawn={drawn} battleRoyale={battleRoyale} cancelRefusal={access?.cancel_refusal || null}
+                mayOwn={mayOwn}>
               {/* Who helps run it, and with what (P7). The organiser's alone:
                   a helper never adds or changes another. */}
-              {access?.can_manage && (
+              {access?.may_own && (
                 <StaffPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} />
               )}
               {/* Repeats (inbox 665): the same blueprint the create wizard makes. */}
@@ -771,7 +778,7 @@ const ManageContent = ({ slug }) => {
               {/* Where a one-format bracket is made, and nowhere else. */}
               {boxState && holds('place') && (
                 <DrawBox tournament={tournament} participants={participants} tournamentRef={reference}
-                         token={token} isDraft={boxState === 'draft'} canEdit={runsIt}
+                         token={token} isDraft={boxState === 'draft'} canEdit={runsAll}
                          onDrawn={() => load({ quiet: true })} />
               )}
               {/* What shape the whole thing is, above the bracket it produces:
@@ -838,7 +845,7 @@ const ManageContent = ({ slug }) => {
               )}
             </>}
             {shown === 'money' && (
-              access?.can_manage
+              mayOwn
                 ? <MoneyPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} />
                 : <p className={styles.panelSub}>{tt('money.organiserOnly', 'Only the organiser can see the money on this tournament.')}</p>
             )}

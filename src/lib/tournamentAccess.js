@@ -3,8 +3,9 @@
  *
  * Design section 16, P7: "granular roles (structure, report, place entrants,
  * standings, caster)". The server answers `/tournament/<ref>/access/` with
- * `can_manage` (the organiser or an admin) and `permissions`, the parts of the
- * tournament this viewer runs. This file is the one place those become tabs,
+ * `can_manage` (the organiser, an admin, or the organisation's tournaments
+ * people), `may_own` (the money, cancel and helpers: organiser or admin only)
+ * and `permissions`, the parts of the tournament this viewer runs. This file is the one place those become tabs,
  * so a helper is never shown a tab whose doors refuse them, and the console
  * never opens on a tab they cannot use.
  */
@@ -37,7 +38,7 @@ const BATTLE_ROYALE_NEEDS = ['structure', 'place'];
 
 /**
  * Whether the viewer described by `access` may do `permission` here. 'manage'
- * is the organiser's own work; the organiser and an admin hold everything.
+ * is running the whole tournament; whoever `can_manage` holds everything here.
  */
 export function can(access, permission) {
   if (!access) return false;
@@ -53,7 +54,9 @@ export function can(access, permission) {
  */
 export function tabsFor(access, { battleRoyale = false, lineups = true } = {}) {
   if (!access) return [];
-  if (access.can_manage === true) return [...CONSOLE_TABS];
+  // Running it is not owning it: the Money tab is the organiser's (and an
+  // admin's), never an organisation area holder's (inbox 645).
+  if (access.can_manage === true) return CONSOLE_TABS.filter((tab) => tab !== 'money' || access.may_own === true);
   return CONSOLE_TABS.filter((tab) => {
     if (tab === 'lineup') return lineups && access.is_entrant === true;
     // Anyone on the staff may take player pictures (inbox 660).

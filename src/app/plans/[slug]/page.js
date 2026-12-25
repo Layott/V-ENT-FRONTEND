@@ -2,7 +2,8 @@ import { Suspense } from 'react';
 import { redirect } from 'next/navigation';
 import ServedSummary from '@/components/seo/ServedSummary';
 import JsonLd from '@/components/seo/JsonLd';
-import { SITE, absolute, breadcrumbLd, buildMetadata, clamp, currentLocale, fetchRecordForMetadata, unavailableMetadata, missingMetadata } from '@/lib/seo';
+import { SITE, absolute, breadcrumbLd, buildMetadata, clamp, currentLocale, fetchRecordForMetadata, unavailableMetadata, missingMetadata, fetchForMetadata } from '@/lib/seo';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 import PlanPageClient from './PlanPageClient';
 import { recordCopy } from '@/lib/seoRecordCopy';
 import { toSlugAddress } from '@/lib/slugAddress';
@@ -119,11 +120,14 @@ const PlanBySlug = async props => {
   // words the route gives a search result, under the record's own h1.
   const described = await generateMetadata(props);
 
+  const reviews = plan && !plan.__failed
+    ? await fetchForMetadata(reviewsPath('membership', plan.slug || slug)) : null;
+
   return (
     <>
       <JsonLd
         data={[
-          planLd(plan, path),
+          withReviews(planLd(plan, path), reviews),
           breadcrumbLd([
             { name: 'Home', path: '/' },
             ...(plan?.seller?.org_slug

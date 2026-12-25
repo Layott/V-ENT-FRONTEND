@@ -16,7 +16,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { FaStar } from 'react-icons/fa';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
 import { useSession } from 'next-auth/react';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
@@ -271,24 +272,8 @@ export default function ListingClient({ slug }) {
                   </section>
                 )}
 
-                {(listing.reviews || []).length > 0 && (
-                  <section className={styles.section}>
-                    <h2 className={styles.sectionTitle}>
-                      {tt('mk.reviews', 'What buyers said')}
-                    </h2>
-                    {listing.reviews.map((r, i) => (
-                      <div key={i} className={styles.review}>
-                        <div className={styles.reviewHead}>
-                          <UserChip user={r.by} size={24} nameClassName={styles.reviewAuthor} />
-                          <span className={styles.reviewStars}>
-                            <FaStar aria-hidden="true" /> {r.rating}
-                          </span>
-                        </div>
-                        {r.body && <p className={styles.reviewBody}>{r.body}</p>}
-                      </div>
-                    ))}
-                  </section>
-                )}
+                <ReviewsSection kind="listing" refId={listing.slug || slug}
+                  title={tt('mk.reviews', 'What buyers said')} />
               </div>
 
               <aside className={styles.rail}>
@@ -353,11 +338,8 @@ export default function ListingClient({ slug }) {
                       {fill(tt('mk.sales', '{n} sales'),
                             { n: listing.seller_record?.sales ?? 0 })}
                     </span>
-                    {listing.seller_record?.rating && (
-                      <span className={styles.sellerRating}>
-                        <FaStar aria-hidden="true" /> {listing.seller_record.rating}
-                      </span>
-                    )}
+                    <RatingLine rating={{ average: listing.seller_record?.rating,
+                      count: listing.seller_record?.reviews }} />
                   </div>
                   <Link href={`/marketplace/seller/${listing.seller?.username}`}
                         className={styles.sellerVisitBtn}>

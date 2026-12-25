@@ -1,5 +1,6 @@
 import JsonLd from '@/components/seo/JsonLd';
-import { SITE, absolute, breadcrumbLd, buildMetadata, clamp, currentLocale, fetchRecordForMetadata, unavailableMetadata, missingMetadata } from '@/lib/seo';
+import { SITE, absolute, breadcrumbLd, buildMetadata, clamp, currentLocale, fetchRecordForMetadata, unavailableMetadata, missingMetadata, fetchForMetadata } from '@/lib/seo';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 import SeriesClient from './SeriesClient';
 import { recordCopy } from '@/lib/seoRecordCopy';
 
@@ -59,15 +60,6 @@ const comicLd = (series, path) => {
       : undefined,
     numberOfEpisodes: series.chapters || undefined,
     genre: (series.genres || []).length ? series.genres : undefined,
-    aggregateRating: series.rating
-      ? {
-        '@type': 'AggregateRating',
-        ratingValue: series.rating,
-        ratingCount: series.ratings,
-        bestRating: 5,
-        worstRating: 1,
-      }
-      : undefined,
   };
 };
 
@@ -77,9 +69,12 @@ const SeriesPage = async props => {
   const series = await load(slug);
   const path = `/anime/manga/${series?.slug || slug}`;
 
+  const reviews = series
+    ? await fetchForMetadata(reviewsPath('series', series.slug || slug)) : null;
+
   return (
     <>
-      <JsonLd data={comicLd(series, path)} />
+      <JsonLd data={withReviews(comicLd(series, path), reviews)} />
       <JsonLd data={breadcrumbLd([
         { name: 'V-ENT', path: '/' },
         { name: 'Anime', path: '/anime' },

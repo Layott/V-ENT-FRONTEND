@@ -1,5 +1,7 @@
 'use client';
 
+import RatingLine from '@/components/reviews/RatingLine';
+
 import { appLocale } from '@/lib/appLocale';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { apiMessage } from '@/lib/apiMessage';
@@ -336,6 +338,7 @@ const VendorShopContent = ({
                         {v.logo ? <Image src={mediaUrl(v.logo)} alt={v.name} width={44} height={44} className={styles.vendorLogo} unoptimized /> : <div className={styles.vendorLogoPlaceholder}><FaStore /></div>}
                         <div>
                           <p className={styles.vendorName}>{v.name}</p>
+                          <RatingLine rating={v.rating} />
                           <p className={styles.vendorMeta}>
                             {v.category} {tt("ui.booth.9c19", "• Stall")} {v.booth || v.booth_number}
                           </p>

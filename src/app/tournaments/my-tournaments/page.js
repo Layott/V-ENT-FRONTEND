@@ -19,6 +19,7 @@ import { draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './my-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { tournamentStatusLabel } from '@/lib/tournamentStatus';
+import WaitingReviews from '@/components/reviews/WaitingReviews';
 import { useTx } from '@/i18n/LanguageProvider';
 import { slotsText } from '@/lib/slots';
 import { plural } from '@/lib/plural';
@@ -221,6 +222,9 @@ const MyTournaments = () => {
     if (tab === 'completed') return tournaments.filter(t => COMPLETED_STATUSES.includes(tournamentStatus(t)));
     return [];
   }, [tab, tournaments]);
+  // Drafts of an organisation this person runs tournaments for (inbox 645).
+  // Their own drafts come from the drafts list, which the wizard resumes.
+  const orgDrafts = useMemo(() => tournaments.filter(t => t?.role === 'org' && t?.is_draft), [tournaments]);
   const activeCount = useMemo(() => tournaments.filter(t => ACTIVE_STATUSES.includes(tournamentStatus(t))).length, [tournaments]);
   const completedCount = useMemo(() => tournaments.filter(t => COMPLETED_STATUSES.includes(tournamentStatus(t))).length, [tournaments]);
   return <div className={styles.pageContainer}>
@@ -241,6 +245,8 @@ const MyTournaments = () => {
               <button className={`${styles.btn} redBTN`}><LuPlus /> {tt("ui.create.tournament.4440", "Create Tournament")}</button>
             </Link>
           </div>
+
+          <WaitingReviews />
 
           {unfinished.length > 0 && <section className={styles.unfinished} aria-labelledby="unfinished-registrations">
               <h2 id="unfinished-registrations" className={styles.unfinishedTitle}>
@@ -298,7 +304,7 @@ const MyTournaments = () => {
                     beside the word (audit 557, M6). */}
                 {t.id !== 'blueprints' && <span className={styles.tabCount}>
                   {t.id === 'active' && activeCount}
-                  {t.id === 'drafts' && drafts.length}
+                  {t.id === 'drafts' && drafts.length + orgDrafts.length}
                   {t.id === 'completed' && completedCount}
                 </span>}
               </button>)}
@@ -310,7 +316,8 @@ const MyTournaments = () => {
               reload (walk, 17 October 2026). */}
           {tab === 'blueprints' ? <BlueprintsPanel token={token} onEditionMade={handleRetry}
               sources={[...tournaments, ...drafts]
-                .filter(t => t && t.slug)
+                // A blueprint copies a tournament its owner made.
+                .filter(t => t && t.slug && t.role !== 'org')
                 .map(t => ({ slug: t.slug, title: t.name || t.tournament_title || t.title || t.slug }))} />
             : loading ? <div className={styles.tournamentList} aria-hidden="true">
               {Array.from({
@@ -321,13 +328,35 @@ const MyTournaments = () => {
               <p className={styles.inlineErrorTitle}>{tt("ui.couldn't.load.tournaments.78d7", "Couldn't load your tournaments")}</p>
               <p className={styles.inlineErrorSub}>{tx("We could not load your tournaments just now.")}</p>
               <button className={`${styles.btn} quietBTN`} onClick={handleRetry}><LuRotateCw aria-hidden="true" /> {tt("ui.retry.9f5c", "Retry")}</button>
-            </div> : tab === 'drafts' ? drafts.length === 0 ? <div className={styles.emptyState}>
+            </div> : tab === 'drafts' ? drafts.length + orgDrafts.length === 0 ? <div className={styles.emptyState}>
                 <LuTrophy className={styles.emptyIcon} />
                 <p className={styles.emptyTitle}>{tt("ui.no.drafts.d770", "No drafts")}</p>
                 <Link href="/tournaments/create-tournament" className={`${styles.btn} redBTN`}>
                   <LuPlus aria-hidden="true" /> {tt("ui.create.tournament.4440", "Create Tournament")}
                 </Link>
               </div> : <div className={styles.tournamentList}>
+                {orgDrafts.map(t => <div key={t.id} className={styles.tournamentRow}>
+                    <div className={styles.tournamentInfo}>
+                      <div className={styles.titleLine}>
+                        <p className={styles.tournamentName}>{draftTitle(t)}</p>
+                        <span className={`${styles.statusBadge} ${styles.status_draft}`}>{tt("ui.draft.6a38", "DRAFT")}</span>
+                        <span className={styles.roleTag}>{tt('myEvents.youHelpRun', 'You help run this')}</span>
+                      </div>
+                      <p className={styles.tournamentMeta}>
+                        <span>{t.organization}</span>
+                        <span>·</span>
+                        <span>{t.game || '-'}</span>
+                      </p>
+                    </div>
+                    <div className={styles.rowActions}>
+                      <Link href={`/tournaments/${t.slug}/edit`} className={styles.actionBtn}>
+                        <LuPencil aria-hidden="true" /> {tt('tEdit.edit', 'Edit')}
+                      </Link>
+                      <Link href={`/tournaments/${t.slug}/manage`} className={styles.actionBtn}>
+                        <LuSettings aria-hidden="true" /> {tt("ui.manage.bf58", "Manage")}
+                      </Link>
+                    </div>
+                  </div>)}
                 {drafts.map(d => <div key={d.id} className={styles.tournamentRow}>
                     <div className={styles.tournamentInfo}>
                       <div className={styles.titleLine}>
@@ -391,6 +420,7 @@ const MyTournaments = () => {
                         <span className={`${styles.statusBadge} ${badgeClass}`}>
                           {status === 'in_progress' || status === 'live' || status === 'ongoing' ? <LuRadio /> : null} {statusLabel}
                         </span>
+                        {t?.role === 'org' && <span className={styles.roleTag}>{tt('myEvents.youHelpRun', 'You help run this')}</span>}
                         {t?.reg_count != null && <span className={styles.regBadge}><LuUsers /> {t.reg_count} {tt("ui.registered.6248", "registered")}</span>}
                         {disputeCount > 0 && <span className={styles.disputeBadge}><LuTriangleAlert /> {plural(tt, disputeCount, 'count.disputeOne', '{n} dispute', 'count.dispute', '{n} disputes')}</span>}
                       </div>
@@ -402,6 +432,10 @@ const MyTournaments = () => {
                         <span><LuUsers /> {slotsText(tt, current, t?.max_participants)}</span>
                         <span>·</span>
                         <span><LuTrophy /> {prizeText(t)}</span>
+                        {t?.organization && <>
+                          <span>·</span>
+                          <span>{t.organization}</span>
+                        </>}
                       </p>
                     </div>
                     {/* View and Manage on the row; Edit, Duplicate and Delete in
@@ -422,13 +456,15 @@ const MyTournaments = () => {
                         : <Link href={`/tournaments/${t?.slug || t?.id || ''}/edit`} className={styles.actionBtn}>
                             <LuPencil aria-hidden="true" /> {tt('tEdit.edit', 'Edit')}
                           </Link>}
-                      <RowMenu label={tt('myTournaments.moreFor', 'More for {name}').replace('{name}', name)}>
+                      {(t?.role !== 'org' || status !== 'completed') && <RowMenu label={tt('myTournaments.moreFor', 'More for {name}').replace('{name}', name)}>
                         {/* Edit was reachable from nowhere at all once, which is
                             the same as a tournament being uneditable. */}
                         {status !== 'completed' && <button type="button" role="menuitem" onClick={() => router.push(`/tournaments/${t?.slug || t?.id || ''}/edit`)}>
                             {tt('tEdit.edit', 'Edit')}
                           </button>}
                         {/* A new draft set up the same way (inbox 446). */}
+                        {/* Copying and deleting are the organiser's alone. */}
+                        {t?.role !== 'org' && <>
                         <button type="button" role="menuitem"
                                 disabled={copyingId === (t?.id ?? (t?.slug || t?.id))}
                                 onClick={() => duplicate(t)}>
@@ -438,7 +474,8 @@ const MyTournaments = () => {
                         <button type="button" role="menuitem" data-danger="" onClick={() => setAskDelete(t?.id ?? t?.slug)}>
                           {tt('del.delete', 'Delete')}
                         </button>
-                      </RowMenu>
+                        </>}
+                      </RowMenu>}
                     </div>
                     {/* Deleting a published tournament, which nothing on the
                         platform could do: the only path was the draft one,

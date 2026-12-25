@@ -22,7 +22,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { FaStar } from 'react-icons/fa';
+import RatingLine from '@/components/reviews/RatingLine';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -265,10 +265,9 @@ export const SeriesCard = ({ series, tt }) => (
     <div className={styles.mangaBody}>
       <p className={styles.mangaTitle}>{series.title}</p>
       <div className={styles.mangaMeta}>
-        {series.rating != null ? (
+        {series.rating?.count > 0 ? (
           <>
-            <FaStar className={styles.starIcon} />
-            <span>{series.rating}</span>
+            <RatingLine rating={series.rating} />
             <span className={styles.dot} />
           </>
         ) : null}

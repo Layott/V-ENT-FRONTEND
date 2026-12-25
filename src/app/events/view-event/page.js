@@ -71,6 +71,9 @@ import { eventTypeLabel } from '@/lib/labels';
 import { plural } from '@/lib/plural';
 import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
+import { keepRating } from '@/lib/reviews';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const TABS = [{
   id: 'overview',
@@ -1589,6 +1592,9 @@ export const ViewEventContent = ({
                 </aside>
               </div>}
 
+            {activeTab === 'overview' && <ReviewsSection kind="event" refId={event.slug || id}
+              onSummary={keepRating(setEvent)} />}
+
             {/* SCHEDULE - real sessions, or nothing at all */}
             {activeTab === 'schedule' && <div className={styles.scheduleTab}>
                 <h2 className={styles.sectionTitle}>{tt("ui.event.schedule.1878", "Event schedule")}</h2>
@@ -1617,6 +1623,10 @@ export const ViewEventContent = ({
                 <div className={styles.ticketHeaderRow}>
                   <div>
                     <h2 className={styles.sectionTitle}>{tt("ui.buy.tickets.029a", "Buy tickets")}</h2>
+                    <RatingLine rating={event.rating} onPress={() => {
+                      openTab('overview');
+                      setTimeout(() => document.getElementById('reviews')?.scrollIntoView(), 400);
+                    }} />
                     {/* Said here, beside the prices, and not only in the panel.
                         Somebody deciding between two tiers is deciding on the
                         number they can see, and finding out about a fee after

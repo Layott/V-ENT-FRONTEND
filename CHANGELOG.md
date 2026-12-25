@@ -7,6 +7,11 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 ### Added
 - Event tickets can be priced in pounds and other currencies: create, edit, event page, checkout, tickets and console.
 - A helper finds the way into the console, the door list and the scanner from the event page.
+- Reviews on events, tournaments, stalls, products, marketplace listings, series, memberships and Premium, by people who used the thing, with the rating on cards and at checkout.
+- "Waiting for your review" on My tickets, My tournaments and your own profile.
+- Tournaments your organisation runs are in "My tournaments", with the console open to whoever holds its tournaments area.
+- Football half-time scores in the match room, Match Control and the bracket.
+- "Venues that may show this" on the edit page of a private tournament or an unlisted event.
 
 ### Changed
 - One sign-in screen for signing in and creating an account: Google first, email behind one button, the way you used last marked.

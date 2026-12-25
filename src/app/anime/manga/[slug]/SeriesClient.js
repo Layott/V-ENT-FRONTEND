@@ -12,7 +12,9 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { FaStar } from 'react-icons/fa';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
+import { keepRating } from '@/lib/reviews';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -202,8 +204,8 @@ const SeriesClient = ({ slug }) => {
             </span>
             <span className={styles.statItem}>
               <span className={styles.statLabel}>{tt('anime.rating', 'Rating')}</span>
-              {series.rating != null
-                ? <><FaStar className={styles.starIcon} />{series.rating}</>
+              {series.rating?.count > 0
+                ? <RatingLine rating={series.rating} href="#reviews" />
                 : tt('anime.unrated', 'Not rated yet')}
             </span>
             <span className={styles.statItem}>
@@ -211,19 +213,6 @@ const SeriesClient = ({ slug }) => {
               {priceLine(tt, series)}
             </span>
           </div>
-
-          {viewer.signedIn && !series.mine && (
-            <div className={styles.tagRow}>
-              {[1, 2, 3, 4, 5].map(n => (
-                <button key={n} type="button" className={styles.tag} disabled={busy}
-                        aria-pressed={series.my_rating === n}
-                        onClick={() => act(`/series/${series.slug}/rate/`,
-                          { stars: n }, tt('anime.rated', 'Rated.'))}>
-                  {fill(tt('anime.stars', '{n} stars'), { n })}
-                </button>
-              ))}
-            </div>
-          )}
 
           {series.genres?.length > 0 && (
             <div className={styles.tagRow}>
@@ -281,6 +270,9 @@ const SeriesClient = ({ slug }) => {
               </div>
             )}
           </div>
+
+          <ReviewsSection kind="series" refId={series.slug}
+            onSummary={keepRating(setSeries)} />
         </div>
       </div>
     </>

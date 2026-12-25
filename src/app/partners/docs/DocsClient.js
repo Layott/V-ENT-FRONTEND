@@ -292,9 +292,21 @@ export default function DocsClient({ index, sso }) {
           <div className={styles.defRow}>
             <dt className={styles.defKey}>{t('docs.readPrivateK', 'Only public records')}</dt>
             <dd className={styles.defVal}>
-              {t('docs.readPrivateV',
-                'Drafts, private tournaments and anything belonging to a suspended '
-                + 'account are never returned, and no scope opens them.')}
+              {t('docs.readPrivateV2',
+                'Drafts and anything belonging to a suspended account are never '
+                + 'returned, and no scope opens them. A private tournament or an '
+                + 'unlisted event is returned only to a venue its organiser has allowed.')}
+            </dd>
+          </div>
+          <div className={styles.defRow}>
+            <dt className={styles.defKey}>{t('docs.showsK', 'Private ones at your venue')}</dt>
+            <dd className={styles.defVal}>
+              {t('docs.showsV',
+                'The organiser picks your venue on their side. While the permission is '
+                + 'live, the reads answer for that one record to your keys, with the same '
+                + 'fields as a public one plus show_on: screens means the screens at your '
+                + 'venue only, site means those screens and your website. Once it is taken '
+                + 'back the next read answers 404, so stop showing it and keep no copy.')}
             </dd>
           </div>
         </dl>

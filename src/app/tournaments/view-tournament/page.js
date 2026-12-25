@@ -53,6 +53,8 @@ import { ENTRY_ENDED, entryStatusLabel } from '@/lib/labels';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { prizeText, prizeRowText, prizeOf, coinText, formatPrizeMoney } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import { keepRating } from '@/lib/reviews';
 import ResumeCard from '@/components/registration-draft/ResumeCard';
 import { readDraft } from '@/lib/registrationDraft';
 import { authHeader } from '@/lib/authHeader';
@@ -373,6 +375,9 @@ export const ViewTournamentContent = ({
     || (creatorName && session?.user?.username
       && String(creatorName) === String(session.user.username))
   );
+  // Runs it through the organisation: everything the organiser's screen offers
+  // but its money (inbox 645), and they may still enter it themselves.
+  const runsForOrg = !isOrganizer && consoleAccess?.role === 'org';
   const isHelper = !isOrganizer && !!consoleAccess && (
     consoleAccess.can_manage === true
     || (Array.isArray(consoleAccess.permissions) && consoleAccess.permissions.length > 0));
@@ -523,7 +528,7 @@ export const ViewTournamentContent = ({
                       screenshot into a WhatsApp group, and neither of those
                       carries a clipboard, so it shows the QR too. */}
                   <ShareCard
-                    shorten={isOrganizer ? shortenTournamentLink : null}
+                    shorten={isOrganizer || runsForOrg ? shortenTournamentLink : null}
                     url={linkTo.tournament(tournament)}
                     title={tournament?.name || tournament?.tournament_title}
                     text={tt('share.tournamentText', 'Brackets and entry for {name} on V-ENT.')
@@ -551,9 +556,12 @@ export const ViewTournamentContent = ({
                       ? tt('lineup.seeMine', 'See the lineup you handed in')
                       : tt('lineup.buildMine', 'Build your lineup for this tournament')}
                   </Link>}
+                  {runsForOrg && <Link href={`/tournaments/${id}/manage`}>
+                      <button className={`${styles.primaryBtn} quietBTN`}>{tt("ui.manage.bf58", "Manage")}</button>
+                    </Link>}
                   {isOrganizer ? <Link href={`/tournaments/${id}/manage`}>
                       <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.manage.bf58", "Manage")}</button>
-                    </Link> : isHelper ? <Link href={`/tournaments/${id}/manage`}>
+                    </Link> : isHelper && !runsForOrg ? <Link href={`/tournaments/${id}/manage`}>
                       <button className={`${styles.primaryBtn} redBTN`}>{tt("helper.openConsole", "Help run this tournament")}</button>
                     </Link> : blocked
                     // The API refuses, so say why instead of offering a
@@ -598,7 +606,7 @@ export const ViewTournamentContent = ({
 
           {/* Check-in. Renders only when this tournament uses one and the
               viewer is either an entrant or the organiser. */}
-          {(isOrganizer || (!removed && !ended)) && <CheckInStrip tournamentId={tournament.tournament_id || tournament.id || id} session={session} isOrganizer={isOrganizer}
+          {(isOrganizer || runsForOrg || (!removed && !ended)) && <CheckInStrip tournamentId={tournament.tournament_id || tournament.id || id} session={session} isOrganizer={isOrganizer || runsForOrg}
                         status={tournament.status} />}
 
           {/* Parent event. Only rendered when this tournament runs inside one. */}
@@ -692,6 +700,8 @@ export const ViewTournamentContent = ({
             {tab === 'overview' && <OverviewPanel tournament={tournament} token={token}
               isOrganizer={isOrganizer} isHelper={isHelper} tournamentRef={id}
               entrant={!removed && !!(tournament.is_registered || entry)} closed={registrationClosed || !!ended} />}
+            {tab === 'overview' && <ReviewsSection kind="tournament" refId={tournament.slug || id}
+              onSummary={keepRating(setTournament)} />}
             {tab === 'rules' && <RulesPanel tournament={tournament} />}
             {tab === 'bracket' && <BracketPanel tournamentId={id}
               /* The fixtures endpoint takes the numeric id, not the slug, and
