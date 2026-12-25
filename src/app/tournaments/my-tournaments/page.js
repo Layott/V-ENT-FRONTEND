@@ -14,6 +14,7 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DeleteControl from '@/components/delete-control/DeleteControl';
 import RowMenu from '@/components/admin/RowMenu';
 import { ventFetch, API, tokenFrom, toTournamentArray, tournamentStatus, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './my-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { tournamentStatusLabel } from '@/lib/tournamentStatus';
@@ -80,11 +81,6 @@ const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
   year: 'numeric'
 }) : '-';
 const draftTitle = d => d?.title || d?.name || d?.tournament_title || 'Untitled draft';
-const draftUpdated = d => d?.updated_at || d?.last_edited || d?.modified_at || d?.created_at || null;
-const draftProgress = d => {
-  const n = Number(d?.progress ?? d?.completion_percent ?? 0);
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
-};
 const MyTournaments = () => {
   const tx = useTx();
   const tt = useT();
@@ -268,6 +264,7 @@ const MyTournaments = () => {
                       <div className={styles.titleLine}>
                         <p className={styles.tournamentName}>{name}</p>
                         <span className={styles.roleTag}>{tt('helping.roleTag', 'Helper')}</span>
+                        {t?.status === 'draft' && <span className={styles.roleTag}>{tt('helping.draftTag', 'Not published yet')}</span>}
                       </div>
                       <p className={styles.tournamentMeta}>
                         <span>{t?.game || '-'}</span>
@@ -280,9 +277,9 @@ const MyTournaments = () => {
                       </p>
                     </div>
                     <div className={styles.rowActions}>
-                      <Link href={`/tournaments/${ref}`} className={styles.actionBtn}>
+                      {t?.status !== 'draft' && <Link href={`/tournaments/${ref}`} className={styles.actionBtn}>
                         <LuEye aria-hidden="true" /> {tt('myTournaments.view', 'View')}
-                      </Link>
+                      </Link>}
                       <Link href={`/tournaments/${ref}/manage`} className={styles.actionBtn}>
                         <LuSettings aria-hidden="true" /> {tt('helper.openConsole', 'Help run this tournament')}
                       </Link>
@@ -339,9 +336,7 @@ const MyTournaments = () => {
                       <p className={styles.tournamentMeta}>
                         <span>{d.game || '-'}</span>
                         <span>·</span>
-                        <span>{tt("ui.last.edit.06e6", "Last edit")} {formatDate(draftUpdated(d))}</span>
-                        <span>·</span>
-                        <span>{draftProgress(d)}{tt("ui.complete.dfdc", "% complete")}</span>
+                        <span>{draftNeedsLine(d, tt)}</span>
                       </p>
                     </div>
                     <div className={styles.rowActions}>
@@ -382,7 +377,7 @@ const MyTournaments = () => {
             const status = tournamentStatus(t);
             // Published reads as upcoming here, as it always did; the words come
             // from the one status model, translated (4 December).
-            const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming')).toUpperCase();
+            const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming'), t.registration_closes_at).toUpperCase();
             const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
             const name = t?.name || t?.title || tx("Untitled Tournament");
             const banner = t?.banner_image || t?.banner || '';

@@ -13,6 +13,7 @@ import Link from 'next/link';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import base from './staff-panel.module.css';
 import styles from './stations-panel.module.css';
 
@@ -30,7 +31,7 @@ function formFrom(station) {
   };
 }
 
-export default function StationsPanel({ tournamentRef, tournamentSlug, token, showToast }) {
+export default function StationsPanel({ tournamentRef, tournamentSlug, token, showToast, canRecord = false }) {
   const tt = useT();
   const [rows, setRows] = useState([]);
   const [mayEdit, setMayEdit] = useState(false);
@@ -39,6 +40,9 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
   const [editing, setEditing] = useState(null); // slug, or 'new'
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
+  const [removing, setRemoving] = useState(null); // slug being asked about
+  // Folded to one line with its count: the matches come first on this tab.
+  const [shown, setShown] = useState(false);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     try {
@@ -72,6 +76,10 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
     setForm(row ? formFrom(row) : EMPTY);
     setProblem('');
   };
+
+  const was = editing && editing !== 'new' ? rows.find(r => r.slug === editing) : null;
+  useUnsaved(Boolean(editing) && JSON.stringify(form) !== JSON.stringify(was ? formFrom(was) : EMPTY),
+    { discard: () => setEditing(null) });
 
   const save = async () => {
     setBusy(true);
@@ -107,6 +115,7 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
   };
 
   const remove = async (row) => {
+    setRemoving(null);
     setBusy(true);
     setProblem('');
     try {
@@ -155,6 +164,10 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
                  onChange={e => setForm({ ...form, moderators: e.target.value })} />
         </label>
       </div>
+      {/* Naming somebody gives them no right to record (K133). */}
+      <p className={base.muted}>
+        {tt('stations.moderatorNoPower', 'Naming somebody here does not let them record results. Give them the results part on the Actions tab, under the people who help run it.')}
+      </p>
       <div className={styles.choiceRow}>
         <span className={styles.fieldLabel}>{tt('stations.consoles', 'Consoles')}</span>
         <div className={base.chips}>
@@ -190,9 +203,25 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
     </div>
   );
 
+  if (!shown) {
+    return (
+      <button type="button" className={styles.fold} aria-expanded="false" onClick={() => setShown(true)}>
+        <span>{tt('stations.title', 'Stations')}</span>
+        <span className={styles.foldCount}>
+          {loading ? '' : rows.length === 0 ? tt('stations.noneShort', 'None set up')
+            : tt('stations.countShort', '{n} set up').replace('{n}', () => rows.length)}
+        </span>
+      </button>
+    );
+  }
+
   return (
     <section className={base.panel} aria-labelledby="stations-title">
-      <h2 id="stations-title" className={base.title}>{tt('stations.title', 'Stations')}</h2>
+      <button type="button" className={styles.fold} aria-expanded="true"
+              onClick={() => { setShown(false); setEditing(null); }}>
+        <span id="stations-title">{tt('stations.title', 'Stations')}</span>
+        <span className={styles.foldCount}>{tt('ui.close', 'Close')}</span>
+      </button>
       <p className={base.sub}>
         {tt('stations.sub', 'Where matches are played. Each station has one console or two, and its own page the moderator keeps open on their phone: the match being played, what is next, and the result box. Once a tournament has stations, a match can only be placed on one of them.')}
       </p>
@@ -219,16 +248,31 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
                 </div>
               </div>
               <div className={styles.actions}>
-                <Link className={base.ghost} href={`/tournaments/${tournamentSlug}/stations/${row.slug}`}>
+                {/* The phone page records results, so only for somebody who may (K100). */}
+                {canRecord && <Link className={base.ghost} href={`/tournaments/${tournamentSlug}/stations/${row.slug}`}>
                   {tt('stations.openPhone', 'Open its phone page')}
-                </Link>
-                {mayEdit && <button type="button" className={base.ghost} disabled={busy} onClick={() => open(row)}>
-                  {tt('stations.edit', 'Change')}
-                </button>}
-                {mayEdit && <button type="button" className={base.ghost} disabled={busy} onClick={() => remove(row)}>
-                  {tt('stations.remove', 'Remove')}
-                </button>}
+                </Link>}
+                {mayEdit && removing !== row.slug && <>
+                  <button type="button" className={base.ghost} disabled={busy} onClick={() => open(row)}>
+                    {tt('stations.edit', 'Change')}
+                  </button>
+                  <button type="button" className={base.ghost} disabled={busy}
+                          onClick={() => { setProblem(''); setRemoving(row.slug); }}>
+                    {tt('stations.remove', 'Remove')}
+                  </button>
+                </>}
               </div>
+              {removing === row.slug && <div className={styles.actions}>
+                <span className={base.rowMeta} role="alert">
+                  {tt('stations.removeAsk', 'Remove {name}?').replace('{name}', () => row.name)}
+                </span>
+                <button type="button" className={base.primary} disabled={busy} onClick={() => remove(row)}>
+                  {tt('stations.removeYes', 'Yes, remove it')}
+                </button>
+                <button type="button" className={base.ghost} disabled={busy} onClick={() => setRemoving(null)}>
+                  {tt('slots.keep', 'Keep it')}
+                </button>
+              </div>}
             </>}
           </li>
         ))}

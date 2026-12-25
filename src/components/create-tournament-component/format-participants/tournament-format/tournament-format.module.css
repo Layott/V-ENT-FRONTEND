@@ -3,6 +3,28 @@
 .watch {
   margin-top: 0.7rem;
   align-self: flex-start;
+  /* Under the words, past the dot. */
+  margin-left: calc(17px + 0.8rem);
+}
+
+.card {
+  flex-direction: column;
+}
+
+/* The part of a card that chooses the format. */
+.choose {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.8rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 /* The explanation of the format that was just picked.

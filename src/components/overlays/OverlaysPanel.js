@@ -1,39 +1,27 @@
 'use client';
 
-// Uploading a stream overlay, and the URL that goes into OBS.
+// An organiser's own overlay files: their data, and the pieces the Production
+// grid mounts (the upload box, one file's settings, the names a file can show).
 //
 // CEO, 29 August 2026: "if users can upload html files, we should be able to
-// get links to paste inside obs or vmix or any streaming software of choice",
-// and "the prompt will be on the production page and should cover everything
-// needed by the platform for the html that will be generated to work and to
-// also keep the original design."
+// get links to paste inside obs or vmix or any streaming software of choice".
+// One hook and one set of pieces for tournaments and events alike.
 //
-// And on 2 September: "pick from existing stream element templates for
-// tournaments and events". So this panel serves both, from one component.
-// A second copy for events would have drifted from this one inside a week,
-// which is the whole of the one-model rule in miniature.
-//
-// The prompt is NOT written out here. It used to be, and the backend then
-// grew its own copy with different field names, which is exactly the fault
-// this feature cannot survive: a prompt that promises names the feed does not
-// send produces an overlay that fills with blanks on air and reports nothing.
-// One list, on the server, next to the feed that has to satisfy it.
+// The names and the prompt are NOT written out here: both come from the server,
+// next to the feed that has to satisfy them.
 
 import { apiMessage } from '@/lib/apiMessage';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { askToLeave } from '@/lib/unsaved';
 import { useT } from '@/i18n/LanguageProvider';
-import OverlayPreview from '@/components/studio/OverlayPreview';
+import { fuzzyMatches } from '@/lib/fuzzy';
 import TextLayerEditor from '@/components/studio/TextLayerEditor';
 import DesignBinder from './DesignBinder';
+import OverlayAnimationControls from './OverlayAnimationControls';
+import { fillWords } from './needsWords';
 import styles from './overlays-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
-
-//: How often a preview plays its load-in again. Long enough to watch an entry
-//: animation finish and read the graphic, short enough that somebody who just
-//: changed a picture sees it without wondering whether it worked.
-const PREVIEW_REPLAY_MS = 10000;
-
 
 //: The nine places, in the CEO's own words for them. The VALUES come from the
 //: server so this keeps no list of its own; these are only the labels, and a
@@ -53,44 +41,62 @@ const PLACE = {
 
 // Notes whose sentence never changes, so the screen can translate them by code.
 // The others carry the file's own names in the sentence and are shown as sent.
-const NOTE_KEYS = new Set(['not_driven', 'stage_size', 'loops_forever']);
+const NOTE_KEYS = new Set(['not_driven', 'stage_size', 'loops_forever', 'reduced_motion']);
 
-export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, showToast }) {
+// What one line of an upload says while it goes.
+const LINE_STATUS = {
+  waiting: { key: 'overlay.batch.waiting', fallback: 'Waiting' },
+  sending: { key: 'overlay.batch.sending', fallback: 'Sending' },
+  done: { key: 'overlay.batch.done', fallback: 'Done' },
+  refused: { key: 'overlay.batch.refused', fallback: 'Refused' },
+};
+
+/** The notes that ask something of the organiser. The rest are not shown. */
+export const warningsOf = (notes) => (notes || []).filter((n) => n.level === 'warning');
+
+// What the server said about one file: the same rows on an upload's line and in
+// its settings.
+function Notes({ notes, tt }) {
+  const shown = warningsOf(notes);
+  if (!shown.length) return null;
+  return (
+    <div className={styles.notes}>
+      {shown.map((n, i) => (
+        <p key={`${n.code}-${i}`} className={styles.warning}>
+          {NOTE_KEYS.has(n.code) ? tt(`overlay.note.${n.code}`, n.text) : n.text}
+        </p>
+      ))}
+    </div>
+  );
+}
+
+/** The organiser's files and every press on them. `onChanged` is told when
+ * what is on air may have moved. */
+export function useOverlays({ kind, ownerRef, token, showToast, onChanged }) {
   const tt = useT();
   const [rows, setRows] = useState([]);
-  const [prompt, setPrompt] = useState('');
+  const [prompts, setPrompts] = useState(null);
   const [fieldHelp, setFieldHelp] = useState([]);
   const [repeatHelp, setRepeatHelp] = useState([]);
-  const [templates, setTemplates] = useState([]);
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [copied, setCopied] = useState('');
-
-  // How many times the previews have replayed.
-  //
-  // CEO, 3 September 2026: "THE PREVIEW SHOULD BE REPLAYING IN A LOOP AND ONCE
-  // SOMETHING IS EDITED THE PREVIEW UPDATES WITH IT AND CONTINUES PREVIEWING IN
-  // A LOOP. IT SHOULD SHOW HOW IT'LL LOAD ON THE LIVE."
-  //
-  // The overlay polls the feed by itself, so its NUMBERS were already live in
-  // the preview. What that does not show is the thing an operator actually
-  // wants to judge: how it arrives. A browser source loads the page once and
-  // the entry animation plays once, so the only way to see the load-in again
-  // is to load it again. Bumping this remounts every frame, which is a real
-  // page load and therefore a real rehearsal.
-  const [replay, setReplay] = useState(0);
-  const [showPrompt, setShowPrompt] = useState(false);
-  const [showFields, setShowFields] = useState(false);
-  // Which row is one press from losing its URL, and how. Remove and New
-  // URL both retire the address sitting in somebody's OBS scene, and each
-  // was a single press (walk, 18 September 2026).
-  const [confirming, setConfirming] = useState(null);
-  // Which rows have their settings open, and whether the templates are. A row
-  // is a thumbnail and a line; everything else opens on request.
-  const [openRows, setOpenRows] = useState({});
-  const [showTemplates, setShowTemplates] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const picker = useRef(null);
+  // The files somebody just chose: one line each, from the plan to the answer.
+  const [batch, setBatch] = useState(null);
+  const [cardBusy, setCardBusy] = useState({});
+  const [cardError, setCardError] = useState({});
+  // Moves when a card's file is swapped, so its open wiring screen reads the
+  // new one.
+  const [fileRev, setFileRev] = useState({});
+  const newFile = (id) => setFileRev((was) => ({ ...was, [id]: (was[id] || 0) + 1 }));
+  // Moves when something a preview draws has changed, so it loads again.
+  const [rev, setRev] = useState(0);
+  const bump = () => setRev((n) => n + 1);
+  // What a tile was just told to be, until the server has answered.
+  const [pending, setPending] = useState({});
+  const airing = useRef(new Set());
 
   const base = `${API}/${kind}/${ownerRef}/overlays/`;
 
@@ -101,16 +107,18 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
         headers: { Authorization: `Bearer ${token}` },
       });
       const data = await res.json().catch(() => ({}));
+      setLoadFailed(data?.status !== 'success');
       if (data?.status === 'success') {
+        setError('');
         setRows(data.data?.overlays || []);
-        setPrompt(data.data?.prompt || '');
+        setPrompts(data.data?.prompts || null);
         setFieldHelp(data.data?.field_help || []);
         setRepeatHelp(data.data?.repeat_help || []);
-        setTemplates(data.data?.templates || []);
       } else {
         setError(apiMessage(tt, data, 'overlay.loadFailed', 'Could not load your overlays.'));
       }
     } catch {
+      setLoadFailed(true);
       setError(tt('overlay.loadFailed', 'Could not load your overlays.'));
     } finally {
       // Always, so a failure shows the message instead of spinning for ever.
@@ -120,423 +128,576 @@ export default function OverlaysPanel({ kind = 'tournament', ownerRef, token, sh
 
   useEffect(() => { load(); }, [load]);
 
-  // The loop. Paused while the tab is in the background, because a stack of
-  // overlays reloading behind a tab nobody is looking at is a laptop fan and
-  // an organiser's data allowance.
-  useEffect(() => {
-    const id = setInterval(() => {
-      if (!document.hidden) setReplay((n) => n + 1);
-    }, PREVIEW_REPLAY_MS);
-    return () => clearInterval(id);
-  }, []);
+  const patchRow = (id, patch) => setRows((list) => list.map(
+    (r) => (r.id === id ? { ...r, ...patch } : r)));
+  const say = (id, text) => setCardError((was) => ({ ...was, [id]: text }));
 
-  // "once something is edited the preview updates with it": an upload, a
-  // re-upload or a removal changes this list, and the previews start again
-  // from the new file rather than waiting out the rest of the cycle.
-  useEffect(() => {
-    setReplay((n) => n + 1);
-  }, [rows.map((r) => `${r.id}:${r.url}`).join('|')]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** One press against one file: every answer is read, and a refusal is said
+   * beside the thing pressed. */
+  const press = async (id, path, options) => {
+    say(id, '');
+    try {
+      const res = await fetch(`${base}${id}/${path}`, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.status === 'success') return data;
+      say(id, apiMessage(tt, data, 'overlay.airFailed', 'That did not change. Try again.'));
+    } catch {
+      say(id, tt('overlay.airFailed', 'That did not change. Try again.'));
+    }
+    return null;
+  };
 
-  const upload = async (file) => {
-    if (!file) return;
+  // On air means Program. The tile changes at once and settles with the server.
+  const setOnAir = async (id, on) => {
+    if (airing.current.has(id)) return;
+    airing.current.add(id);
+    setPending((was) => ({ ...was, [id]: on }));
+    const answer = await press(id, 'on-air/', { method: 'POST', body: JSON.stringify({ on }) });
+    if (answer?.data?.overlay) patchRow(id, answer.data.overlay);
+    await onChanged?.();
+    setPending((was) => { const next = { ...was }; delete next[id]; return next; });
+    airing.current.delete(id);
+  };
+
+  // The file's own link, apart from Program.
+  const setHidden = async (id, hidden) => {
+    const answer = await press(id, 'animation/', {
+      method: 'POST', body: JSON.stringify({ action: hidden ? 'hide' : 'show' }),
+    });
+    if (answer) { patchRow(id, { on_air: !hidden }); onChanged?.(); }
+  };
+
+  const remove = async (id) => {
+    setBusy(true);
+    const answer = await press(id, '', { method: 'DELETE' });
+    if (answer) { await load(); onChanged?.(); }
+    setBusy(false);
+  };
+
+  // Why a file would be refused, told before it is sent. The limits are the
+  // plan's answer and the words are the ones the server's own refusal uses.
+  const localRefusal = (file, plan) => {
+    const name = file.name.toLowerCase();
+    if (!(plan.accepted || []).some((ending) => name.endsWith(ending))) {
+      return apiMessage(tt, { status: 'error', code: 'NOT_HTML' },
+        'overlay.failed', 'That did not upload.');
+    }
+    if (plan.max_bytes && file.size > plan.max_bytes) {
+      const max = Math.floor(plan.max_bytes / 1024 / 1024);
+      return apiMessage(tt, { status: 'error', code: 'TOO_LARGE', data: { max_mb: max } },
+        'overlay.failed', 'That did not upload.');
+    }
+    return '';
+  };
+
+  // One after another, never all at once: the API has a rate limit. A refused
+  // file does not stop the rest.
+  const send = async (lines) => {
+    const list = lines.map((line) => ({ ...line }));
+    const show = (state) => setBatch({ state, lines: list.map((line) => ({ ...line })) });
+    setBusy(true);
+    for (const line of list) {
+      if (line.status !== 'waiting') continue;
+      line.status = 'sending';
+      show('sending');
+      const replace = line.replaces && !line.asNew;
+      const body = new FormData();
+      body.append('file', line.file);
+      if (!replace) body.append('name', line.name);
+      try {
+        const res = await fetch(replace ? `${base}${line.replaces.id}/file/` : base, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${token}` },
+          body,
+        });
+        const data = await res.json().catch(() => ({}));
+        if (data?.status === 'success') {
+          line.status = 'done';
+          line.replaced = !!replace;
+          if (replace) newFile(line.replaces.id);
+          line.notes = data.data?.overlay?.notes || [];
+        } else {
+          line.status = 'refused';
+          line.reason = apiMessage(tt, data, 'overlay.failed', 'That did not upload.');
+        }
+      } catch {
+        line.status = 'refused';
+        line.reason = tt('overlay.failed', 'That did not upload.');
+      }
+    }
+    show('done');
+    setBusy(false);
+    await load();
+    bump();
+    onChanged?.();
+  };
+
+  // Ask the server which of these names replace an overlay, then send. When one
+  // does, the organiser sees it first and can keep both instead.
+  const choose = async (fileList) => {
+    const files = Array.from(fileList || []);
+    if (picker.current) picker.current.value = '';
+    if (!files.length || busy || !token) return;
     setBusy(true);
     setError('');
+    setBatch({ state: 'planning', lines: [] });
+    let plan = null;
+    let refusal = '';
     try {
-      const body = new FormData();
-      body.append('file', file);
-      body.append('name', file.name);
-      const res = await fetch(base, {
+      const res = await fetch(`${base}plan/`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ names: files.map((file) => file.name) }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data?.status === 'success') plan = data.data;
+      else refusal = apiMessage(tt, data, 'overlay.failed', 'That did not upload.');
+    } catch {
+      refusal = tt('overlay.failed', 'That did not upload.');
+    }
+    setBusy(false);
+    if (!plan) {
+      setBatch(null);
+      setError(refusal);
+      return;
+    }
+    // Two chosen files with one name cannot both take the same link, so only
+    // the first starts as the replacement.
+    const taken = new Set();
+    const lines = files.map((file, i) => {
+      const replaces = plan.files?.[i]?.replaces || null;
+      const reason = localRefusal(file, plan);
+      const asNew = !!replaces && taken.has(replaces.id);
+      if (replaces && !reason) taken.add(replaces.id);
+      return { file, name: file.name, replaces, asNew, reason,
+               status: reason ? 'refused' : 'waiting' };
+    });
+    if (lines.some((l) => l.status === 'waiting' && l.replaces)) {
+      setBatch({ state: 'review', lines });
+    } else {
+      await send(lines);
+    }
+  };
+
+  // Only one chosen file can take a link: switching one to replace moves every
+  // other file aimed at the same overlay back to new.
+  const keepBoth = (index) => setBatch((was) => {
+    const picked = was.lines[index];
+    return {
+      ...was,
+      lines: was.lines.map((l, i) => {
+        if (i === index) return { ...l, asNew: !l.asNew };
+        if (picked.asNew && l.replaces && l.replaces.id === picked.replaces.id) {
+          return { ...l, asNew: true };
+        }
+        return l;
+      }),
+    };
+  });
+
+  // A new file behind the same link, or the old one put back.
+  const changeFile = async (id, path, body, done) => {
+    setCardBusy((was) => ({ ...was, [id]: true }));
+    setCardError((was) => ({ ...was, [id]: '' }));
+    let refusal = '';
+    try {
+      const res = await fetch(`${base}${id}/${path}`, {
         method: 'POST',
         headers: { Authorization: `Bearer ${token}` },
         body,
       });
       const data = await res.json().catch(() => ({}));
-      if (data?.status !== 'success') {
-        setError(apiMessage(tt, data, 'overlay.failed', 'That did not upload.'));
-        return;
+      if (data?.status === 'success') {
+        showToast?.(done);
+        newFile(id);
+        await load();
+        bump();
+        onChanged?.();
+      } else {
+        refusal = apiMessage(tt, data, 'overlay.failed', 'That did not upload.');
       }
-      // Its notes arrive with the listing, on this file's own card.
-      showToast?.(tt('overlay.uploaded', 'Overlay uploaded.'));
-      await load();
     } catch {
-      setError(tt('overlay.failed', 'That did not upload.'));
-    } finally {
-      setBusy(false);
-      if (picker.current) picker.current.value = '';
+      refusal = tt('overlay.failed', 'That did not upload.');
     }
+    setCardBusy((was) => ({ ...was, [id]: false }));
+    if (refusal) setCardError((was) => ({ ...was, [id]: refusal }));
   };
 
-  const copy = async (text, mark) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopied(mark);
-      setTimeout(() => setCopied(''), 2000);
-    } catch {
-      setError(tt('overlay.copyFailed', 'Could not copy. Select it and copy by hand.'));
-    }
-  };
-
-  const act = async (id, what) => {
-    setConfirming(null);
-    setBusy(true);
-    try {
-      await fetch(`${base}${id}/${what === 'rotate' ? 'rotate/' : ''}`, {
-        method: what === 'rotate' ? 'POST' : 'DELETE',
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      await load();
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Where an uploaded file sits on the frame.
-  //
-  // CEO, 4 September 2026: "should be able to change position even for the
-  // overlays you upload". The same nine places and the same nudge a V-ENT
-  // graphic uses, because they are the same list on the server.
-  //
-  // `as_designed` is the default and it means untouched: the file is served
-  // byte for byte as it was uploaded and the runtime never measures it. An
-  // overlay already pasted into a machine at a venue must not move because
-  // this control appeared.
+  // Where an uploaded file sits on the frame. `as_designed` means untouched:
+  // the file is served byte for byte as it was uploaded.
   const sit = async (row, patch) => {
     setBusy(true);
-    setError('');
-    try {
-      const res = await fetch(`${base}${row.id}/`, {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          options: { ...(row.presentation || {}), ...patch },
-        }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || body.status !== 'success') {
-        setError(apiMessage(tt, body, 'api.failed', 'Failed.'));
-        return;
-      }
-      await load();
-    } finally {
-      setBusy(false);
-    }
+    const answer = await press(row.id, '', {
+      method: 'POST',
+      body: JSON.stringify({ options: { ...(row.presentation || {}), ...patch } }),
+    });
+    if (answer) { await load(); bump(); }
+    setBusy(false);
   };
 
-  const startFrom = async (key) => {
-    setBusy(true);
-    setError('');
-    try {
-      const res = await fetch(base, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${token}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ template: key }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (data?.status !== 'success') {
-        setError(apiMessage(tt, data, 'overlay.templateFailed', 'That template did not load.'));
-        return;
-      }
-      showToast?.(tt('overlay.templateAdded', 'Added. Copy its URL into OBS.'));
-      await load();
-    } catch {
-      setError(tt('overlay.templateFailed', 'That template did not load.'));
-    } finally {
-      setBusy(false);
-    }
+  return {
+    rows, prompts, fieldHelp, repeatHelp, busy, loading, error, loadFailed, load,
+    picker, batch, setBatch, choose, send, keepBoth, cardBusy, cardError, fileRev, rev, bump,
+    pending, patchRow, setOnAir, setHidden, remove, changeFile, sit, changed: onChanged,
   };
+}
 
+//: How many of the organiser's own are named before "Show all".
+const OWN_FIRST = 6;
+
+// The organiser's own overlays, ahead of the ready ones (inbox 725).
+function Yours({ rows, onOpen }) {
+  const tt = useT();
+  const [all, setAll] = useState(false);
+  const own = [...rows].sort((a, b) => b.id - a.id);
+  if (!own.length) return null;
+  return (
+    <>
+      <h4 className={styles.subTitle}>{tt('library.yours', 'Your overlays')}</h4>
+      <div className={styles.rowActions}>
+        {(all ? own : own.slice(0, OWN_FIRST)).map((row) => (
+          <button key={row.id} type="button" className={styles.ghostSmall} onClick={() => onOpen(row.id)}>
+            {row.name}
+          </button>
+        ))}
+        {own.length > OWN_FIRST && (
+          <button type="button" className={styles.ghostSmall} aria-expanded={all} onClick={() => setAll(!all)}>
+            {all
+              ? tt('library.showFewer', 'Show fewer')
+              : tt('library.showAllCount', 'Show all {count}').replace('{count}', () => String(own.length))}
+          </button>
+        )}
+      </div>
+    </>
+  );
+}
+
+/** Upload files. Under the box come the organiser's own, then `children`, the
+ * shelf of ready ones. */
+export function AddOverlay({ ov, kind, token, onOpen, children }) {
+  const tt = useT();
+  const [dragging, setDragging] = useState(false);
+  const { batch, busy, picker, choose, send, keepBoth, setBatch } = ov;
+  return (
+    <div className={styles.addBox}>
+      <p className={styles.hint}>
+        {kind === 'event'
+          ? tt('production.uploadHintEvent', 'An HTML file gets its own link and fills itself from this event.')
+          : tt('production.uploadHint', 'An HTML file gets its own link and fills itself from this tournament. Add ?t=TAG to point one at a team.')}
+      </p>
+      <div
+        className={dragging ? styles.dropOn : styles.drop}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget)) setDragging(false);
+        }}
+        onDrop={(e) => {
+          e.preventDefault();
+          setDragging(false);
+          choose(e.dataTransfer.files);
+        }}
+      >
+        <p className={styles.dropText}>
+          {tt('overlay.dropHere', 'Drop your HTML files here, or choose them. Several at once is fine.')}
+        </p>
+        <input
+          ref={picker}
+          className={styles.file}
+          type="file"
+          multiple
+          accept=".html,.htm"
+          aria-label={tt('overlay.chooseMany', 'Choose HTML files')}
+          onChange={(e) => choose(e.target.files)}
+          disabled={busy || !token}
+        />
+      </div>
+
+      {ov.error && <p className={styles.error} role="alert">{ov.error}</p>}
+
+      {batch && (
+        <div className={styles.batch} aria-live="polite">
+          {batch.state === 'planning' && (
+            <p className={styles.muted}>{tt('overlay.batch.planning', 'Checking your files.')}</p>
+          )}
+          {batch.lines.map((line, i) => {
+            const replaces = line.replaces && !line.asNew;
+            return (
+              <div key={`${line.name}-${i}`} className={styles.line}>
+                <div className={styles.lineHead}>
+                  <span className={styles.lineName}>{line.name}</span>
+                  <span className={styles[`status_${line.status}`]}>
+                    {tt(LINE_STATUS[line.status].key, LINE_STATUS[line.status].fallback)}
+                  </span>
+                </div>
+                <div className={styles.lineHead}>
+                  <span className={styles.lineWhat}>
+                    {replaces
+                      ? tt('overlay.batch.replaces', 'Replaces {name} (its link stays)')
+                        .replace('{name}', () => line.replaces.name)
+                      : line.status === 'refused' ? '' : tt('overlay.batch.new', 'New')}
+                  </span>
+                  {batch.state === 'review' && line.replaces && line.status === 'waiting' && (
+                    <button type="button"
+                            className={line.asNew ? styles.chipOn : styles.ghostSmall}
+                            aria-pressed={line.asNew}
+                            onClick={() => keepBoth(i)}>
+                      {tt('overlay.batch.asNew', 'Add as a new one instead')}
+                    </button>
+                  )}
+                </div>
+                {line.reason && <p className={styles.error}>{line.reason}</p>}
+                <Notes notes={line.notes} tt={tt} />
+              </div>
+            );
+          })}
+          {batch.state === 'review' && (
+            <div className={styles.rowActions}>
+              <button type="button" className={styles.copySmall} onClick={() => send(batch.lines)}>
+                {tt('overlay.batch.send', 'Upload these files')}
+              </button>
+              <button type="button" className={styles.ghostSmall} onClick={() => setBatch(null)}>
+                {tt('overlay.batch.cancel', 'Cancel')}
+              </button>
+            </div>
+          )}
+          {batch.state === 'done' && (
+            <div className={styles.lineHead}>
+              <strong className={styles.lineName}>
+                {tt('overlay.batch.summary', '{added} added, {replaced} replaced, {refused} refused')
+                  .replace('{added}', batch.lines.filter((l) => l.status === 'done' && !l.replaced).length)
+                  .replace('{replaced}', batch.lines.filter((l) => l.status === 'done' && l.replaced).length)
+                  .replace('{refused}', batch.lines.filter((l) => l.status === 'refused').length)}
+              </strong>
+              <button type="button" className={styles.ghostSmall} onClick={() => setBatch(null)}>
+                {tt('overlay.batch.clear', 'Clear the list')}
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
+      {onOpen && <Yours rows={ov.rows} onOpen={onOpen} />}
+
+      {children && (
+        <>
+          <h4 className={styles.subTitle}>{tt('overlay.templates', 'Start from one of ours')}</h4>
+          {children}
+        </>
+      )}
+    </div>
+  );
+}
+
+/** The names a file can show, in the vocabulary's own groups. */
+export function Vocabulary({ fields, repeats }) {
+  const tt = useT();
+  const [find, setFind] = useState('');
+  const [open, setOpen] = useState('');
+  const all = [...fields, ...repeats];
+  const found = all.filter((f) => !find.trim() || fuzzyMatches(find, `${f.detail} ${f.name}`));
+  const groups = [...new Set(found.map((f) => f.group || ''))];
+  return (
+    <div className={styles.fieldBox}>
+      <p className={styles.promptIntro}>
+        {tt('production.namesIntro', 'You only need these if you write the file yourself. The prompt already carries them.')}
+      </p>
+      <input type="search" className={styles.find} value={find}
+             placeholder={tt('production.namesFind', 'Find')}
+             aria-label={tt('production.namesFind', 'Find')}
+             onChange={(e) => setFind(e.target.value)} />
+      {groups.map((group) => {
+        const lines = found.filter((f) => (f.group || '') === group);
+        const shown = Boolean(find.trim()) || open === group;
+        return (
+          <div key={group} className={styles.nameGroup}>
+            <button type="button" className={styles.groupBtn} aria-expanded={shown}
+                    onClick={() => setOpen(open === group ? '' : group)}>
+              <span>{group}</span>
+              <span className={styles.muted}>{lines.length}</span>
+            </button>
+            {shown && (
+              <div className={styles.fieldRows}>
+                {lines.map((f) => (
+                  <div key={f.name} className={styles.fieldRow}>
+                    <span className={styles.fieldDetail}>{f.detail}</span>
+                    <code className={styles.fieldName}>{f.name}</code>
+                    {f.fields && <span className={styles.muted}>{f.fields.join(', ')}</span>}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        );
+      })}
+      {groups.length === 0 && (
+        <p className={styles.muted}>{tt('production.namesNone', 'No name is called anything like that.')}</p>
+      )}
+    </div>
+  );
+}
+
+// What the file fills, in the vocabulary's own words.
+function Fills({ names, help }) {
+  const tt = useT();
+  const [all, setAll] = useState(false);
+  const words = fillWords(names, help, tt);
+  if (!words.length) return null;
+  const more = words.length - OWN_FIRST;
+  return (
+    <p className={styles.boundFields}>
+      {tt('overlay.fills', 'Fills')}
+      {': '}
+      {(all ? words : words.slice(0, OWN_FIRST)).join('; ')}
+      {' '}
+      {more > 0 && (
+        <button type="button" className={styles.ghostSmall} aria-expanded={all} onClick={() => setAll(!all)}>
+          {all
+            ? tt('library.showFewer', 'Show fewer')
+            : tt('overlay.fillsMore', 'and {count} more').replace('{count}', () => String(more))}
+        </button>
+      )}
+    </p>
+  );
+}
+
+/** Everything about one file, opened under its tile. */
+export function UploadSettings({ ov, row, kind, ownerRef, token, onDirtyChange, startOpen = false }) {
+  const tt = useT();
+  const cardPicker = useRef(null);
+  const [confirming, setConfirming] = useState(false);
+  const { busy, cardBusy, sit } = ov;
+  const waiting = busy || !!cardBusy[row.id];
   const binding = {
     marked: kind === 'event'
       ? tt('overlay.bindingMarkedEvent', 'Follows the event')
       : tt('overlay.bindingMarked', 'Follows the tournament'),
     scripted: tt('overlay.bindingScripted', 'Draws itself from the data'),
-    none: tt('overlay.bindingNone', 'Nothing on it will change'),
+    none: tt('overlay.bindingNone', 'Not connected yet'),
   };
-
-  const hint = kind === 'event'
-    ? tt('overlay.hintEvent',
-      'Upload an HTML overlay and you get a URL. Paste it into OBS or vMix as a browser source and it fills itself from this event while you stream: what is on now, what is next, the door count and your sponsors.')
-    : tt('overlay.hint',
-      'Upload an HTML overlay and you get a URL. Paste it into OBS or vMix as a browser source and it fills itself from this tournament while you stream. Add ?t=TAG to point one at a particular team.');
-
+  // Another file opens the editor afresh, so unsaved work in it is asked about.
+  const editor = useRef('');
+  const anotherFile = (door, body, said) => askToLeave(
+    () => ov.changeFile(row.id, door, body, said), [editor.current]);
+  const replaceWith = (file) => {
+    if (cardPicker.current) cardPicker.current.value = '';
+    if (!file) return;
+    const body = new FormData();
+    body.append('file', file);
+    anotherFile('file/', body, tt('overlay.replaced', 'File replaced. The link stays.'));
+  };
   return (
-    <div className={styles.panel}>
-      <h3 className={styles.title}>{tt('overlay.title', 'Stream overlays')}</h3>
-      <p className={styles.hint}>{hint}</p>
+    <div className={styles.settings}>
+      <Notes notes={row.notes} tt={tt} />
+      <p className={styles.boundTo}>
+        {binding[row.binding] || row.binding}
+        {row.bound_to ? `: ${row.bound_to}` : ''}
+      </p>
+      <Fills names={row.bound_fields} help={[...ov.fieldHelp, ...ov.repeatHelp]} />
 
-      <div className={styles.actions}>
-        <input
-          ref={picker}
-          className={styles.file}
-          type="file"
-          accept=".html,.htm"
-          aria-label={tt('overlay.choose', 'Choose an HTML file')}
-          onChange={(e) => upload(e.target.files?.[0])}
-          disabled={busy}
-        />
-        <button
-          type="button"
-          className={styles.ghost}
-          onClick={() => setShowPrompt((was) => !was)}
-        >
-          {showPrompt
-            ? tt('overlay.hidePrompt', 'Hide the prompt')
-            : tt('overlay.showPrompt', 'Get the prompt')}
+      {/* Element by element wiring to the tournament or event (B9). */}
+      {token && (
+        <DesignBinder key={ov.fileRev[row.id] || 0} kind={kind} ownerRef={ownerRef} overlayId={row.id} token={token}
+                      filled={row.bound_fields}
+                      url={row.url} scripted={row.binding === 'scripted'} startOpen={startOpen} onSaved={() => { ov.bump(); ov.load(); }}
+                      onAir={row.on_air} animationControls={false}
+                      onDirtyChange={(d, id) => { editor.current = id; onDirtyChange?.(d, id); }} />
+      )}
+      <OverlayAnimationControls kind={kind} ownerRef={ownerRef} overlayId={row.id} token={token}
+                                onAir={row.on_air}
+                                onAnimation={(a) => { ov.patchRow(row.id, { on_air: !a?.hidden }); ov.changed?.(); }} />
+
+      <input ref={cardPicker} type="file" accept=".html,.htm" hidden
+             onChange={(e) => replaceWith(e.target.files?.[0])} />
+      <div className={styles.rowActions}>
+        <button type="button" className={styles.ghostSmall} disabled={waiting}
+                onClick={() => cardPicker.current?.click()}>
+          {cardBusy[row.id]
+            ? tt('overlay.batch.sending', 'Sending')
+            : tt('overlay.replaceFile', 'Replace the file (the link stays)')}
         </button>
-        <button
-          type="button"
-          className={styles.ghost}
-          onClick={() => setShowFields((was) => !was)}
-        >
-          {showFields
-            ? tt('overlay.hideFields', 'Hide the names')
-            : tt('overlay.showFields', 'What it can show')}
-        </button>
+        {row.can_undo && (
+          <button type="button" className={styles.ghostSmall} disabled={waiting}
+                  onClick={() => anotherFile('file/undo/', undefined,
+                    tt('overlay.putBackDone', 'The previous file is back.'))}>
+            {tt('overlay.putBack', 'Put the previous file back')}
+          </button>
+        )}
+        {confirming
+          ? <>
+              <button type="button" className={styles.danger} disabled={busy}
+                      onClick={() => { setConfirming(false); ov.remove(row.id); }}>
+                {tt('overlay.removeConfirm', 'Remove it? Its URL stops working.')}
+              </button>
+              <button type="button" className={styles.ghostSmall} onClick={() => setConfirming(false)}>
+                {tt('overlay.keep', 'Keep it')}
+              </button>
+            </>
+          : <button type="button" className={styles.ghostSmall} disabled={busy}
+                    onClick={() => setConfirming(true)}>
+              {tt('overlay.remove', 'Remove')}
+            </button>}
       </div>
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-
-      {showPrompt && (
-        <div className={styles.promptBox}>
-          <p className={styles.promptIntro}>
-            {tt('overlay.promptIntro',
-              'Paste this into any AI assistant together with your design file. It says everything the platform needs and tells the assistant to leave your design alone.')}
-          </p>
-          <textarea className={styles.prompt} readOnly rows={16} value={prompt} />
-          <button
-            type="button"
-            className={styles.copy}
-            onClick={() => copy(prompt, 'prompt')}
-            disabled={!prompt}
-          >
-            {copied === 'prompt'
-              ? tt('overlay.copied', 'Copied')
-              : tt('overlay.copyPrompt', 'Copy the prompt')}
-          </button>
-        </div>
-      )}
-
-      {showFields && (
-        <div className={styles.fieldBox}>
-          <p className={styles.promptIntro}>
-            {tt('overlay.fieldsIntro',
-              'These are the only names the runtime fills. Anything else stays exactly as you drew it.')}
-          </p>
-          <div className={styles.fieldRows}>
-            {fieldHelp.map((f) => (
-              <div key={f.name} className={styles.fieldRow}>
-                <code className={styles.fieldName}>{f.name}</code>
-                <span className={styles.fieldDetail}>{f.detail}</span>
-              </div>
+      {/* Where it sits on the frame. Only the places, and only
+          the nudge once it has been moved: a nudge on a file
+          sitting where its designer put it does nothing, and a
+          control that does nothing is worse than none. */}
+      <div className={styles.sits}>
+        <label className={styles.sitField}>
+          <span className={styles.sitLabel}>{tt('overlay.sits', 'Sits')}</span>
+          <select className={styles.select}
+                  value={row.presentation?.position || 'as_designed'}
+                  disabled={busy}
+                  onChange={(e) => sit(row, { position: e.target.value })}>
+            {(row.presentation_options?.positions || []).map((value) => (
+              <option key={value} value={value}>
+                {PLACE[value] ? tt(PLACE[value].key, PLACE[value].fallback) : value}
+              </option>
             ))}
-          </div>
-          {repeatHelp.length > 0 && (
-            <>
-              <h5 className={styles.subTitle}>
-                {tt('overlay.repeats', 'Lists you can repeat a row over')}
-              </h5>
-              <div className={styles.fieldRows}>
-                {repeatHelp.map((r) => (
-                  <div key={r.name} className={styles.fieldRow}>
-                    <code className={styles.fieldName}>{r.name}</code>
-                    <span className={styles.fieldDetail}>
-                      {r.detail}
-                      {' '}
-                      <span className={styles.muted}>({r.fields.join(', ')})</span>
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </div>
-      )}
+          </select>
+        </label>
+        {row.presentation?.position
+          && row.presentation.position !== 'as_designed' && (
+          <label className={styles.sitField}>
+            <span className={styles.sitLabel}>
+              {tt('overlay.nudge', 'Nudge, in pixels')}
+            </span>
+            <span className={styles.nudge}>
+              <input className={styles.nudgeInput} inputMode="numeric"
+                     aria-label={tt('overlay.nudgeX', 'Across')}
+                     defaultValue={row.presentation?.offset_x ?? 0}
+                     onBlur={(e) => sit(row, { offset_x: Number(e.target.value) || 0 })} />
+              <input className={styles.nudgeInput} inputMode="numeric"
+                     aria-label={tt('overlay.nudgeY', 'Down')}
+                     defaultValue={row.presentation?.offset_y ?? 0}
+                     onBlur={(e) => sit(row, { offset_y: Number(e.target.value) || 0 })} />
+            </span>
+          </label>
+        )}
+      </div>
 
-      {templates.length > 0 && (
-        <>
-          <div className={styles.rowTop}>
-            <h4 className={styles.subTitle}>
-              {tt('overlay.templates', 'Start from one of ours')}
-            </h4>
-            <button type="button" className={showTemplates ? styles.chipOn : styles.ghostSmall}
-                    aria-expanded={showTemplates} onClick={() => setShowTemplates((v) => !v)}>
-              {showTemplates ? tt('overlay.hideTemplates', 'Hide') : tt('overlay.showTemplates', 'Show')}
-            </button>
-          </div>
-          {showTemplates && <div className={styles.templates}>
-            {templates.map((t) => (
-              <button
-                key={t.key}
-                type="button"
-                className={styles.template}
-                disabled={busy}
-                onClick={() => startFrom(t.key)}
-              >
-                {/* The server sends its words in English; each template reads in the
-                    reader's language by its key, the server's text the fallback
-                    (walk, 17 October 2026). */}
-                <span className={styles.templateName}>{tt(`overlay.tpl.${kind}.${t.key}.name`, t.name)}</span>
-                <span className={styles.templateDetail}>{tt(`overlay.tpl.${kind}.${t.key}.detail`, t.detail)}</span>
-              </button>
-            ))}
-          </div>}
-        </>
-      )}
 
-      <h4 className={styles.subTitle}>{tt('overlay.yours', 'Your overlays')}</h4>
-      {loading
-        ? <p className={styles.muted}>{tt('overlay.loading', 'Loading your overlays.')}</p>
-        : rows.length === 0
-          ? <p className={styles.muted}>{tt('overlay.none', 'Nothing uploaded yet.')}</p>
-          : <div className={styles.rows}>
-              {rows.map((row) => (
-                <div key={row.id} className={styles.row}>
-                  <div className={styles.rowHead}>
-                    <div className={styles.rowThumb}>
-                      <OverlayPreview url={row.url} title={row.name} replay={replay} slotGroup="uploaded-overlays" maxLive={4} slotId={String(row.id)} />
-                    </div>
-                    <div className={styles.rowInfo}>
-                      <div className={styles.rowTop}>
-                        <span className={styles.name}>{row.name}</span>
-                        <span className={`${styles.binding} ${styles[`binding_${row.binding}`] || ''}`}>
-                          {binding[row.binding] || row.binding}
-                        </span>
-                      </div>
-                      {row.bound_to && (
-                        <p className={styles.boundTo}>
-                          {row.bound_to_kind === 'event'
-                            ? tt('overlay.boundToEvent', 'Bound to the event')
-                            : tt('overlay.boundToTournament', 'Bound to the tournament')}
-                          {': '}
-                          <strong>{row.bound_to}</strong>
-                        </p>
-                      )}
-                      <div className={styles.rowActions}>
-                        <button type="button" className={styles.copySmall}
-                                onClick={() => copy(row.url, row.id)}>
-                          {copied === row.id
-                            ? tt('overlay.copied', 'Copied')
-                            : tt('overlay.copyUrl', 'Copy the URL')}
-                        </button>
-                        <button type="button"
-                                className={openRows[row.id] ? styles.chipOn : styles.ghostSmall}
-                                aria-expanded={!!openRows[row.id]}
-                                onClick={() => setOpenRows((o) => ({ ...o, [row.id]: !o[row.id] }))}>
-                          {openRows[row.id]
-                            ? tt('overlay.lessSettings', 'Hide settings')
-                            : tt('overlay.moreSettings', 'Settings')}
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  {row.notes?.length > 0 && (
-                    <div className={styles.notes}>
-                      {row.notes.map((n, i) => (
-                        <p key={`${n.code}-${i}`}
-                           className={n.level === 'warning' ? styles.warning : styles.note}>
-                          {NOTE_KEYS.has(n.code)
-                            ? tt(`overlay.note.${n.code}`, n.text)
-                            : n.text}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                  {openRows[row.id] && (
-                  <div className={styles.rowMore}>
-                  {row.bound_fields?.length > 0 && (
-                    <p className={styles.boundFields}>
-                      {tt('overlay.fills', 'Fills')}
-                      {': '}
-                      {row.bound_fields.join(', ')}
-                    </p>
-                  )}
-                  <code className={styles.url}>{row.url}</code>
-                  <div className={styles.rowActions}>
-                    {confirming?.id === row.id
-                      ? <>
-                          <button type="button" className={styles.copySmall} disabled={busy}
-                                  onClick={() => act(row.id, confirming.what)}>
-                            {confirming.what === 'rotate'
-                              ? tt('overlay.rotateConfirm', 'New URL? The old one stops working.')
-                              : tt('overlay.removeConfirm', 'Remove it? Its URL stops working.')}
-                          </button>
-                          <button type="button" className={styles.ghostSmall}
-                                  onClick={() => setConfirming(null)}>
-                            {tt('overlay.keep', 'Keep it')}
-                          </button>
-                        </>
-                      : <>
-                          <button type="button" className={styles.ghostSmall} disabled={busy}
-                                  onClick={() => setConfirming({ id: row.id, what: 'rotate' })}>
-                            {tt('overlay.rotate', 'New URL')}
-                          </button>
-                          <button type="button" className={styles.ghostSmall} disabled={busy}
-                                  onClick={() => setConfirming({ id: row.id, what: 'delete' })}>
-                            {tt('overlay.remove', 'Remove')}
-                          </button>
-                        </>}
-                  </div>
-                  {/* Where it sits on the frame. Only the places, and only
-                      the nudge once it has been moved: a nudge on a file
-                      sitting where its designer put it does nothing, and a
-                      control that does nothing is worse than none. */}
-                  <div className={styles.sits}>
-                    <label className={styles.sitField}>
-                      <span className={styles.sitLabel}>{tt('overlay.sits', 'Sits')}</span>
-                      <select className={styles.select}
-                              value={row.presentation?.position || 'as_designed'}
-                              disabled={busy}
-                              onChange={(e) => sit(row, { position: e.target.value })}>
-                        {(row.presentation_options?.positions || []).map((value) => (
-                          <option key={value} value={value}>
-                            {PLACE[value] ? tt(PLACE[value].key, PLACE[value].fallback) : value}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    {row.presentation?.position
-                      && row.presentation.position !== 'as_designed' && (
-                      <label className={styles.sitField}>
-                        <span className={styles.sitLabel}>
-                          {tt('overlay.nudge', 'Nudge, in pixels')}
-                        </span>
-                        <span className={styles.nudge}>
-                          <input className={styles.nudgeInput} inputMode="numeric"
-                                 aria-label={tt('overlay.nudgeX', 'Across')}
-                                 defaultValue={row.presentation?.offset_x ?? 0}
-                                 onBlur={(e) => sit(row, { offset_x: Number(e.target.value) || 0 })} />
-                          <input className={styles.nudgeInput} inputMode="numeric"
-                                 aria-label={tt('overlay.nudgeY', 'Down')}
-                                 defaultValue={row.presentation?.offset_y ?? 0}
-                                 onBlur={(e) => sit(row, { offset_y: Number(e.target.value) || 0 })} />
-                        </span>
-                      </label>
-                    )}
-                  </div>
+      {/* Words on top of a file somebody designed themselves. */}
+      <TextLayerEditor ownerKind={kind} ownerRef={ownerRef} overlayId={row.id} />
 
-                  {/* Words on top of a file somebody designed themselves. The
-                      same control the studio graphics use: an uploaded overlay
-                      and a built in one differ only in the address a layer is
-                      saved to, and building this for one of them and not the
-                      other is the fault the parity checker exists for. A file
-                      with no layers has nothing injected into it at all. */}
-                  <TextLayerEditor ownerKind={kind} ownerRef={ownerRef}
-                                   overlayId={row.id} />
-
-                  {/* Element by element wiring to the tournament, and the
-                      design's own animation run from here (B9). */}
-                  {kind === 'tournament' && token && (
-                    <DesignBinder ownerRef={ownerRef} overlayId={row.id} token={token}
-                                  url={row.url} scripted={row.binding === 'scripted'} onSaved={() => setReplay((n) => n + 1)} />
-                  )}
-                  </div>
-                  )}
-                </div>
-              ))}
-            </div>}
+      <div className={styles.linkBox}>
+        <code className={styles.url}>{row.url}</code>
+        <p className={styles.hint}>
+          {tt('production.hideHint', 'Hiding the link blanks it in every source that shows it. Add ?always to a link that must never hide.')}
+        </p>
+        <button type="button" className={styles.ghostSmall}
+                onClick={() => ov.setHidden(row.id, row.on_air !== false)}>
+          {row.on_air !== false
+            ? tt('production.hideLink', 'Hide its own link')
+            : tt('production.showLink', 'Show it')}
+        </button>
+      </div>
     </div>
   );
 }

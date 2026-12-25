@@ -185,6 +185,8 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
   const tt = useT();
   const s = value || defaultBR();
   const set = (key, v) => onChange({ ...s, [key]: v });
+  // Scored by time, there are no points to set and no match point (K66).
+  const byTime = s.score_by === 'time';
 
   const pickPreset = preset => {
     if (preset === 'custom') {
@@ -199,7 +201,7 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
       <p className={styles.subhead}>{tt('br.lobbiesHead', 'Lobbies')}</p>
       <div className={styles.fields}>
         <label className={styles.field}>
-          <span className={styles.fieldLabel}>{tt('br.lobbySize', 'Squads in a lobby')}</span>
+          <span className={styles.fieldLabel}>{tt('br.lobbySize', 'Places in a lobby')}</span>
           <input className={styles.number} type="number" min="2" max="100"
                  value={s.lobby_size} disabled={disabled || drawn}
                  onChange={e => set('lobby_size', num(e.target.value, 12))} />
@@ -229,6 +231,7 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
           {tt('br.scoreByTimeNote', 'Lowest total time wins. Leave the placement empty and it follows from the times.')}
         </p>
       )}
+      {!byTime && <>
       <div className={styles.field}>
         <span className={styles.fieldLabel}>{tt('br.placementTable', 'Placement points')}</span>
         <Chips value={s.placement_preset} disabled={disabled}
@@ -266,6 +269,7 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
       <p className={styles.note}>
         {tt('br.scoringNote', 'A squad that did not play a match gets no placement points for it. Bonus and penalty points are added per match when results are entered, each with a reason.')}
       </p>
+      </>}
 
       <p className={styles.subhead}>{tt('br.tiebreakHead', 'Level on points')}</p>
       <p className={styles.note}>
@@ -292,6 +296,7 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
                onChange={v => set('mvp_scope', v)} />
       </div>
 
+      {!byTime && <>
       <p className={styles.subhead}>{tt('br.matchPointHead', 'Match point')}</p>
       <label className={styles.field}>
         <span className={styles.fieldLabel}>
@@ -304,6 +309,7 @@ export default function BRSettingsFields({ value, onChange, disabled = false, is
       <p className={styles.note}>
         {tt('br.matchPointNote', 'Once a squad is at or over this total, the first match it wins takes the lobby, whatever the points say.')}
       </p>
+      </>}
 
       {!isLast && <>
         <p className={styles.subhead}>{tt('br.throughHead', 'Going through')}</p>

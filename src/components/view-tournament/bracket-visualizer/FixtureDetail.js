@@ -14,11 +14,13 @@
 // either view.
 
 import { useCallback, useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { IoClose } from 'react-icons/io5';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatWithZone } from '@/lib/datetime';
 import styles from './fixture-detail.module.css';
+import InfoTip from '@/components/info-tip/InfoTip';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { sideLabel } from '@/lib/slotLabel';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
@@ -72,7 +74,10 @@ export default function FixtureDetail({ match, onClose, format }) {
 
   const one = sideLabel(tt, match, 1, format);
   const two = sideLabel(tt, match, 2, format);
-  const done = match.status === 'completed';
+  const done = ['completed', 'walkover_p1', 'walkover_p2'].includes(match.status);
+  // Closed with nobody there is a bye to the server; nobody went through.
+  const bye = match.status === 'bye' && match.forfeit_reason !== 'both_no_show';
+  const noGame = done && (match.status !== 'completed' || match.forfeit_reason);
   const seats = tie?.fixtures || [];
   const agg = tie?.aggregate;
   const rule = tie?.tie_rule || 'goals';
@@ -84,7 +89,9 @@ export default function FixtureDetail({ match, onClose, format }) {
     return tt('fixture.seatN', 'Seat {n}').replace('{n}', seat.slot);
   };
 
-  return (
+  // Out of the page it was opened from; inside a widget, to the widget's own
+  // frame, which carries the colours the organiser chose for it.
+  return createPortal(
     <div className={styles.overlay}
          onPointerDown={markScrimDown} data-scrim="" onClick={e => { if (isScrimClick(e)) onClose(); }}>
       <div className={styles.panel} role="dialog" aria-modal="true">
@@ -101,8 +108,11 @@ export default function FixtureDetail({ match, onClose, format }) {
         <div className={styles.score}>
           <span className={styles.scoreName}>{one}</span>
           <span className={styles.scoreNums}>
-            {done ? `${match.score_p1} - ${match.score_p2}`
-              : tt('bracket.toPlay', 'to play')}
+            {noGame && match.score_p1 === match.score_p2 ? tt('bracket.walkoverShort', 'walkover')
+              : done ? `${match.score_p1} - ${match.score_p2}`
+                : bye ? tt('bracket.byeShort', 'bye')
+                  : match.forfeit_reason === 'both_no_show' ? tt('match.vs', 'v')
+                    : tt('bracket.toPlay', 'to play')}
           </span>
           <span className={styles.scoreName}>{two}</span>
         </div>
@@ -123,6 +133,7 @@ export default function FixtureDetail({ match, onClose, format }) {
           <>
             <p className={styles.seatsTitle}>
               {tt('fixture.seats', 'The matches inside it')}
+              <InfoTip text={tt('fixture.tipSeat', 'A seat is one player against one player. The seats are added up to settle the fixture.')} />
             </p>
             <ul className={styles.seats}>
               {seats.map(seat => {
@@ -167,9 +178,16 @@ export default function FixtureDetail({ match, onClose, format }) {
 
         {!loading && !loadError && seats.length === 0 && (
           <p className={styles.state}>
-            {done
-              ? tt('fixture.single', 'One match, and that is the result.')
-              : tt('fixture.notYet', 'Not played yet.')}
+            {bye
+              ? tt('bracket.bye', 'Through without playing')
+              : match.forfeit_reason === 'both_no_show'
+                ? tt('bracket.neitherTurnedUp', 'Neither side turned up')
+                : noGame
+                  ? tt('bracket.walkover', 'Won without playing')
+                  : done
+                    ? tt('fixture.single', 'One match, and that is the result.')
+                    : tt('fixture.notYet', 'Not played yet.')}
+            {bye && <InfoTip text={tt('bracket.tip.bye', 'A bye: nobody was drawn against this side, so it moves on without playing.')} />}
           </p>
         )}
 
@@ -188,6 +206,7 @@ export default function FixtureDetail({ match, onClose, format }) {
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.querySelector('[data-vent-embed]') || document.body,
   );
 }

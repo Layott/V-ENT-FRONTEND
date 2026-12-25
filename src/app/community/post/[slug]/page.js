@@ -20,7 +20,7 @@ const PostBySlug = async props => {
   const described = await postMetadata(raw, slug);
 
   return (
-    <Suspense fallback={<ServedSummary title={described?.title} description={described?.description} />}>
+    <Suspense fallback={<ServedSummary kind="page" title={described?.title} description={described?.description} />}>
       <PostInner slug={slug} />
     </Suspense>
   );

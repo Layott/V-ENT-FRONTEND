@@ -43,10 +43,8 @@ const WebSocialLink = ({
   const tt = useT();
   const [fields, setFields] = useState(() => DEFAULT_LINK_FIELDS.map(field => ({
     ...field,
-    value: formData?.webSocialLinks?.[field.key] || ''
+    value: formData?.webSocialLinks?.[field.key] || formData?.[field.key] || ''
   })));
-  const [isModalOpen, setIsModalOpen] = useState(false);
-  const [newLabel, setNewLabel] = useState('');
   const syncWithFormData = updatedFields => {
     setFields(updatedFields);
     const updatedData = {};
@@ -57,27 +55,6 @@ const WebSocialLink = ({
       updatedData[key] = value;
     });
     updateFormData('webSocialLinks', updatedData);
-  };
-  const handleAddField = () => {
-    setIsModalOpen(true);
-  };
-  const handleModalOkay = () => {
-    if (newLabel.trim()) {
-      const formattedKey = `${newLabel.trim().toLowerCase().replace(/\s+/g, '_')}_link`;
-      const updatedFields = [...fields, {
-        label: newLabel,
-        key: formattedKey,
-        placeholder: 'https://examples.com/',
-        value: ''
-      }];
-      syncWithFormData(updatedFields);
-    }
-    setIsModalOpen(false);
-    setNewLabel('');
-  };
-  const handleModalCancel = () => {
-    setIsModalOpen(false);
-    setNewLabel('');
   };
   const handleDeleteField = index => {
     const updatedFields = fields.filter((_, i) => i !== index);
@@ -106,21 +83,7 @@ const WebSocialLink = ({
             </div>)}
         </div>
 
-        <button type="button" className={styles.addButton} onClick={handleAddField}>
-          {tt("ui.add.another.field.233f", "Add Another Field")}
-        </button>
       </div>
-
-      {isModalOpen && <div className={styles.modalOverlay}>
-          <div className={styles.modal}>
-            <h3>{tt("ui.enter.name.field.236a", "Enter Name for the Field")}</h3>
-            <input id={newLabel} type="text" value={newLabel} onChange={e => setNewLabel(e.target.value)} placeholder={tt("ui.enter.field.name.44bc", "Enter Field Name")} className={`${styles.modalInput} ${createTournamentStyles.inputText}`} />
-            <div className={styles.modalBTNContainer}>
-              <button onClick={handleModalOkay} className={styles.okayBTN}>{tt("ui.okay.d544", "Okay")}</button>
-              <button onClick={handleModalCancel} className={styles.cancelBTN}>{tt("ui.cancel.77df", "Cancel")}</button>
-            </div>
-          </div>
-        </div>}
     </div>;
 };
 export default WebSocialLink;

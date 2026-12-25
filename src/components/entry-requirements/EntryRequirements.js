@@ -14,7 +14,7 @@
 // form that offers a requirement the server refuses is worse than one that
 // offers fewer.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import {
   LuArrowDown, LuArrowUp, LuCheck, LuPlus, LuX,
@@ -22,6 +22,7 @@ import {
 import { apiMessage } from '@/lib/apiMessage';
 import { useT } from '@/i18n/LanguageProvider';
 import { kindLabel } from './kinds';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './entry-requirements.module.css';
 import UserChip from '@/components/user-chip/UserChip';
 
@@ -61,6 +62,9 @@ export default function EntryRequirements({ tournamentId, token, canEdit = true 
   const [adding, setAdding] = useState(false);
   const [refusing, setRefusing] = useState(null); // submission id
   const [refusalNote, setRefusalNote] = useState('');
+  // The list as the server holds it, to know whether there is work to lose.
+  const stored = useRef('[]');
+  useUnsaved(Boolean(refusalNote.trim() || (rows && JSON.stringify(rows) !== stored.current)));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -69,6 +73,7 @@ export default function EntryRequirements({ tournamentId, token, canEdit = true 
       const res = await fetch(`${base()}/${tournamentId}/requirements/`);
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.status === 'success') {
+        stored.current = JSON.stringify(body.data.requirements || []);
         setRows(body.data.requirements || []);
         setCatalogue(body.data.catalogue || []);
         setHasPremium(Boolean(body.data.has_premium));
@@ -153,6 +158,7 @@ export default function EntryRequirements({ tournamentId, token, canEdit = true 
       });
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.status === 'success') {
+        stored.current = JSON.stringify(body.data.requirements || []);
         setRows(body.data.requirements || []);
         setNote(body.data.requirements?.length
           ? tt('req.saved', 'Entry requirements saved.')

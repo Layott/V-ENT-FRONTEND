@@ -14,9 +14,10 @@
 // they beat it in both directions. A deadline that cannot be lifted is one that
 // ruins an event the night somebody's power goes out.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './lineup-rules.module.css';
 import DateField from '@/components/date-field/DateField';
 
@@ -48,6 +49,8 @@ export default function LineupRulesPanel({ tournamentRef, token, showToast,
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [draft, setDraft] = useState({});
+  const stored = useRef('{}');
+  useUnsaved(JSON.stringify(draft) !== stored.current);
 
   const load = useCallback(async () => {
     if (!tournamentRef) { setLoading(false); return; }
@@ -57,7 +60,7 @@ export default function LineupRulesPanel({ tournamentRef, token, showToast,
       if (body?.status === 'success') {
         const found = body.data.rules || {};
         setRules(found);
-        setDraft({
+        const read = {
           enabled: Boolean(found.enabled),
           opens_at: forInput(found.opens_at),
           closes_at: forInput(found.closes_at),
@@ -68,7 +71,9 @@ export default function LineupRulesPanel({ tournamentRef, token, showToast,
           changes_close_at: forInput(found.changes_close_at),
           locked_by_hand: Boolean(found.locked_by_hand),
           reopened_by_hand: Boolean(found.reopened_by_hand),
-        });
+        };
+        stored.current = JSON.stringify(read);
+        setDraft(read);
         setError('');
       } else {
         setError(apiMessage(tt, body, 'rules.loadFailed', 'Could not load the deadline.'));

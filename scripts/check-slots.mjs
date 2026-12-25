@@ -58,7 +58,8 @@ export function findSlots(files, root = FRONTEND) {
       if (t.startsWith('//') || t.startsWith('*')) return;
       if (!READ.test(line)) return;
       // Handed straight to the helper on the same line is the right shape.
-      if (/slotsText\(/.test(line)) return;
+      // `placesText` is the same module's sentence for a cap on its own.
+      if (/(slotsText|placesText)\(/.test(line)) return;
       hits.push(`${rel}:${i + 1}: ${t.slice(0, 110)}`);
     });
   }
@@ -73,6 +74,7 @@ function selfTest() {
     ['src/b.js', "<p>{tournament.current_participants ?? 0}/{tournament.max_participants ?? '-'}</p>", 1],
     ['src/c.js', "  const max = t?.max_participants ?? 0;", 1],
     ['src/d.js', "<span>{slotsText(tt, t.current_participants, t.max_participants)}</span>", 0],
+    ['src/g.js', "<p>{placesText(tt, tournament.max_participants)}</p>", 0],
     ['src/e.js', "// never write {t.max_participants} by hand", 0],
     ['src/lib/slots.js', "const cap = Number(max_participants) || 0;", 0],
     ['src/f.js', "<span>{t.current_participants} entered</span>", 0],

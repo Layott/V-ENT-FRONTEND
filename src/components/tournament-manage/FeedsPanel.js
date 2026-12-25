@@ -19,6 +19,8 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { feedSentence } from '@/lib/feedWords';
+import { feedDoor, readyToSend } from '@/lib/feedSend';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './stages-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -62,7 +64,7 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
   useAutoRefresh(() => load({ quiet: true }));
 
   const startAdding = async () => {
-    setDraft({ ...blank(), targetStage: String(stages[0]?.id || '') });
+    setDraft({ ...blank(), targetStage: String(stages.find(s => !s.drawn_at)?.id || '') });
     setProblem('');
     if (mine) return;
     try {
@@ -249,9 +251,7 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
   const sendNow = async feed => {
     setBusy(true);
     setProblem('');
-    const door = feed.source.circuit
-      ? `${API}/tournament/${tournamentRef}/feeds/${feed.id}/pull/`
-      : `${API}/tournament/${tournamentRef}/stages/${feed.source.stage_id}/lines/${feed.id}/pull/`;
+    const door = feedDoor(API, tournamentRef, feed);
     try {
       const res = await fetch(door, {
         method: 'POST', headers: { 'Content-Type': 'application/json', ...auth }, body: '{}',
@@ -275,6 +275,8 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
       setBusy(false);
     }
   };
+
+  useUnsaved(Boolean(draft && (draft.source || draft.circuit)), { discard: () => setDraft(null) });
 
   const set = (key, value) => setDraft(d => ({ ...d, [key]: value }));
   const chosenStage = sourceStages.find(s => String(s.id) === String(draft?.sourceStage));
@@ -306,9 +308,13 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
               ? tt('feeds.sent', 'Sent: {n}').replace('{n}', feed.sent_count)
               : feed.source.circuit
                 ? tt('feeds.circuitWaits', 'Waits for you: the ranking keeps moving until you send these places in.')
-                : tt('feeds.waiting', 'Waits for {stage} to finish').replace('{stage}', feed.source.stage)}
+                : readyToSend(feed)
+                  ? tt('feeds.isFinished', '{tournament} has finished {stage}.')
+                    .replace('{tournament}', () => feed.source.tournament.title)
+                    .replace('{stage}', () => feed.source.stage)
+                  : tt('feeds.waiting', 'Waits for {stage} to finish').replace('{stage}', feed.source.stage)}
           </p>
-          {!feed.fired_at && feed.source.circuit && (
+          {!feed.fired_at && (feed.source.circuit || readyToSend(feed)) && (
             <button type="button" className={styles.save} disabled={busy} onClick={() => sendNow(feed)}>
               {tt('feeds.sendNow', 'Send now')}
             </button>
@@ -334,7 +340,7 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
             </div>
           ))}
           {(feed.waiting || []).map((w, i) => (
-            <div key={`w-${i}`} className={styles.feedQualifier}>
+            <div key={`w-${i}`} className={styles.feedQualifier} data-declined="">
               <span className={styles.note}>
                 {tt('feeds.waitingPlace', 'A declined place waits for you: place {place}.').replace('{place}', w.place ?? '')}
               </span>
@@ -426,7 +432,8 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
                 ? tt('feeds.readyToSend', '{stage} is finished: send them when you are ready.').replace('{stage}', feed.source.stage)
                 : tt('feeds.waiting', 'Waits for {stage} to finish').replace('{stage}', feed.source.stage)}
           </p>
-          {!feed.fired_at && (
+          {/* Nothing to send until the stage it sends from has finished (K79). */}
+          {readyToSend(feed) && (
             <button type="button" className={styles.save} disabled={busy} onClick={() => sendNow(feed)}>
               {tt('feeds.sendNow', 'Send now')}
             </button>
@@ -434,7 +441,8 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
         </div>
       ))}
 
-      {!draft && stages.length > 0 && (
+      {/* Only a stage still to be drawn can take places (K78). */}
+      {!draft && stages.some(s => !s.drawn_at) && (
         <button type="button" className={styles.quiet} disabled={busy} onClick={startAdding}>
           {tt('feeds.addWithCircuits', 'Take places from another tournament or a circuit ranking')}
         </button>
@@ -524,7 +532,7 @@ export default function FeedsPanel({ tournamentRef, stages, token, showToast, on
               <span className={styles.fieldLabel}>{tt('feeds.targetStage', 'Into which stage here')}</span>
               <select className={styles.select} value={draft.targetStage} disabled={busy}
                       onChange={e => set('targetStage', e.target.value)}>
-                {stages.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                {stages.filter(s => !s.drawn_at).map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
             </label>
             {!fromCircuit && (

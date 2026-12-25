@@ -24,6 +24,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatDateTime } from '@/lib/datetime';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './discord-channels.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -40,6 +41,7 @@ export default function DiscordChannels({ kind, reference, token, showToast }) {
   const [removing, setRemoving] = useState(null);
   const [label, setLabel] = useState('');
   const [busy, setBusy] = useState(false);
+  useUnsaved(Boolean(url.trim() || label.trim()), { discard: () => { setUrl(''); setLabel(''); } });
 
   const base = `${API}/auth/discord/webhooks/${kind}/${reference}/`;
 

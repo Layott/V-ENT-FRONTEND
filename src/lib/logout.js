@@ -7,6 +7,7 @@
 // the middleware accepts on its own, so Logout did not log anybody out.
 
 import { signOut } from 'next-auth/react';
+import { askToLeave } from '@/lib/unsaved';
 
 /** Expire the httpOnly cookies a page script cannot reach.
  *
@@ -32,7 +33,12 @@ export async function clearSessionCookies() {
  * is no moment where the middleware sees a half-cleared state and bounces the
  * person back into the account they are trying to leave.
  */
-export async function logOut() {
+export function logOut() {
+  // Unsaved work is asked about while there is still a session to save it with.
+  askToLeave(signOutNow);
+}
+
+async function signOutNow() {
   try {
     localStorage.removeItem('userProfile');
     localStorage.removeItem('authToken');

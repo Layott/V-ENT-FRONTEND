@@ -64,6 +64,7 @@
 }
 
 .blurredContainer {
+  /* design-allow decorative-blur: real content dimmed behind the "not available" notice, not a glowing shape */
   filter: blur(5px);
 }
 

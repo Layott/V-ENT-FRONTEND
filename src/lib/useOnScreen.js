@@ -9,13 +9,14 @@
 // data and their battery, and costs the API a burst of requests from a single
 // address, which is what got the console rate limited on 3 September.
 //
-// Returns true when at least a sliver of the element is on screen, and stays
-// true for `keepAlive` after it leaves, so scrolling a card just past the edge
-// and back does not tear the overlay down and build it again.
+// Returns true when at least a sliver of the element is on screen (or `ratio`
+// of it, where one is given), and stays true for `keepAlive` after it leaves,
+// so scrolling a card just past the edge and back does not tear the overlay
+// down and build it again.
 
 import { useEffect, useRef, useState } from 'react';
 
-export default function useOnScreen(ref, { rootMargin = '200px', keepAlive = 3000 } = {}) {
+export default function useOnScreen(ref, { rootMargin = '200px', keepAlive = 3000, ratio = 0 } = {}) {
   const [onScreen, setOnScreen] = useState(false);
   const leaving = useRef(null);
 
@@ -31,8 +32,10 @@ export default function useOnScreen(ref, { rootMargin = '200px', keepAlive = 300
       return undefined;
     }
 
-    const observer = new IntersectionObserver(([entry]) => {
-      if (entry.isIntersecting) {
+    const observer = new IntersectionObserver((entries) => {
+      // Several changes can arrive together; only the last is how it is now.
+      const entry = entries[entries.length - 1];
+      if (entry.isIntersecting && entry.intersectionRatio >= ratio) {
         if (leaving.current) { clearTimeout(leaving.current); leaving.current = null; }
         setOnScreen(true);
       } else if (!leaving.current) {
@@ -41,14 +44,14 @@ export default function useOnScreen(ref, { rootMargin = '200px', keepAlive = 300
           setOnScreen(false);
         }, keepAlive);
       }
-    }, { rootMargin });
+    }, { rootMargin, threshold: ratio });
 
     observer.observe(node);
     return () => {
       observer.disconnect();
       if (leaving.current) { clearTimeout(leaving.current); leaving.current = null; }
     };
-  }, [ref, rootMargin, keepAlive]);
+  }, [ref, rootMargin, keepAlive, ratio]);
 
   return onScreen;
 }

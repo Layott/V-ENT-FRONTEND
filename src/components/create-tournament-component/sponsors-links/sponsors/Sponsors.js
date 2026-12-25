@@ -5,7 +5,6 @@ import { mediaUrl } from '@/lib/mediaUrl';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useRef } from 'react';
 import Image from '@/components/media-image/MediaImage';
-import { FaAsterisk } from "react-icons/fa6";
 import { BiUpload } from "react-icons/bi";
 import { FaTrash } from "react-icons/fa";
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
@@ -40,6 +39,9 @@ const Sponsors = ({
   const handleFieldChange = (index, key, value) => {
     const updatedFields = [...fields];
     updatedFields[index][key] = value;
+    // Another account is another kind of sponsor: a type read from the saved
+    // one (a team, an organisation) must not travel with a new name.
+    if (key === 'username') updatedFields[index].type = '';
     setFields(updatedFields);
     updateFormData('sponsors', updatedFields); // Update parent formData
   };
@@ -99,10 +101,7 @@ const Sponsors = ({
             <div className={`${createTournamentStyles.twoBoxesInRowContainer} ${styles.twoBoxesInRowContainer}`}>
               <div className={createTournamentStyles.inputGroup}>
                 <label htmlFor={`sponsorName-${index}`} className={createTournamentStyles.labelWithAsterisk}>
-                  <span className="fieldLabelRow">{tt("ui.sponsor.name.32b9", "Sponsor Name")}
-                  <span className={createTournamentStyles.asteriskSpan}>
-                    <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                  </span> <InfoTip id="sponsorName" /></span>
+                  <span className="fieldLabelRow">{tt("ui.sponsor.name.32b9", "Sponsor Name")} <InfoTip id="sponsorName" /></span>
                 </label>
                 <input id={`sponsorName-${index}`} type="text" placeholder={tt("ui.enter.sponsor.name.2574", "Enter sponsor name")} className={createTournamentStyles.inputText} value={field.name} onChange={e => handleFieldChange(index, 'name', e.target.value)} />
               </div>

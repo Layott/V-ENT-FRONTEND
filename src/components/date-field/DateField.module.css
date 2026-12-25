@@ -343,6 +343,31 @@
   .jumpSelect {
     min-height: 44px;
   }
+
+  /* The same floor makes every day 44px wide, seven of them wider than the
+     268px panel: Saturday and the next-month arrow stood outside it and the
+     day names no longer sat over their columns (walk, 24 December 2026). The
+     panel takes seven 44px days. On a phone narrower than that the days share
+     the sheet instead of leaving it. */
+  .pop {
+    width: 346px;
+  }
+
+  .day {
+    min-width: 0;
+    height: 44px;
+  }
+
+  .weekdays,
+  .grid {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .pop {
+    width: auto;
+  }
 }
 
 /* A thumb needs 44px (audit 557 round 3). */

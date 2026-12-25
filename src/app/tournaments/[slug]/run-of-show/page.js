@@ -51,7 +51,7 @@ const TournamentRunOfShow = async props => {
   const described = await generateMetadata(props);
 
   return (
-    <Suspense fallback={<ServedSummary title={described?.title} description={described?.description} />}>
+    <Suspense fallback={<ServedSummary kind="page" title={described?.title} description={described?.description} />}>
       <RunOfShowScreen
         sheet={sheet}
         kind="tournament"

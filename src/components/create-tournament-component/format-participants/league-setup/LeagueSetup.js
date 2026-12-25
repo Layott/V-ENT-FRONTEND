@@ -20,6 +20,8 @@ import { FiChevronDown, FiChevronUp, FiInfo } from 'react-icons/fi';
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import styles from './league-setup.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import useGames from '@/hooks/useGames';
+import { placesOf, takesTeams, tiebreakerWords } from '@/lib/tournamentChoices';
 
 // Every format whose winner comes off a table rather than out of a bracket.
 const TABLE_FORMATS = new Set([
@@ -30,20 +32,20 @@ const TABLE_FORMATS = new Set([
 export const isLeagueFormat = value => TABLE_FORMATS.has(
   String(value || '').trim().toLowerCase());
 
-// The six the CEO listed, in the order they gave them. The organiser reorders.
-const TIEBREAKS = [
-  ['goal_difference', 'league.tbGoalDifference', 'Goal difference'],
-  ['goals_for', 'league.tbGoalsFor', 'Goals scored'],
-  ['head_to_head', 'league.tbHeadToHead', 'Head to head'],
-  ['wins', 'league.tbWins', 'Most wins'],
-];
+// The ones the CEO listed, in the order they gave them. The organiser reorders.
+// Their words follow the game (lib/tournamentChoices).
+const TIEBREAKS = ['goal_difference', 'goals_for', 'head_to_head', 'wins'];
 
-const DEFAULT_ORDER = TIEBREAKS.map(([key]) => key);
+const DEFAULT_ORDER = TIEBREAKS;
 
 export default function LeagueSetup({ formData = {}, updateFormData }) {
   const tt = useT();
 
-  const seats = Number(formData.players_per_team ?? formData.team_size ?? 1) || 1;
+  const { games } = useGames();
+  const football = Boolean(games.find(g => (g.game_title || g.name) === formData.game)?.football);
+  // A side only fields several players where teams enter.
+  const teams = !formData.tournament_access || takesTeams(formData.tournament_access);
+  const seats = teams ? Number(formData.players_per_team || formData.team_size) || 1 : 1;
   const pointsWin = formData.points_win ?? 3;
   const pointsDraw = formData.points_draw ?? 1;
   const pointsLoss = formData.points_loss ?? 0;
@@ -85,8 +87,7 @@ export default function LeagueSetup({ formData = {}, updateFormData }) {
     return next;
   });
 
-  const entrants = Number(formData.max_number_of_participants
-    || formData.min_number_of_participants || 0);
+  const entrants = Number(placesOf(formData) || formData.min_number_of_participants || 0);
 
   // What the organiser is actually about to run. Ten fixtures of two seats is
   // twenty matches on the floor, and the day plan is built from that number,
@@ -115,12 +116,12 @@ export default function LeagueSetup({ formData = {}, updateFormData }) {
         </p>
 
         {/* Seats. The setting that changes the shape rather than the sums. */}
-        <label className={styles.field}>
+        {teams && <label className={styles.field}>
           <span className={styles.label}>
             {tt('league.seats', 'Players each side fields in one fixture')}
           </span>
           <input className={styles.input} type="number" min="1" max="10"
-                 value={seats}
+                 value={formData.players_per_team ?? ''} placeholder={String(seats)}
                  onChange={e => num('players_per_team', e.target.value)} />
           <span className={styles.hint}>
             {seats > 1
@@ -128,7 +129,7 @@ export default function LeagueSetup({ formData = {}, updateFormData }) {
                 .replace(/\{n\}/g, String(seats))
               : tt('league.seatsOne', 'One player a side, so a fixture is a single match.')}
           </span>
-        </label>
+        </label>}
 
         {seats > 1 && (
           <div className={styles.worked}>
@@ -171,12 +172,12 @@ ${tt('league.workedAggregate', 'aggregate')}   A 3 - 2 B  ${tt('league.workedWho
         </p>
         <ol className={styles.tbList}>
           {order.map((key, index) => {
-            const row = TIEBREAKS.find(([k]) => k === key);
-            if (!row) return null;
+            const words = tiebreakerWords(key, football);
+            if (!words) return null;
             return (
               <li key={key} className={styles.tbRow}>
                 <span className={styles.tbRank}>{index + 1}</span>
-                <span className={styles.tbName}>{tt(row[1], row[2])}</span>
+                <span className={styles.tbName}>{tt(...words)}</span>
                 <span className={styles.tbMove}>
                   <button type="button" className={styles.tbBtn} disabled={index === 0}
                           onClick={() => move(index, -1)}

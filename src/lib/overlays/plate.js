@@ -10,7 +10,10 @@
  * Field keys and roles match startingSoon.js, so one overlay style (inbox 393)
  * dresses every screen alike.
  */
-import { W, H, step, ease, colour, fitText, roundRect, drawPicture } from './engine';
+import { W, H, step, ease, colour, fitText, roundRect, drawPicture, tight } from './engine';
+import { piece, picture, words as lookWords } from './looks';
+
+export { tight };
 
 /** The fields every plate design has. `only` picks a subset by key. */
 export function plateFields({ only } = {}) {
@@ -27,9 +30,6 @@ export function plateFields({ only } = {}) {
   ];
   return only ? all.filter((f) => only.includes(f.key)) : all;
 }
-
-/** Silkscreen spaces wider than the PSD's Gameplay; drawn a little tighter. */
-export const tight = (face) => (face === 'pixel' || !face ? '-0.06em' : '0px');
 
 /** The whole-frame plate, with rounded holes cut where video shows through. */
 export function drawPlate(ctx, T, p, holes = []) {
@@ -56,23 +56,29 @@ export function drawPlate(ctx, T, p, holes = []) {
   }
 }
 
-/** A logo arriving with the design: a small rise in scale, then still. */
-export function drawLogoIn(ctx, img, box, e, align = 'center') {
-  if (!img || e <= 0) return;
-  const k = 0.85 + 0.15 * e;
-  ctx.save();
-  ctx.globalAlpha = Math.min(1, e);
-  ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
-  ctx.scale(k, k);
-  drawPicture(ctx, img, -box.w / 2, -box.h / 2, box.w, box.h, align);
-  ctx.restore();
+/** A logo arriving with the design: a small rise in scale, then still. With
+ *  `r` and `id` it is a piece the organiser can change. */
+export function drawLogoIn(ctx, img, box, e, align = 'center', r = null, id = '') {
+  if (!img) return;
+  const arrive = (put) => {
+    if (e <= 0) return;
+    const k = 0.85 + 0.15 * e;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, e);
+    ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
+    ctx.scale(k, k);
+    put(-box.w / 2, -box.h / 2, box.w, box.h, align);
+    ctx.restore();
+  };
+  if (r && id) picture(ctx, r, id, img, box, Math.max(0, Math.min(1, e)), arrive);
+  else arrive((x, y, w, h, side) => drawPicture(ctx, img, x, y, w, h, side));
 }
 
 /** The two corner marks of every PSD screen. */
 export function drawCornerLogos(ctx, T, r, start = 900) {
   const e = ease.back(step(T, start, 550));
-  drawLogoIn(ctx, r.images.logo, { x: 1537, y: 43, w: 300, h: 58 }, e, 'right');
-  drawLogoIn(ctx, r.images.partner_logo, { x: 77, y: 43, w: 260, h: 83 }, e, 'left');
+  drawLogoIn(ctx, r.images.logo, { x: 1537, y: 43, w: 300, h: 58 }, e, 'right', r, 'logo');
+  drawLogoIn(ctx, r.images.partner_logo, { x: 77, y: 43, w: 260, h: 83 }, e, 'left', r, 'partner_logo');
 }
 
 /**
@@ -80,13 +86,22 @@ export function drawCornerLogos(ctx, T, r, start = 900) {
  * wider than `maxW`. `align` left, center or right about `x`. Returns the
  * width drawn.
  */
-export function drawLine(ctx, text, { family, face, cap, maxW, x, top, align = 'left', e = 1, rise = 40, ink }) {
+export function drawLine(ctx, text, { family, face, cap, maxW, x, top, align = 'left', e = 1, rise = 40, ink, beside = '', r = null, id = '', inside = false }) {
   const words = String(text || '');
   if (!words) return 0;
   ctx.letterSpacing = tight(face);
-  const size = fitText(ctx, words, family, cap, maxW);
+  // `beside`: the text this one stands next to (the other player). Both take the
+  // smaller fit, so a long name never makes its opponent look bigger.
+  const size = Math.min(fitText(ctx, words, family, cap, maxW),
+    beside ? fitText(ctx, String(beside), family, cap, maxW) : Infinity);
   ctx.font = `${size}px ${family}`;
   const w = ctx.measureText(words).width;
+  if (r && id) {
+    const took = lookWords(ctx, r, id, words,
+      { family, face, size, maxW, align, x, cap, baseline: top + cap, ink, width: w },
+      { alpha: e, rise: rise * (1 - e), tight, inside });
+    if (took !== null) return took;
+  }
   const left = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x;
   ctx.globalAlpha = Math.max(0, Math.min(1, e));
   ctx.fillStyle = ink;
@@ -100,9 +115,11 @@ export function drawLine(ctx, text, { family, face, cap, maxW, x, top, align = '
  * The PSD's name tag: a white pill with the name in the plate's red, centred
  * in `box`, rising into place as `e` goes from 0 to 1.
  */
-export function drawNameTag(ctx, box, text, { family, face, fill, ink, e = 1 }) {
-  if (e <= 0 || !text) return;
+export function drawNameTag(ctx, box, text, { family, face, fill, ink, e = 1, r = null, id = '' }) {
+  if (!text) return;
   const dy = 24 * (1 - e);
+  const draw = () => {
+  if (e <= 0) return;
   ctx.save();
   ctx.globalAlpha = Math.min(1, e);
   ctx.fillStyle = fill;
@@ -112,5 +129,10 @@ export function drawNameTag(ctx, box, text, { family, face, fill, ink, e = 1 }) 
   drawLine(ctx, text, {
     family, face, cap: box.h * 0.46, maxW: box.w - 60, x: box.x + box.w / 2,
     top: box.y + dy + (box.h - box.h * 0.46) / 2, align: 'center', e: Math.min(1, e), rise: 0, ink,
+    r, id, inside: true,
   });
+  };
+  // The tag and its name move, size and hide as one piece.
+  if (r && id) piece(ctx, r, id, box, Math.max(0, Math.min(1, e)), draw, dy);
+  else draw();
 }

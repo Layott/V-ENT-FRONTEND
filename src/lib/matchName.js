@@ -15,6 +15,7 @@ export function matchName(tt, match, format) {
   const f = formatKey(format);
   const winnerPlace = Number(match.winner_place) || 0;
   const loserPlace = Number(match.loser_place) || 0;
+  if (winnerPlace === 3 && loserPlace === 4) return tt('stages.thirdPlace', 'Third-place match');
   if (winnerPlace > 1 && loserPlace) {
     return tt('bracket.forPlaces', 'For places {a} and {b}')
       .replace('{a}', winnerPlace).replace('{b}', loserPlace);

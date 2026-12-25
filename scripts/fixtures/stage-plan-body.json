@@ -1,0 +1,271 @@
+{
+ "draft": [
+  {
+   "key": "a",
+   "format": "round_robin",
+   "label": "Groups",
+   "advances": "2",
+   "groups": "4",
+   "starts_at": "2026-12-24T10:00",
+   "ends_at": "",
+   "place_type": "physical",
+   "location": "Gemini",
+   "virtual_link": "",
+   "placement": "random",
+   "direct_entrants": [
+    5
+   ],
+   "settings": {
+    "best_of": 1
+   },
+   "rules": {
+    "points_win": "3",
+    "points_draw": "",
+    "points_loss": 0,
+    "tiebreakers": [
+     "wins"
+    ],
+    "buchholz": "",
+    "owp_floor": ""
+   },
+   "id": 7
+  },
+  {
+   "key": "b",
+   "format": "gsl",
+   "label": "",
+   "advances": 9,
+   "groups": 3,
+   "starts_at": "",
+   "ends_at": "",
+   "place_type": "",
+   "location": "",
+   "virtual_link": "",
+   "placement": "cross",
+   "direct_entrants": [],
+   "settings": {
+    "best_of": 1
+   },
+   "rules": {}
+  },
+  {
+   "key": "c",
+   "format": "swiss",
+   "label": "",
+   "advances": "",
+   "groups": 0,
+   "starts_at": "",
+   "ends_at": "",
+   "place_type": "",
+   "location": "",
+   "virtual_link": "",
+   "placement": "cross",
+   "direct_entrants": [],
+   "settings": {
+    "best_of": 1
+   },
+   "rules": {
+    "buchholz": "points",
+    "owp_floor": "30"
+   }
+  },
+  {
+   "key": "d",
+   "format": "single_elimination",
+   "label": "",
+   "advances": 4,
+   "groups": 2,
+   "starts_at": "",
+   "ends_at": "2026-12-25T18:30",
+   "place_type": "online",
+   "location": "",
+   "virtual_link": "https://x.test",
+   "placement": "by_record",
+   "direct_entrants": [
+    9,
+    10
+   ],
+   "settings": {
+    "best_of": 1
+   },
+   "rules": {
+    "points_win": 3
+   }
+  }
+ ],
+ "draftLines": [
+  {
+   "k": "ab",
+   "id": 3,
+   "source": "a",
+   "target": "b",
+   "group": "1",
+   "place_from": "2",
+   "place_to": "3",
+   "side": "any",
+   "carry_points": 1,
+   "fire": "after_preview",
+   "fired": false
+  },
+  {
+   "k": "bc",
+   "id": null,
+   "source": "b",
+   "target": "c",
+   "group": "",
+   "place_from": 1,
+   "place_to": "",
+   "side": "any",
+   "carry_points": false,
+   "fire": "after_preview",
+   "fired": false
+  },
+  {
+   "k": "gonec",
+   "id": null,
+   "source": "gone",
+   "target": "c",
+   "group": null,
+   "place_from": 1,
+   "place_to": 2,
+   "side": "any",
+   "carry_points": false,
+   "fire": "after_preview",
+   "fired": false
+  },
+  {
+   "k": "cd",
+   "id": null,
+   "source": "c",
+   "target": "d",
+   "group": null,
+   "place_from": 1,
+   "place_to": 2,
+   "side": "losers",
+   "carry_points": false,
+   "fire": "manual",
+   "fired": true
+  }
+ ],
+ "sent": {
+  "stages": [
+   {
+    "id": 7,
+    "format": "round_robin",
+    "label": "Groups",
+    "advances": 2,
+    "groups": 4,
+    "starts_at": "ISO(2026-12-24T10:00)",
+    "ends_at": "",
+    "place_type": "physical",
+    "location": "Gemini",
+    "virtual_link": "",
+    "placement": "cross",
+    "direct_entrants": [],
+    "settings": {
+     "best_of": 1
+    },
+    "rules": {
+     "points_win": 3,
+     "points_loss": 0,
+     "tiebreakers": [
+      "wins"
+     ]
+    }
+   },
+   {
+    "format": "gsl",
+    "label": "",
+    "advances": 2,
+    "groups": 0,
+    "starts_at": "",
+    "ends_at": "",
+    "place_type": "",
+    "location": "",
+    "virtual_link": "",
+    "placement": "cross",
+    "direct_entrants": [],
+    "settings": {
+     "best_of": 1
+    },
+    "rules": null
+   },
+   {
+    "format": "swiss",
+    "label": "",
+    "advances": 0,
+    "groups": 0,
+    "starts_at": "",
+    "ends_at": "",
+    "place_type": "",
+    "location": "",
+    "virtual_link": "",
+    "placement": "cross",
+    "direct_entrants": [],
+    "settings": {
+     "best_of": 1
+    },
+    "rules": {
+     "buchholz": "points",
+     "owp_floor": 30
+    }
+   },
+   {
+    "format": "single_elimination",
+    "label": "",
+    "advances": 0,
+    "groups": 0,
+    "starts_at": "",
+    "ends_at": "ISO(2026-12-25T18:30)",
+    "place_type": "online",
+    "location": "",
+    "virtual_link": "https://x.test",
+    "placement": "by_record",
+    "direct_entrants": [
+     9,
+     10
+    ],
+    "settings": {
+     "best_of": 1
+    },
+    "rules": null
+   }
+  ],
+  "progressions": [
+   {
+    "id": 3,
+    "source": 0,
+    "target": 1,
+    "group": 1,
+    "place_from": 2,
+    "place_to": 3,
+    "side": "any",
+    "carry_points": true,
+    "fire": "after_preview",
+    "order": 0
+   },
+   {
+    "source": 1,
+    "target": 2,
+    "group": null,
+    "place_from": 1,
+    "place_to": 0,
+    "side": "any",
+    "carry_points": false,
+    "fire": "after_preview",
+    "order": 1
+   },
+   {
+    "source": 2,
+    "target": 3,
+    "group": null,
+    "place_from": 1,
+    "place_to": 2,
+    "side": "losers",
+    "carry_points": false,
+    "fire": "manual",
+    "order": 3
+   }
+  ]
+ }
+}

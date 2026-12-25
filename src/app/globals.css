@@ -693,6 +693,12 @@ body {
   color: #ffffff;
 }
 
+/* Only the root may hide. With both on hidden the body becomes a scroll box of its own that never
+   scrolls, and position: sticky stops working on every page (inbox 719, 24 December 2026). */
+body {
+  overflow-x: clip;
+}
+
 /* The bottom menu (70px, fixed) is drawn at every width under 1024px, so the room for it is
    made once, here, rather than page by page. Pages that pad for it themselves get a little
    extra space; pages that forgot (or whose padding never took, like /rankings, whose last

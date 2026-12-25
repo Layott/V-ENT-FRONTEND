@@ -84,7 +84,7 @@ export default async function ProfileByUsername(props) {
         />
       )}
       <Suspense
-        fallback={<ServedSummary title={described?.title} description={described?.description} />}
+        fallback={<ServedSummary kind="profile" title={described?.title} description={described?.description} />}
       >
         <ProfileClient username={username} />
       </Suspense>

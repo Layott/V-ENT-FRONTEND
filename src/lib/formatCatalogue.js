@@ -159,19 +159,28 @@ export function structureLines(tt, entry) {
       { n: shape.participants, slots: shape.slots, wr: shape.winners_rounds,
         lr: shape.losers_rounds, games: shape.games }));
   } else if (shape && shape.kind === 'knockout') {
-    lines.push(fill('format.structKnockout',
+    lines.push(shape.games === 1 ? tt('format.structOneMatch', 'Two entrants and one match.') : fill('format.structKnockout',
       '{n} entrants in a bracket of {slots}: {rounds} rounds and {games} matches.',
       { n: shape.participants, slots: shape.slots, rounds: shape.rounds,
         games: shape.games }));
+  } else if (shape && shape.kind === 'swiss') {
+    lines.push(fill('format.structSwiss',
+      '{n} entrants play {rounds} rounds, {matches} matches in all. The table decides the winner.',
+      { n: shape.slots, rounds: shape.rounds, matches: shape.games }));
+    if (shape.sits_out_each_round) {
+      lines.push(tt('format.structSitsOut',
+        'An odd number means one side sits out each round.'));
+    }
   } else if (shape && shape.kind === 'points') {
     lines.push(tt('format.structPoints',
       'Everybody plays in the same match. How many matches, and what a placing is worth, is set in the rules.'));
   }
 
-  if (shape && shape.byes > 0) {
-    lines.push(fill('format.structByes',
-      '{byes} of them get a bye in the first round, which should go to the top seeds.',
-      { byes: shape.byes }));
+  // A Swiss counts one bye a round, which the line above already says.
+  if (shape && shape.byes > 0 && shape.kind !== 'swiss') {
+    lines.push(shape.byes === 1
+      ? tt('format.structBye', 'The top seed goes straight to round two.')
+      : fill('format.structByes', 'The top {byes} seeds go straight to round two.', { byes: shape.byes }));
   }
 
   if (shape && shape.problem === 'at_least') {
@@ -180,9 +189,6 @@ export function structureLines(tt, entry) {
   } else if (shape && shape.problem === 'at_most') {
     lines.push(fill('format.structNeedsAtMost',
       'This format takes at most {max} entrants.', { max: entry.max_participants }));
-  } else if (shape && shape.problem === 'even') {
-    lines.push(tt('format.structNeedsEven',
-      'This format needs an even number, so nobody is left without an opponent.'));
   }
 
   // Said last, and said plainly: the bracket that gets drawn today is not

@@ -72,6 +72,8 @@
 
 .rowActions { display: flex; gap: 0.35rem; flex-shrink: 0; }
 
+.ask { flex-basis: 100%; display: grid; gap: 0.5rem; }
+
 .accept,
 .decline,
 .primary,
@@ -83,7 +85,7 @@
   cursor: pointer;
   font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 0.82rem;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 0.8rem;
   transition: background-color 0.12s;
 }
@@ -216,11 +218,8 @@
   }
 }
 
-/* Three sheets, four formats each.
-
-   A row per sheet rather than twelve buttons in a heap: the sheet is the
-   decision and the format is a detail of it. Stacks on a phone, where the
-   formats wrap under their own name. */
+/* A row per sheet with one button; the kinds of file open under it. The sheet
+   is the decision and the format is a detail of it. */
 .sheets {
   display: flex;
   flex-direction: column;
@@ -246,8 +245,27 @@
 .sheetFormats {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.5rem;
+  gap: 0.25rem;
+  flex-basis: 100%;
+  background-color: var(--overlay-gray, #212225);
+  border-radius: 10px;
+  padding: 0.35rem;
 }
+
+.kind {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border-radius: 8px;
+  background: none;
+  color: #fff;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.kind:hover { background-color: rgba(255, 255, 255, 0.12); }
+.kind:disabled { opacity: 0.5; cursor: not-allowed; }
+.kind:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 @media (max-width: 560px) {
   .sheetName {
@@ -262,3 +280,5 @@
   font-weight: var(--fw-semi-bold);
   text-decoration: none;
 }
+
+.sheetRow > p { flex-basis: 100%; }

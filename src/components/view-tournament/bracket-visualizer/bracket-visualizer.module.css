@@ -23,6 +23,9 @@
 }
 
 .formatName {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   color: var(--bv-text, #fff);
   font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 1rem;
@@ -263,25 +266,35 @@
   .switchBtn { flex: 1; justify-content: center; }
 }
 
-/* The join between the two sides of a fixture. Sits in the gap rather than
-   taking a row of its own, so a fixture stays two lines tall. */
-.versus {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  background-color: var(--bv-surface, var(--overlay-gray, #212225));
-  border-radius: 8px;
-  color: var(--bv-muted, rgba(255, 255, 255, 0.35));
-  font-family: 'ClashGrotesk-Variable', sans-serif;
-  font-size: 0.6875rem;
-  letter-spacing: 0.08em;
-  padding: 1px 5px;
-  text-transform: uppercase;
-  pointer-events: none;
+/* The knockout tree: cards placed by lib/bracketTree, lines as flat fills. */
+.tree {
+  position: relative;
+  min-width: min-content;
 }
 
-.fixture { position: relative; }
+.treeTitle {
+  position: absolute;
+  top: 0;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link {
+  position: absolute;
+  background-color: var(--bv-surface-3, #4c4e57);
+}
+
+.node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.node > .fixture { flex: 0 0 auto; }
+
 
 /* A fixture is pressable in every view: it opens what happened inside it. */
 .fixture {

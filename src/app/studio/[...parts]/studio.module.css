@@ -23,6 +23,14 @@
   width: 100vw;
 }
 
+/* One of the Program source's four layers. Each is its own stacking context, so
+   nothing inside a lower layer can paint over a higher one. */
+.programLayer {
+  inset: 0;
+  isolation: isolate;
+  position: absolute;
+}
+
 /* ------------------------------------------------------ vertical output */
 /* B14: a 1080 x 1920 browser source holding the 1920 x 1080 frame at its own
    size, scaled. Inside it the stage fills the frame rather than the viewport,
@@ -563,6 +571,15 @@
   overflow: hidden;
 }
 
+/* The match for third, said on the match itself when it shares a column with
+   the final. */
+.treeThird {
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.8125rem;
+  font-weight: 550;
+  padding: 6px 12px 0;
+}
+
 .treeSide {
   align-items: center;
   display: flex;
@@ -703,12 +720,12 @@
   align-items: baseline;
   display: grid;
   gap: 18px;
-  grid-template-columns: 90px 1fr auto;
+  grid-template-columns: 112px 1fr auto;
   padding: 14px 24px;
 }
 
 .pgRow:nth-child(odd) { background: #26272b; }
-.pgTime { font-size: 1.375rem; font-weight: 600; opacity: 0.85; }
+.pgTime { font-size: 1.375rem; font-weight: 600; opacity: 0.85; white-space: nowrap; }
 
 /* The day, above the time, on a programme that runs over more than one day.
    Smaller and quieter: the time is what somebody in the hall is reading, the

@@ -2,21 +2,20 @@
 
 import { appLocale } from '@/lib/appLocale';
 import { apiMessage } from '@/lib/apiMessage';
-import { useState, useEffect, useMemo, Suspense } from 'react';
+import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import TournamentAccess from '@/components/view-tournament/access/TournamentAccess';
 import VenuePanel from '@/components/tournament-manage/VenuePanel';
-import PrizePlan from '@/components/tournament-prizes/PrizePlan';
-import { LuTrophy, LuUsers, LuCalendar, LuShuffle, LuPencil, LuEye, LuTriangleAlert, LuX, LuChevronUp, LuChevronDown } from 'react-icons/lu';
+import { LuTrophy, LuUsers, LuCalendar, LuPencil, LuEye, LuTriangleAlert, LuX } from 'react-icons/lu';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import RulesEditor from '@/components/rules-editor/RulesEditor';
 import EntryRequirements from '@/components/entry-requirements/EntryRequirements';
-import { ventFetch, API, tokenFrom, toTournament, tournamentStatus, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { ventFetch, API, tokenFrom, toTournament, tournamentStatus, followRename, ApiError } from '@/components/tournament-lib/tournamentApi';
 import styles from './manage.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
@@ -78,10 +77,19 @@ const ManageContent = ({
   // it, paid prizes), so the console around it reloads. Drawing here left
   // Match Control saying "No bracket has been generated" until a reload
   // (walk, 28 September 2026).
-  onChanged
+  onChanged,
+  // From the console: open another of its tabs; whether anything is drawn;
+  // why Cancel would be refused (null when it would not); and the organiser's
+  // own panels, which sit above the Cancel box.
+  onOpenTab,
+  drawn = false,
+  battleRoyale = false,
+  cancelRefusal = null,
+  children
 }) => {
   const tx = useTx();
   const tt = useT();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const id = slugFromPath || searchParams.get('id');
   const {
@@ -94,39 +102,10 @@ const ManageContent = ({
   const [error, setError] = useState(null);
   const [retryKey, setRetryKey] = useState(0);
   const [toast, setToast] = useState(null);
-  const [busyAction, setBusyAction] = useState(null); // 'bracket' | 'cancel' | null
-  // Drawing the bracket closes registration and cannot be undone, so it asks
-  // first (walk, 28 September 2026: it went live on one press).
-  const [confirmDraw, setConfirmDraw] = useState(false);
-  const [prizesOpen, setPrizesOpen] = useState(false);
+  const [busyAction, setBusyAction] = useState(null); // 'cancel' | null
+  const [cancelProblem, setCancelProblem] = useState('');
   const [cancelOpen, setCancelOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
-  // How the field is seeded when the bracket is drawn. Defaults to results,
-  // because that is the answer that is right whenever there is anything to go
-  // on, and harmlessly falls back when there is not.
-  const [seedStrategy, setSeedStrategy] = useState('ranked');
-  const [manualOrder, setManualOrder] = useState([]);
-  // The entrants in the order the organiser has arranged them, with anybody
-  // who registered after the arrangement appended rather than dropped.
-  const orderedEntrants = useMemo(() => {
-    const rows = participants.map((p, i) => ({
-      id: p?.registration_id ?? p?.id ?? i,
-      name: participantName(p),
-    }));
-    if (manualOrder.length === 0) return rows;
-    const byId = new Map(rows.map(r => [String(r.id), r]));
-    const picked = manualOrder.map(id => byId.get(String(id))).filter(Boolean);
-    const rest = rows.filter(r => !manualOrder.some(id => String(id) === String(r.id)));
-    return [...picked, ...rest];
-  }, [participants, manualOrder]);
-
-  const moveEntrant = (index, by) => {
-    const list = orderedEntrants.map(r => r.id);
-    const to = index + by;
-    if (to < 0 || to >= list.length) return;
-    [list[index], list[to]] = [list[to], list[index]];
-    setManualOrder(list);
-  };
 
   const showToast = msg => {
     setToast(msg);
@@ -152,6 +131,7 @@ const ManageContent = ({
         });
         if (!cancelled) setTournament(toTournament(data));
       } catch (err) {
+        if (cancelled || followRename(err, router)) return;
         if (!cancelled) setError(err instanceof ApiError ? err : new ApiError(apiMessage(tt, err, "api.failedToLoadThisTournament", "Failed to load this tournament.")));
       } finally {
         if (!cancelled) setLoading(false);
@@ -161,7 +141,7 @@ const ManageContent = ({
     return () => {
       cancelled = true;
     };
-  }, [id, token, retryKey]);
+  }, [id, token, retryKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Secondary fetch - registrations. Best-effort; never blocks the page or
   // surfaces the top-level error state on its own.
@@ -185,38 +165,15 @@ const ManageContent = ({
     };
   }, [id, token, retryKey]);
   const handleRetry = () => setRetryKey(k => k + 1);
-  const handleGenerateBracket = async () => {
-    if (!id || busyAction) return;
-    setBusyAction('bracket');
-    try {
-      await ventFetch(API.TOURNAMENT.GENERATE_BRACKET(id), {
-        method: 'POST',
-        token,
-        body: {
-          seed_strategy: seedStrategy,
-          // Only meaningful for manual_order; harmless otherwise, and sending
-          // it always keeps the request shape stable.
-          manual_order: manualOrder
-        }
-      });
-      showToast(tt("msg.bracketGeneratedRegistrationClosed", "Bracket generated - registration closed."));
-      setRetryKey(k => k + 1);
-      if (onChanged) onChanged();
-    } catch (err) {
-      {
-        showToast(apiMessage(tt, err, "api.couldNotGenerateTheBracket", "Could not generate the bracket."));
-      }
-    } finally {
-      setBusyAction(null);
-    }
-  };
   const openCancelModal = () => {
     setCancelReason('');
+    setCancelProblem('');
     setCancelOpen(true);
   };
   const handleCancel = async () => {
     if (!id || !cancelReason.trim() || busyAction) return;
     setBusyAction('cancel');
+    setCancelProblem('');
     try {
       await ventFetch(API.TOURNAMENT.CANCEL(id), {
         method: 'POST',
@@ -231,24 +188,19 @@ const ManageContent = ({
       setRetryKey(k => k + 1);
     } catch (err) {
       {
-        showToast(apiMessage(tt, err, "api.couldNotCancelThisTournament", "Could not cancel this tournament."));
+        // Said beside the button that was pressed.
+        setCancelProblem(apiMessage(tt, err, "api.couldNotCancelThisTournament", "Could not cancel this tournament."));
       }
     } finally {
       setBusyAction(null);
     }
   };
-  // Opens the plan rather than paying. This press used to send the money on
-  // the spot: wallets credited, nothing shown first, and the organiser reading
-  // the transactions afterwards to find out what had moved. The server refuses
-  // without `confirm` now, and the confirmation is a list of names and amounts
-  // rather than a question.
-  const handleDistributePrizes = () => {
-    if (!id || busyAction) return;
-    setPrizesOpen(true);
-  };
   const status = tournamentStatus(tournament);
   const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming'));
   const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
+  const over = status === 'completed' || status === 'cancelled';
+  // Cancel is there only while it can be done.
+  const canCancel = !over && status !== 'draft' && !cancelRefusal;
   // As the console's Actions tab this is one panel inside a page that already
   // has a header, a sidebar and a bottom menu. Drawing its own put a second
   // sidebar beside the first and pushed the content off the screen; the tab
@@ -317,119 +269,28 @@ const ManageContent = ({
                 {/* Who may enter at all: the codes that open a closed
                     tournament, and the queue waiting to be accepted. */}
                 <TournamentAccess tournamentId={tournament?.tournament_id || tournament?.id || id}
-                  token={token} visibility={tournament?.tournament_visibility} />
+                  token={token} visibility={tournament?.tournament_visibility} over={over} />
                 {/* The venue fallback (B15): copy down before play, send back after. */}
                 {/* A quiet refresh only: a full reload remounted the panel and
                     wiped the outcome of the send back (B15 walk). */}
-                <VenuePanel tournamentRef={tournament?.slug || tournament?.tournament_id || id} token={token}
-                  onChanged={() => { if (onChanged) onChanged(); }} />
+                {!over && <VenuePanel tournamentRef={tournament?.slug || tournament?.tournament_id || id} token={token}
+                  onChanged={() => { if (onChanged) onChanged(); }} />}
 
-                {/* How the field is seeded, chosen before it is drawn.
-                    Seeding decides who meets whom, and it used to be random
-                    with no way to say otherwise - which is fine for a kickabout
-                    and wrong for anything with a group stage behind it. */}
-                <div className={styles.seedBlock}>
-                  <p className={styles.seedTitle}>{tt('seed.title', 'How to seed the field')}</p>
-                  <div className={styles.seedChoices}>
-                    {[
-                      ['ranked', 'seed.ranked', 'By results',
-                       'seed.rankedHint', 'Best record first, from what has been played. Falls back to any seeds you set, then to alphabetical.'],
-                      ['rating', 'seed.rating', 'By rating (Elo)',
-                       'seed.ratingHint', 'From every match played on V-ENT in this game, strongest first. Anybody new starts level, in sign up order.'],
-                      ['manual_order', 'seed.manual', 'The order I set',
-                       'seed.manualHint', 'Yours exactly. Anybody you leave out is added at the end rather than dropped.'],
-                      ['registration', 'seed.registration', 'Who signed up first',
-                       'seed.registrationHint', 'First come, first seeded.'],
-                      ['random', 'seed.random', 'Draw at random',
-                       'seed.randomHint', 'Out of a hat. Nothing carries over from anything.'],
-                    ].map(([value, key, label, hintKey, hint]) => (
-                      <label key={value}
-                             className={`${styles.seedChoice} ${seedStrategy === value ? styles.seedOn : ''}`}>
-                        <input type="radio" name="seed_strategy" value={value}
-                               checked={seedStrategy === value}
-                               onChange={() => setSeedStrategy(value)} />
-                        <span>
-                          <strong>{tt(key, label)}</strong>
-                          <span className={styles.seedHint}>{tt(hintKey, hint)}</span>
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-
-                  {seedStrategy === 'manual_order' && <div className={styles.seedOrder}>
-                    <p className={styles.seedHint}>
-                      {tt('seed.manualPick', 'Move entrants into the order you want. Top of the list is the top seed.')}
-                    </p>
-                    <ol className={styles.seedList}>
-                      {orderedEntrants.map((entrant, index) => (
-                        <li key={entrant.id} className={styles.seedRow}>
-                          <span className={styles.seedRank}>{index + 1}</span>
-                          <span className={styles.seedName}>{entrant.name}</span>
-                          <span className={styles.seedMove}>
-                            <button type="button" className={styles.seedBtn} disabled={index === 0}
-                                    onClick={() => moveEntrant(index, -1)}
-                                    aria-label={tt('league.moveUp', 'Move up')}>
-                              <LuChevronUp aria-hidden="true" />
-                            </button>
-                            <button type="button" className={styles.seedBtn}
-                                    disabled={index === orderedEntrants.length - 1}
-                                    onClick={() => moveEntrant(index, 1)}
-                                    aria-label={tt('league.moveDown', 'Move down')}>
-                              <LuChevronDown aria-hidden="true" />
-                            </button>
-                          </span>
-                        </li>
-                      ))}
-                    </ol>
-                    {orderedEntrants.length === 0 && <p className={styles.seedHint}>
-                      {tt('seed.noEntrants', 'Nobody has registered yet.')}
-                    </p>}
-                  </div>}
-                </div>
-
-                <div className={styles.actionsRow}>
-                  {/* Only before there is a bracket. Once one is drawn the
-                      server refuses a second (409), and a control that can
-                      only be refused is not offered (second bracket walk,
-                      28 September 2026). */}
-                  {['live', 'completed', 'cancelled'].includes(status) ? (
-                    <p className={styles.seedHint}>
-                      {tt('actions.bracketDrawn', 'The bracket is drawn. Results go in under Match Control and Brackets.')}
-                    </p>
-                  ) : !confirmDraw ? (
-                    <button className={`${styles.btn} redBTN`} onClick={() => setConfirmDraw(true)} disabled={!!busyAction}>
-                      <LuShuffle /> {tx("Close Registration & Generate Bracket")}
+                {/* The bracket is made and run on its own tabs. */}
+                {onOpenTab && !over && <div className={styles.actionsRow}>
+                  {drawn ? <>
+                    <button type="button" className={styles.outlineBtn} onClick={() => onOpenTab('match-control')}>
+                      {tt('actions.toMatches', 'Open Match Control')}
                     </button>
-                  ) : <>
-                    <p className={styles.seedHint}>
-                      {tt('actions.drawAsk', 'Nobody else can register once the bracket is drawn, and it cannot be drawn again.')}
-                    </p>
-                    <button className={`${styles.btn} redBTN`} disabled={!!busyAction}
-                            onClick={() => { setConfirmDraw(false); handleGenerateBracket(); }}>
-                      <LuShuffle /> {busyAction === 'bracket' ? tx("Generating…") : tt('actions.drawYes', 'Yes, close registration and draw')}
+                    <button type="button" className={styles.outlineBtn} onClick={() => onOpenTab('brackets')}>
+                      {tt('actions.toBracket', 'See the bracket')}
                     </button>
-                    <button className={styles.outlineBtn} disabled={!!busyAction}
-                            onClick={() => setConfirmDraw(false)}>
-                      {tt('slots.keep', 'Keep it')}
-                    </button>
-                  </>}
-                  {status === 'completed' && <button className={`${styles.btn} quietBTN`} onClick={handleDistributePrizes} disabled={!!busyAction}>
-                      <LuTrophy /> {tt("prizes.open", "Prizes")}
-                    </button>}
-                  <button className={`${styles.btn} ${styles.dangerBtn}`} onClick={openCancelModal} disabled={!!busyAction}>
-                    <LuX /> {tt("ui.cancel.refund.336c", "Cancel & Refund")}
-                  </button>
-                </div>
-
-                {prizesOpen && <PrizePlan
-                  tournamentRef={id}
-                  token={token}
-                  showToast={showToast}
-                  onClose={paid => {
-                    setPrizesOpen(false);
-                    if (paid) { setRetryKey(k => k + 1); if (onChanged) onChanged(); }
-                  }}
-                />}
+                  </> : <button type="button" className={styles.outlineBtn} onClick={() => onOpenTab('brackets')}>
+                    {battleRoyale ? tt('actions.toDrawLobbies', 'Draw the lobbies on the Brackets tab')
+                      : tournament?.stages?.length ? tt('actions.toDrawStage', 'Draw the first stage on the Brackets tab')
+                        : tt('actions.toDraw', 'Draw the bracket on the Brackets tab')}
+                  </button>}
+                </div>}
               </div>
 
               {/* Registrations */}
@@ -439,14 +300,14 @@ const ManageContent = ({
                 <RulesEditor
                   tournamentId={tournament?.id}
                   token={token}
-                  canEdit={Boolean(token)}
+                  canEdit={Boolean(token) && !over}
                 />
               </div>
 
               {/* Who may enter at all. Composed as a list rather than a set of
                   toggles, because "follow these three accounts and give me your
                   Riot ID" is not something four booleans can say. */}
-              {tournament?.id && <div className={styles.section}>
+              {tournament?.id && !over && <div className={styles.section}>
                 <EntryRequirements
                   tournamentId={tournament.id}
                   token={token}
@@ -477,6 +338,18 @@ const ManageContent = ({
                       </div>)}
                   </div>}
               </div>
+
+              {children}
+
+              {canCancel && <div className={styles.section}>
+                <h2 className={styles.sectionTitle}>{tt('ui.cancel.tournament.34b3', 'Cancel Tournament')}</h2>
+                <p className={styles.seedHint}>{tt("ui.all.paid.entries.will.435e", "All paid entries will be refunded to participants' wallets. This cannot be undone.")}</p>
+                <div className={styles.actionsRow}>
+                  <button type="button" className={`${styles.btn} ${styles.dangerBtn}`} onClick={openCancelModal} disabled={!!busyAction}>
+                    <LuX /> {tt("ui.cancel.refund.336c", "Cancel & Refund")}
+                  </button>
+                </div>
+              </div>}
             </>}
         </div>
       </main>
@@ -494,6 +367,7 @@ const ManageContent = ({
             <div className={styles.modalBody}>
               <p className={styles.modalSub}>{tt("ui.all.paid.entries.will.435e", "All paid entries will be refunded to participants' wallets. This cannot be undone.")}</p>
               <textarea className={styles.modalInput} rows="4" placeholder={tt("ui.reason.cancellation.495b", "Reason for cancellation…")} value={cancelReason} onChange={e => setCancelReason(e.target.value)} />
+              {cancelProblem && <p className={styles.seedHint} role="alert">{cancelProblem}</p>}
               <div className={styles.modalActions}>
                 <button className={styles.outlineBtn} onClick={() => setCancelOpen(false)}>{tt("ui.back.b52b", "Back")}</button>
                 <button className={`${styles.btn} ${styles.dangerBtn}`} onClick={handleCancel} disabled={!cancelReason.trim() || !!busyAction}>

@@ -71,7 +71,8 @@ is ownership or the `manage_tournaments` override.
 
 Backend `vent_tournament/views_overlays.py`, `views_overlay_feed.py`,
 `overlay_binding.py`, `overlay_templates.py`, `static/overlay-runtime.js`,
-`docs/OVERLAY-PROMPT.md`. Model `TournamentOverlay` (0030; event FK in 0033).
+The designer prompt is built by `_prompt_for` in `views_overlays.py` from
+`overlay_vocabulary.py`. Model `TournamentOverlay` (0030; event FK in 0033).
 Frontend `src/components/overlays/OverlaysPanel.js`, one component for both kinds.
 
 An uploaded file marks its data with one attribute: `data-vent="team.name"`,

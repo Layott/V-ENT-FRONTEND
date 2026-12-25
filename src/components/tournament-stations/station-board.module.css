@@ -259,3 +259,12 @@
 .pensDash {
   color: var(--ink-62, rgba(255, 255, 255, 0.62));
 }
+
+.held {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 10px;
+  background-color: rgba(212, 175, 55, 0.16);
+  color: var(--primary-bg);
+  font-size: 0.9rem;
+}

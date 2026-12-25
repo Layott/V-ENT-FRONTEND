@@ -1,0 +1,140 @@
+/* Match Control's list. Filled rows, scores in their own column, no strokes,
+   the page does the scrolling. */
+
+.panel { min-width: 0; }
+
+.title {
+  margin: 0 0 0.8rem;
+  color: #fff;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 1.15rem;
+  font-weight: var(--fw-semi-bold, 600);
+}
+
+.views {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0 0 0.9rem;
+}
+
+.view,
+.fold {
+  min-height: 44px;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--overlay-gray, #212225);
+  color: rgba(255, 255, 255, 0.75);
+  font-family: inherit;
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.view:hover,
+.fold:hover { background-color: #2a2b30; color: #fff; }
+
+.view[aria-pressed='true'] {
+  background-color: #ececee;
+  color: #131316;
+  font-weight: var(--fw-semi-bold, 600);
+}
+
+.withTie {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+.lists {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.pile {
+  margin: 0.4rem 0 0;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.75rem;
+  font-weight: var(--fw-semi-bold, 600);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fold { align-self: flex-start; margin-top: 0.4rem; }
+
+.match {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.75rem 0.9rem;
+  border: none;
+  border-radius: 12px;
+  background-color: var(--overlay-gray, #212225);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.match:hover,
+.picked { background-color: #2a2b30; }
+
+.view:focus-visible,
+.fold:focus-visible,
+.match:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.8rem;
+}
+
+.round { color: var(--ink-55, rgba(255, 255, 255, 0.55)); font-size: 0.78rem; }
+
+.badge {
+  border-radius: 8px;
+  padding: 0.15rem 0.5rem;
+  background-color: #33343a;
+  color: rgba(255, 255, 255, 0.75);
+  font-size: 0.72rem;
+}
+
+.badge_scheduled { background-color: rgba(245, 158, 11, 0.16); color: #f5b041; }
+.badge_in_progress { background-color: rgba(237, 28, 36, 0.18); color: #ffb4b7; }
+.badge_disputed { background-color: var(--v-ent-red, #ED1C24); color: #fff; }
+.badge_completed { background-color: rgba(76, 175, 80, 0.16); color: #8fd694; }
+
+.side {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.8rem;
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 0.95rem;
+}
+
+.who { min-width: 0; overflow-wrap: anywhere; }
+.won { color: #fff; font-weight: var(--fw-bold, 700); }
+.score { flex-shrink: 0; min-width: 3ch; font-variant-numeric: tabular-nums; text-align: right; }
+.where { color: var(--ink-45, rgba(255, 255, 255, 0.45)); font-size: 0.75rem; }
+.empty { margin: 0; color: var(--ink-55, rgba(255, 255, 255, 0.55)); font-size: 0.9rem; }
+
+@media (min-width: 1100px) {
+  .withTie { grid-template-columns: 320px minmax(0, 1fr); }
+}

@@ -524,3 +524,23 @@
     font-size: var(--fs-p-size-mobile);
   }
 }
+
+/* A choice card is a button (keyboard, screen reader) drawn as a card. */
+button.halfBoxContainer,
+button.oneThirdBoxContainer {
+  border: 0;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+}
+
+.cardText {
+  font-family: "ClashGrotesk-Light", sans-serif;
+  font-size: 0.9rem;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.cardTitle {
+  font-family: "ClashGrotesk-Regular", sans-serif;
+  font-size: 1rem;
+}

@@ -80,7 +80,9 @@ const SHAPES = {
   ),
 };
 
-export default function RouteLoading({ kind = 'page', label = 'Loading' }) {
+// `children` are words that belong to the page itself (its name, what it is),
+// set above the outline: see ServedSummary.
+export default function RouteLoading({ kind = 'page', label = 'Loading', children = null }) {
   const Shape = SHAPES[kind] || SHAPES.page;
   return (
     <div className={styles.page} role="status" aria-live="polite" aria-busy="true">
@@ -92,8 +94,9 @@ export default function RouteLoading({ kind = 'page', label = 'Loading' }) {
         {[1, 2, 3, 4, 5, 6, 7, 8].map(i => <Block key={i} className={styles.navItem} />)}
       </div>
       <div className={styles.pane}>
+        {children}
         <Shape />
-        <p className={styles.say}>{label}</p>
+        {label ? <p className={styles.say}>{label}</p> : null}
       </div>
       <div className={styles.bottomBar} aria-hidden="true" />
     </div>

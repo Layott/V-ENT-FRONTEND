@@ -22,7 +22,7 @@ const OrgProfileBySlug = async props => {
   const described = await orgMetadata(raw, slug);
 
   return (
-    <Suspense fallback={<ServedSummary title={org?.name} description={described?.description} />}>
+    <Suspense fallback={<ServedSummary kind="profile" title={org?.name} description={described?.description} />}>
       <OrgProfileContent slug={slug} />
     </Suspense>
   );

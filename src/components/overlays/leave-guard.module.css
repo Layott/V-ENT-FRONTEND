@@ -1,0 +1,35 @@
+.shade {
+  position: fixed;
+  inset: 0;
+  z-index: 100000;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.box {
+  width: 100%;
+  max-width: 30rem;
+  padding: 1.25rem;
+  border-radius: 14px;
+  background: var(--overlay-gray);
+  color: var(--white);
+}
+
+.text {
+  margin: 0 0 1rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+@media (min-width: 721px) {
+  .shade {
+    align-items: center;
+  }
+}

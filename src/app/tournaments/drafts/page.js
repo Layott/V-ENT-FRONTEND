@@ -1,6 +1,5 @@
 'use client';
 
-import { appLocale } from '@/lib/appLocale';
 import { apiMessage } from '@/lib/apiMessage';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
@@ -13,28 +12,21 @@ import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
-import { ventFetch, API, tokenFrom, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { ventFetch, API, tokenFrom, ApiError, toTournament } from '@/components/tournament-lib/tournamentApi';
+import { repeatBodyFromWizard } from '@/lib/blueprintSchedule';
+import { viewerZone } from '@/lib/datetime';
+import { draftNeeds, draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './drafts.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
 import BackLink from '@/components/back-link/BackLink';
-const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric'
-}) : '-';
 
 // A draft's shape varies between the mock layer (`name`) and the real M1
 // contract (`title` / `tournament_title`). Guard every read so a partial or
 // unexpected payload never crashes the page.
 const draftTitle = d => d?.title || d?.name || d?.tournament_title || 'Untitled draft';
 const draftGame = d => d?.game || d?.game_name || '-';
-const draftProgress = d => {
-  const n = Number(d?.progress ?? d?.completion_percent ?? 0);
-  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : 0;
-};
-const draftUpdated = d => d?.updated_at || d?.last_edited || d?.modified_at || d?.created_at || null;
 const Drafts = () => {
   const tx = useTx();
   const tt = useT();
@@ -90,6 +82,8 @@ const Drafts = () => {
     if (busyId) return;
     setBusyId(draft.id);
     try {
+      // The repeat answered in the wizard, read before anything is published.
+      const saved = toTournament(await ventFetch(API.TOURNAMENT.VIEW(draft.slug || draft.id), { token }));
       await ventFetch(API.TOURNAMENT.EDIT(draft.id), {
         method: 'PUT',
         token,
@@ -99,8 +93,19 @@ const Drafts = () => {
         }
       });
       setDrafts(d => d.filter(x => x.id !== draft.id));
-      showToast(`"${draftTitle(draft)}" published`);
+      showToast(tt('draft.published', '{name} is published').replace('{name}', () => draftTitle(draft)));
+      const repeat = repeatBodyFromWizard(saved?.wizard_answers, saved?.slug, viewerZone());
+      if (repeat) {
+        try {
+          await ventFetch('/tournament/blueprints/', { method: 'POST', token, body: repeat });
+        } catch {
+          // Published, but not repeating: the console says so and can set it.
+          router.push(`/tournaments/${saved.slug}/manage?repeat=failed`);
+        }
+      }
     } catch (err) {
+      // Renamed in another tab since this list was read: read it again.
+      if (err?.code === 'SLUG_CHANGED') handleRetry();
       showToast(apiMessage(tt, err, "api.couldNotPublishThisDraft", "Could not publish this draft."));
     } finally {
       setBusyId(null);
@@ -185,7 +190,7 @@ const Drafts = () => {
               </Link>
             </div> : <div className={styles.draftGrid}>
               {drafts.map(draft => {
-            const progress = draftProgress(draft);
+            const ready = draftNeeds(draft, tt)?.length === 0;
             const busy = busyId === draft.id;
             const anyBusy = busyId != null;
             return <div key={draft.id} className={styles.draftCard}>
@@ -194,26 +199,14 @@ const Drafts = () => {
                       <span className={styles.draftBadge}>{tt("ui.draft.6a38", "DRAFT")}</span>
                     </div>
                     <h2 className={styles.draftTitle}>{draftTitle(draft)}</h2>
-                    <p className={styles.draftMeta}>{tt("ui.last.edited.7e2f", "Last edited")} {formatDate(draftUpdated(draft))}</p>
-
-                    <div className={styles.progressWrap}>
-                      <div className={styles.progressLabel}>
-                        <span>{tt("ui.setup.progress.1a8a", "Setup progress")}</span>
-                        <span className={styles.progressPercent}>{progress}%</span>
-                      </div>
-                      <div className={styles.progressBar}>
-                        <div className={styles.progressFill} style={{
-                    width: `${progress}%`
-                  }} />
-                      </div>
-                    </div>
+                    <p className={styles.draftMeta}>{draftNeedsLine(draft, tt)}</p>
 
                     <div className={styles.draftActions}>
                       <button className={`${styles.actionBtn} ${styles.editBtn}`} onClick={() => handleEdit(draft)} disabled={anyBusy}>
                         <LuPencil /> {tt("ui.edit.5301", "Edit")}
                       </button>
-                      <button className={`${styles.actionBtn} ${styles.publishBtn}`} onClick={() => handlePublish(draft)} disabled={anyBusy || progress < 80} title={progress < 80 ? tx("Complete setup to publish") : ''}>
-                        <LuRocket /> {busy ? tx("Publishing…") : 'Publish'}
+                      <button className={`${styles.actionBtn} ${styles.publishBtn}`} onClick={() => handlePublish(draft)} disabled={anyBusy || !ready}>
+                        <LuRocket /> {busy ? tt('draft.publishing', 'Publishing...') : tt('draft.publish', 'Publish')}
                       </button>
                       <button className={`${styles.actionBtn} ${styles.deleteBtn}`} onClick={() => handleDelete(draft)} disabled={anyBusy}
                               aria-label={confirmId === draft.id ? undefined : tt('draft.deleteDraft', 'Delete draft')}>

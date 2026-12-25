@@ -25,6 +25,7 @@
  */
 
 import fixWebmDuration from 'fix-webm-duration';
+import { drawAdded, fontsNamed, picturesNamed, settingsFor } from './looks';
 
 export const W = 1920;
 export const H = 1080;
@@ -131,7 +132,9 @@ export async function loadFont(key, customFonts = []) {
     const face = new FontFace(spec.family, `url(${spec.url})`, { weight: spec.weight });
     faces.set(spec.family, face.load().then((f) => { document.fonts.add(f); return true; }).catch(() => false));
   }
-  const ok = await faces.get(spec.family);
+  // A face that never answers must not hold the graphic back: it is drawn in
+  // the plain face instead, never left blank.
+  const ok = await Promise.race([faces.get(spec.family), new Promise((resolve) => setTimeout(() => resolve(false), 8000))]);
   return ok ? `"${spec.family}"` : 'sans-serif';
 }
 
@@ -162,7 +165,17 @@ export async function prepare(template, params, assets = []) {
   const faces = {};
   await Promise.all(template.fields.filter((f) => f.type === 'font')
     .map(async (f) => { faces[f.key] = await loadFont(params[f.key], fonts); }));
-  return { images: pics, fonts: faces, family: faces.font || 'sans-serif' };
+  // What this graphic's looks name: typefaces by key, pictures over the
+  // design's own.
+  const looks = params.looks || null;
+  const kit = params.kitValues || {};
+  const lookFonts = {};
+  await Promise.all(fontsNamed(looks, kit).map(async (key) => { lookFonts[key] = await loadFont(key, fonts); }));
+  await Promise.all(Object.entries(picturesNamed(looks, kit)).map(async ([key, value]) => { pics[key] = await pictureFor(value); }));
+  return {
+    images: pics, fonts: faces, family: faces.font || 'sans-serif', looks, kit, lookFonts,
+    fallback: { primary: kit.primary || '#EE1510' },
+  };
 }
 
 /**
@@ -172,16 +185,12 @@ export async function prepare(template, params, assets = []) {
  * CEO, 30 September 2026 (inbox 393): "an overlay design template that will
  * apply to all overlays, like primary fonts, secondary fonts, primary colors,
  * secondary colors". So changing the style changes every overlay, except a
- * field somebody deliberately changed on one overlay.
+ * field somebody deliberately changed on one overlay. `kit` adds the entries
+ * the organiser named themselves, and this graphic's looks travel with the
+ * settings (inbox 725).
  */
-export function paramsFor(template, design, style = {}) {
-  const out = {};
-  for (const f of template.fields) {
-    const fromStyle = f.role ? style?.[f.role] : undefined;
-    out[f.key] = fromStyle !== undefined && fromStyle !== '' ? fromStyle : f.default;
-  }
-  for (const [k, v] of Object.entries(design || {})) if (v !== undefined && v !== null) out[k] = v;
-  return out;
+export function paramsFor(template, design, style = {}, kit = {}) {
+  return settingsFor(template.fields, design, style, kit);
 }
 
 /** The style roles, in the order the style editor shows them. */
@@ -228,12 +237,39 @@ export function drawPicture(ctx, img, x, y, w, h, align = 'center') {
   ctx.drawImage(img, dx, y + (h - dh) / 2, dw, dh);
 }
 
-/** One frame of `template` at `t` into `ctx`. */
+/** The letter spacing a face is drawn with: Silkscreen spaces wider than the
+ *  PSD's Gameplay, so it is drawn a little tighter. */
+export const tight = (face) => (face === 'pixel' || !face ? '-0.06em' : '0px');
+
+/** One frame of `template` at `t` into `ctx`, with what was added to it. */
 export function drawFrame(ctx, template, params, t, prepared) {
+  // Where each piece was drawn, for a press in the editor, and how far in it
+  // is, for what follows it.
+  prepared.boxes = [];
+  prepared.state = {};
+  prepared.said = {};
   ctx.save();
   ctx.clearRect(0, 0, ctx.canvas.width, ctx.canvas.height);
   template.draw(ctx, t, params, prepared);
   ctx.restore();
+  const added = prepared.looks?.added || [];
+  if (!added.length) return;
+  // With no piece to follow, an added one comes in with the graphic.
+  const presence = template.presence ? template.presence(t, params)
+    : params.animated === false ? 1 : ease.out(step(t, 0, 400));
+  ctx.save();
+  drawAdded(ctx, prepared, true, presence, tight);
+  ctx.restore();
+  if (added.some((row) => row.over === false)) {
+    const under = document.createElement('canvas');
+    under.width = ctx.canvas.width;
+    under.height = ctx.canvas.height;
+    drawAdded(under.getContext('2d'), prepared, false, presence, tight);
+    ctx.save();
+    ctx.globalCompositeOperation = 'destination-over';
+    ctx.drawImage(under, 0, 0);
+    ctx.restore();
+  }
 }
 
 /** How long a design runs with these settings, and the moment it is at rest

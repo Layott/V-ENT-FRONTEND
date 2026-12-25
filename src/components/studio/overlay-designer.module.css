@@ -22,6 +22,11 @@
 }
 
 .preview { display: block; height: 100%; width: 100%;  object-fit: contain; }
+/* A piece is chosen: a finger on the picture moves it instead of the page. */
+.previewDrag { composes: preview; cursor: move; touch-action: none; }
+
+/* A colour or typeface setting, on a line of its own. */
+.block { flex: 1 1 100%; min-width: 0; }
 
 .previewBar { align-items: center; display: flex; flex-wrap: wrap; gap: 0.75rem; }
 
@@ -78,7 +83,9 @@
    overlay's own change with the way back to the style. */
 .fromStyle { color: rgba(255, 255, 255, 0.4); font-size: 0.72rem; }
 .linkBtn {
+  align-items: center;
   align-self: flex-start;
+  display: inline-flex;
   background: none;
   border: 0;
   color: #E5B94E;

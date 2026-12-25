@@ -1,10 +1,6 @@
-/* The page's own dark surface comes from the document (globals.css), so this
-   only holds the room the page will fill and sets the words in it. */
+/* The words at the top of the loading outline (RouteLoading draws the rest). */
 .served {
-  min-height: 100vh;
-  padding: 2rem 1rem;
   max-width: 64rem;
-  margin: 0 auto;
 }
 
 .title {

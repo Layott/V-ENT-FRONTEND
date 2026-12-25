@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import styles from '../tournament-register/tournament-register.module.css';
+import { placeEndedWords } from '@/lib/playerState';
 import ChooseTeamModal from '../tournament-register/team/Team';
 import { useSession } from 'next-auth/react';
 import { ventFetch, tokenFrom } from '@/components/tournament-lib/tournamentApi';
@@ -334,6 +335,23 @@ const TournamentRegistrationModal = ({
     }
   };
   if (!isOpen) return null;
+  // The door would refuse at the last step: say it before the first.
+  if (tournament?.place_ended) {
+    const words = placeEndedWords(tt, tournament.place_ended, tournament.place_refund_vc);
+    return <div className={styles.modalOverlay} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && handleCancel(e)}>
+      <div className={styles.modalContent} onClick={e => e.stopPropagation()}>
+        <div className={styles.modalHeader}>
+          <h2 className={styles.modalTitle}>{words.title}</h2>
+          <button aria-label={tt('ui.close', 'Close')} className={styles.closeButton} onClick={handleCancel}>
+            ×
+          </button>
+        </div>
+        <div className={styles.modalBody}>
+          <p className={styles.subtitle}>{words.detail}</p>
+        </div>
+      </div>
+    </div>;
+  }
   return <>
       
       {!showTeamModal && !showReviewModal && !showPaymentModal && !showSuccessModal && !showTicket && <div className={styles.modalOverlay} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && handleCancel(e)}>

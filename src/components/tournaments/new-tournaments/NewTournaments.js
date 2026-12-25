@@ -13,6 +13,8 @@ import menuContentStyles from '@/styles/menu/menu-content.module.css';
 import styles from './new-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { appLocale } from '@/lib/appLocale';
+import { accessLabel } from '@/lib/labels';
+import { slotsText, slotUnit } from '@/lib/slots';
 const NewTournaments = ({
   data = []
 }) => {
@@ -61,11 +63,11 @@ const NewTournaments = ({
                                       <AiOutlineTeam className={menuContentStyles.teamsIcon} />
                                     </span>
                                     <span className={menuContentStyles.participantTypeSpan}>
-                                      {tournament.tournament_access === "team" ? "Teams" : "Individual"}
+                                      {accessLabel(tt, tournament.tournament_access)}
                                     </span>
                                 </p>
                                 <span className={menuContentStyles.playerSpan}>
-                                  # {tournament.player_size} {tt("ui.players.392f", "Players")}
+                                  {slotsText(tt, tournament.current_participants, tournament.max_participants, slotUnit(tournament.tournament_access))}
                                 </span>
                             </div>
                 

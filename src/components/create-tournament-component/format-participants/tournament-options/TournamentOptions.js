@@ -8,6 +8,9 @@ import { formatKey } from '@/lib/formatLabel';
 import { COUNTRIES, isKnownCountry } from '@/constants/countries';
 import Fold from '@/components/fold/Fold';
 import useGames from '@/hooks/useGames';
+import { useFormatShape } from '@/lib/formatCatalogue';
+import { uses } from '@/lib/tournamentChoices';
+import { plannedCount, plannedSeats } from '../tournament-format/TournamentFormat';
 
 // The settings an organiser configures beyond the headline fields. Every one of
 // these changes what the platform does: who is refused at registration, how the
@@ -80,16 +83,6 @@ const SEEDING_CHOICES = [{
   label: 'I will seed it myself',
   hint: 'You set the order before generating.'
 }];
-const ROSTER_LOCK_CHOICES = [{
-  value: 'none',
-  label: 'Anytime'
-}, {
-  value: 'registration_close',
-  label: 'When registration closes'
-}, {
-  value: 'start',
-  label: 'When the tournament starts'
-}];
 export const DEFAULT_OPTIONS = {
   check_in_minutes: 15,
   forfeit_without_check_in: true,
@@ -108,14 +101,46 @@ export const DEFAULT_OPTIONS = {
   best_of: 1,
   best_of_final: 3,
   match_interval_minutes: 30,
-  roster_lock: 'start',
-  max_substitutes: 0,
   restrict_country: '',
   min_age: 0,
   require_verified_email: true,
   require_kyc: false,
   require_screenshot: false,
   dispute_window_minutes: 1440
+};
+// One line per group of settings: the closed groups on the edit screen say it,
+// and so does the wizard's review step (K152).
+// `entry` is the format's catalogue entry: a setting it does not use is not said (K123).
+export const sayOptions = (tt, tx, options, bracketType, entry, halves = options.auto_confirm_halves || 0) => {
+  const fmt = formatKey(bracketType);
+  const labelOf = (list, value) => {
+    const row = list.find(c => c.value === value);
+    return row ? (row.key ? tt(row.key, row.label) : tx(row.label)) : '';
+  };
+  const join = (...parts) => parts.filter(Boolean).join(', ');
+  return {
+    checkIn: options.check_in_minutes > 0
+      ? join(labelOf(CHECK_IN_CHOICES, options.check_in_minutes),
+        options.forfeit_without_check_in ? tt('opts.sumForfeit', 'no-shows forfeited') : tt('opts.sumNoForfeit', 'nobody forfeited'))
+      : tx('No check-in'),
+    seeding: join(uses(entry, 'seeding') ? labelOf(SEEDING_CHOICES, options.seeding_method) : '',
+      options.every_place && uses(entry, 'every_place') ? tt('opts.everyPlace', 'Play for every place')
+        : options.third_place_match && uses(entry, 'third_place') ? tt('opts.sumThird', 'a third-place match') : ''),
+    legs: (options.legs || (fmt === 'league' ? 2 : 1)) === 2 ? tt('opts.legsHomeAway', 'Home and away') : tt('opts.legsOnce', 'Once'),
+    matches: join(
+      fmt === 'battle_royale' || !uses(entry, 'best_of') ? ''
+        : options.best_of_mode === 'escalating' && uses(entry, 'final_length')
+          ? tt('opts.sumBestOfRise', 'Best of {a}, final best of {b}').replace('{a}', options.best_of).replace('{b}', options.best_of_final)
+          : tt('opts.sumBestOf', 'Best of {n}').replace('{n}', options.best_of),
+      tt('opts.sumBreak', '{n} minute breaks').replace('{n}', options.match_interval_minutes),
+      halves === 1 ? tt('opts.sumAutoConfirmHalf1', 'scores confirm on their own after 1 half')
+        : halves > 1 ? tt('opts.sumAutoConfirmHalves', 'scores confirm on their own after {n} halves').replace('{n}', halves)
+          : Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
+      options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : ''),
+    who: join(options.restrict_country || tt('ui.open.everyone.4558', 'Open to everyone'),
+      options.min_age > 0 ? tt('opts.sumMinAge', '{n} and over').replace('{n}', options.min_age) : '',
+      options.require_kyc ? tt('opts.sumKyc', 'verified identity') : options.require_verified_email ? tt('opts.sumEmail', 'verified email') : ''),
+  };
 };
 // The whole row used to be one <button> with the InfoTip's own <button> inside
 // it. That is invalid HTML, React logs a hydration error for it on every load,
@@ -127,9 +152,11 @@ const Toggle = ({
   hint,
   checked,
   onChange,
+  // Held by the server: shown as it is, and the hint says why.
+  held = false,
   tip
 }) => <div className={`${styles.toggleRow} ${checked ? styles.toggleRowOn : ''}`}>
-    <button type="button" id={id} role="switch" aria-checked={checked} className={styles.toggleHit} onClick={() => onChange(!checked)}>
+    <button type="button" id={id} role="switch" aria-checked={checked} className={styles.toggleHit} disabled={held} onClick={() => onChange(!checked)}>
       <span className={styles.toggleText}>
         <span className={styles.toggleLabel}>{label}</span>
         {hint ? <span className={styles.toggleHint}>{hint}</span> : null}
@@ -222,38 +249,23 @@ const TournamentOptions = ({
     set('auto_confirm_minutes', Number.isNaN(parsed) ? 0 : Math.min(AUTO_CONFIRM_MAX, Math.max(0, parsed)));
   };
   const fmt = formatKey(formData.bracket_type);
-  const labelOf = (list, value) => {
-    const row = list.find(c => c.value === value);
-    return row ? (row.key ? tt(row.key, row.label) : tx(row.label)) : '';
-  };
-  const join = (...parts) => parts.filter(Boolean).join(', ');
-  const isTeams = !['individual', 'individuals'].includes(formData.tournament_access);
+  // Only what the chosen format reads is offered, and nothing about scores
+  // where the organiser is the only one who records them.
+  const { entry } = useFormatShape(
+    formData.bracket_type, plannedCount(formData), plannedSeats(formData), options.legs || 0);
+  const battleRoyale = fmt === 'battle_royale';
+  const organizerRecords = battleRoyale || formData.score_confirmation_mode === 'organizer_only';
+  const listed = Array.isArray(entry?.uses);
+  const showSeeding = uses(entry, 'seeding');
+  const showThird = !options.every_place && uses(entry, 'third_place');
+  const showEveryPlace = listed ? uses(entry, 'every_place') : fmt === 'single_elimination';
+  const showStreak = listed ? uses(entry, 'streak') : fmt === 'winner_stays_on';
+  const showLegs = listed ? uses(entry, 'legs') : TABLE_KEYS.has(fmt);
+  const showBestOf = !battleRoyale && uses(entry, 'best_of');
+  const showFinal = !battleRoyale && uses(entry, 'final_length');
+  const escalating = showFinal && options.best_of_mode === 'escalating';
   // What each group says while it is closed (live only).
-  const sum = {
-    checkIn: options.check_in_minutes > 0
-      ? join(labelOf(CHECK_IN_CHOICES, options.check_in_minutes),
-        options.forfeit_without_check_in ? tt('opts.sumForfeit', 'no-shows forfeited') : tt('opts.sumNoForfeit', 'nobody forfeited'))
-      : tx('No check-in'),
-    seeding: join(labelOf(SEEDING_CHOICES, options.seeding_method),
-      options.every_place ? tt('opts.everyPlace', 'Play for every place')
-        : options.third_place_match ? tt('opts.sumThird', 'a third-place match') : ''),
-    legs: (options.legs || (fmt === 'league' ? 2 : 1)) === 2 ? tt('opts.legsHomeAway', 'Home and away') : tt('opts.legsOnce', 'Once'),
-    matches: join(
-      fmt === 'battle_royale' ? ''
-        : options.best_of_mode === 'escalating'
-          ? tt('opts.sumBestOfRise', 'Best of {a}, final best of {b}').replace('{a}', options.best_of).replace('{b}', options.best_of_final)
-          : tt('opts.sumBestOf', 'Best of {n}').replace('{n}', options.best_of),
-      tt('opts.sumBreak', '{n} minute breaks').replace('{n}', options.match_interval_minutes),
-      halves === 1 ? tt('opts.sumAutoConfirmHalf1', 'scores confirm on their own after 1 half')
-        : halves > 1 ? tt('opts.sumAutoConfirmHalves', 'scores confirm on their own after {n} halves').replace('{n}', halves)
-          : Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
-      options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : ''),
-    rosters: join(tt('opts.sumRosterLock', 'Line-up changes: {when}').replace('{when}', labelOf(ROSTER_LOCK_CHOICES, options.roster_lock)),
-      tt('opts.sumSubs', '{n} substitutes').replace('{n}', options.max_substitutes || 0)),
-    who: join(options.restrict_country || tt('ui.open.everyone.4558', 'Open to everyone'),
-      options.min_age > 0 ? tt('opts.sumMinAge', '{n} and over').replace('{n}', options.min_age) : '',
-      options.require_kyc ? tt('opts.sumKyc', 'verified identity') : options.require_verified_email ? tt('opts.sumEmail', 'verified email') : ''),
-  };
+  const sum = sayOptions(tt, tx, options, formData.bracket_type, entry, halves);
   return <div className={createTournamentStyles.createSubSectionContainer}>
       <div className={createTournamentStyles.innerCreateSubSectionContainer}>
         <h3 className={createTournamentStyles.tournamentTypeH3}>{tt("ui.tournament.settings.3aa2", "Tournament Settings")}</h3>
@@ -280,40 +292,41 @@ const TournamentOptions = ({
           {/* Whether a paid entrant taken out for not checking in is refunded.
               Off keeps the fee (CEO decision D-1). Only on a paid tournament,
               and held on once somebody has paid on the promise of it. */}
-          {options.check_in_minutes > 0 && options.forfeit_without_check_in && Number(formData.entry_fee) > 0 && <Toggle id="refund_no_shows" label={tt("opts.refundNoShows", "Refund anyone taken out for not checking in")} hint={formData.refund_locked && options.refund_no_shows ? tt("opts.refundNoShowsLocked", "People have paid expecting a refund if they miss check-in, so this stays on.") : tt("opts.refundNoShowsHint", "Off: an entry fee paid by somebody who does not check in is kept. On: it goes back to their wallet when you close check-in.")} checked={Boolean(options.refund_no_shows)} onChange={v => {
+          {options.check_in_minutes > 0 && options.forfeit_without_check_in && Number(formData.entry_fee) > 0 && <Toggle id="refund_no_shows" label={tt("opts.refundNoShows", "Refund anyone taken out for not checking in")} hint={formData.refund_locked && options.refund_no_shows ? tt("opts.refundNoShowsLocked", "People have paid expecting a refund if they miss check-in, so this stays on.") : tt("opts.refundNoShowsHint", "Off: an entry fee paid by somebody who does not check in is kept. On: it goes back to their wallet when you close check-in.")} checked={Boolean(options.refund_no_shows)} held={Boolean(formData.refund_locked && options.refund_no_shows)} onChange={v => {
             if (!v && formData.refund_locked) return;
             set('refund_no_shows', v);
           }} />}
         </Group>
 
         {/* ----------------------------------------------------- seeding */}
-        <Group live={live} title={tt("ui.seeding.2ac9", "Seeding")} tip="seedingMethod" summary={sum.seeding}>
-          <div className={styles.seedGrid}>
+        {(showSeeding || showThird || showEveryPlace || showStreak)
+          && <Group live={live} title={tt("ui.seeding.2ac9", "Seeding")} tip="seedingMethod" summary={sum.seeding}>
+          {showSeeding && <div className={styles.seedGrid}>
             {SEEDING_CHOICES.map(choice => <button type="button" key={choice.value} className={`${styles.seedCard} ${options.seeding_method === choice.value ? styles.seedCardOn : ''}`} onClick={() => set('seeding_method', choice.value)}>
                 <span className={styles.seedLabel}>{tx(choice.label)}</span>
                 <span className={styles.seedHint}>{tx(choice.hint)}</span>
               </button>)}
-          </div>
+          </div>}
 
-          {!options.every_place && <Toggle id="third_place_match" tip="thirdPlaceMatch" label={tt("ui.play.third.place.match.f507", "Play a third-place match")} hint={tt("opts.thirdPlaceHint", "The two semi-final losers play for third. Needed if your prize table pays a third place.")} checked={options.third_place_match} onChange={v => set('third_place_match', v)} />}
+          {showThird && <Toggle id="third_place_match" tip="thirdPlaceMatch" label={tt("ui.play.third.place.match.f507", "Play a third-place match")} hint={tt("opts.thirdPlaceHint", "The two semi-final losers play for third. Needed if your prize table pays a third place.")} checked={options.third_place_match} onChange={v => set('third_place_match', v)} />}
 
           {/* Matches for every place: losers keep playing for fifth, seventh
               and every place below, so every entrant finishes somewhere of
               their own. Single elimination only (CEO, 28 September 2026). */}
-          {formatKey(formData.bracket_type) === 'single_elimination' && <Toggle id="every_place" label={tt("opts.everyPlace", "Play for every place")} hint={tt("opts.everyPlaceHint", "Losers keep playing for the places below, so every entrant finishes in a place of their own. Replaces the third-place match.")} checked={Boolean(options.every_place)} onChange={v => updateFormData('options', { ...options, every_place: v, third_place_match: v ? false : options.third_place_match })} />}
+          {showEveryPlace && <Toggle id="every_place" label={tt("opts.everyPlace", "Play for every place")} hint={tt("opts.everyPlaceHint", "Losers keep playing for the places below, so every entrant finishes in a place of their own. Replaces the third-place match.")} checked={Boolean(options.every_place)} onChange={v => updateFormData('options', { ...options, every_place: v, third_place_match: v ? false : options.third_place_match })} />}
 
           {/* Winner stays on: one pass, or run until a streak. */}
-          {formatKey(formData.bracket_type) === 'winner_stays_on' && <label className={styles.field} htmlFor="streak_target">
+          {showStreak && <label className={styles.field} htmlFor="streak_target">
               <span className={styles.fieldLabel}>{tt("opts.streakTarget", "Wins in a row that end it")}</span>
               <select id="streak_target" className={`${createTournamentStyles.inputText} ${createTournamentStyles.inputWithDropdown} ${styles.select}`} value={options.streak_target || 0} onChange={e => number('streak_target', e.target.value, 0)}>
                 <option value={0}>{tt("opts.streakOnePass", "None: everybody gets one challenge")}</option>
                 {[2, 3, 4, 5, 7, 10].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>}
-        </Group>
+        </Group>}
 
         {/* A table: each pair meets once, or home and away (inbox 440). */}
-        {TABLE_KEYS.has(formatKey(formData.bracket_type)) && <Group live={live} title={tt("opts.legs", "Each pair meets")} summary={sum.legs}>
+        {showLegs && <Group live={live} title={tt("opts.legs", "Each pair meets")} summary={sum.legs}>
             <div className={styles.choiceRow}>
               {[[1, 'opts.legsOnce', 'Once'], [2, 'opts.legsHomeAway', 'Home and away']].map(([n, k, en]) => {
             const shown = options.legs || (formatKey(formData.bracket_type) === 'league' ? 2 : 1);
@@ -330,7 +343,7 @@ const TournamentOptions = ({
 
           {/* A battle royale is lobbies scored by placement, not a series of
               games between two sides, so it has no "best of" (inbox 588). */}
-          {formatKey(formData.bracket_type) !== 'battle_royale' && <div className={styles.choiceRow}>
+          {showFinal && <div className={styles.choiceRow}>
             <button type="button" className={`${styles.chip} ${options.best_of_mode === 'fixed' ? styles.chipOn : ''}`} onClick={() => set('best_of_mode', 'fixed')}>
               {tt("ui.same.length.every.round.62d4", "Same length every round")}
             </button>
@@ -340,16 +353,16 @@ const TournamentOptions = ({
           </div>}
 
           <div className={styles.fieldRow}>
-            {formatKey(formData.bracket_type) !== 'battle_royale' && <label className={styles.field} htmlFor="best_of">
+            {showBestOf && <label className={styles.field} htmlFor="best_of">
               <span className={styles.fieldLabel}>
-                {options.best_of_mode === 'escalating' ? tx("First round is best of") : tx("Best of")}
+                {escalating ? tx("First round is best of") : tx("Best of")}
               </span>
               <select id="best_of" className={`${createTournamentStyles.inputText} ${createTournamentStyles.inputWithDropdown} ${styles.select}`} value={options.best_of} onChange={e => number('best_of', e.target.value, 1)}>
                 {[1, 3, 5, 7, 9].map(n => <option key={n} value={n}>{n}</option>)}
               </select>
             </label>}
 
-            {formatKey(formData.bracket_type) !== 'battle_royale' && options.best_of_mode === 'escalating' && <label className={styles.field} htmlFor="best_of_final">
+            {showBestOf && escalating && <label className={styles.field} htmlFor="best_of_final">
                 <span className={styles.fieldLabel}>{tt("ui.final.best.ca0a", "Final is best of")}</span>
                 <select id="best_of_final" className={`${createTournamentStyles.inputText} ${createTournamentStyles.inputWithDropdown} ${styles.select}`} value={options.best_of_final} onChange={e => number('best_of_final', e.target.value, 3)}>
                   {[1, 3, 5, 7, 9].map(n => <option key={n} value={n}>{n}</option>)}
@@ -364,7 +377,7 @@ const TournamentOptions = ({
             {/* How long a player has to dispute a result once it is in. It was
                 saved as 30 minutes with no control and never read; 24 hours is
                 what players always had (CEO, 27 September 2026). */}
-            <label className={styles.field} htmlFor="dispute_window_minutes">
+            {!organizerRecords && <label className={styles.field} htmlFor="dispute_window_minutes">
               <span className={styles.fieldLabel}>{tt("opts.disputeWindow", "Time to dispute a result")}</span>
               <select id="dispute_window_minutes" className={`${createTournamentStyles.inputText} ${createTournamentStyles.inputWithDropdown} ${styles.select}`} value={options.dispute_window_minutes} onChange={e => number('dispute_window_minutes', e.target.value, 1440)}>
                 <option value={30}>{tt("opts.dispute30", "30 minutes")}</option>
@@ -373,9 +386,10 @@ const TournamentOptions = ({
                 <option value={1440}>{tt("opts.dispute1440", "24 hours")}</option>
                 <option value={2880}>{tt("opts.dispute2880", "48 hours")}</option>
               </select>
-            </label>
+            </label>}
           </div>
 
+          {!organizerRecords && <>
           {/* A score one side reports that the other never answers is confirmed
               after this long, as if they had agreed (P4b). Off by default. */}
           <p className={styles.fieldLabel}>{tt("opts.autoConfirm", "Confirm a reported score on its own")}</p>
@@ -410,28 +424,8 @@ const TournamentOptions = ({
           </p>
 
           <Toggle id="require_screenshot" tip="requireScreenshot" label={tt("ui.require.screenshot.every.result.bf3a", "Require a screenshot with every result")} hint={tt("opts.screenshotHint", "Disputes are far easier to settle when there is a picture attached.")} checked={options.require_screenshot} onChange={v => set('require_screenshot', v)} />
+          </>}
         </Group>
-
-        {/* ------------------------------------------------------ rosters */}
-        {/* Line-ups and substitutes are about teams; a tournament players
-            enter on their own has neither (inbox 588). */}
-        {/* The wizard says 'individuals', the edit page 'individual'. */}
-        {isTeams && <Group live={live} title={tt("ui.rosters.bdba", "Rosters")} tip="rosterLock" summary={sum.rosters}>
-
-          <div className={styles.fieldRow}>
-            <label className={styles.field} htmlFor="roster_lock">
-              <span className={styles.fieldLabel}>{tt("ui.teams.can.change.their.a8af", "Teams can change their line-up until")}<InfoTip id="rosterLock" /></span>
-              <select id="roster_lock" className={`${createTournamentStyles.inputText} ${createTournamentStyles.inputWithDropdown} ${styles.select}`} value={options.roster_lock} onChange={e => set('roster_lock', e.target.value)}>
-                {ROSTER_LOCK_CHOICES.map(choice => <option key={choice.value} value={choice.value}>{tx(choice.label)}</option>)}
-              </select>
-            </label>
-
-            <label className={styles.field} htmlFor="max_substitutes">
-              <span className={styles.fieldLabel}>{tt("ui.substitutes.allowed.2dd1", "Substitutes allowed")}<InfoTip id="maxSubstitutes" /></span>
-              <input id="max_substitutes" type="number" min="0" max="10" className={`${createTournamentStyles.inputNumber} ${styles.select}`} value={options.max_substitutes} onChange={e => number('max_substitutes', e.target.value, 0)} />
-            </label>
-          </div>
-        </Group>}
 
         {/* --------------------------------------------------- who enters */}
         <Group live={live} title={tt("ui.who.can.enter.a8dd", "Who can enter")} tip="restrictCountry" summary={sum.who}>

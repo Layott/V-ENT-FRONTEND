@@ -102,6 +102,7 @@ const Node = ({ match, tt, format, onPress, style }) => {
   const meta = [
     live ? tt('diagram.live', 'Live')
       : match.status === 'disputed' ? tt('bracket.disputed', 'Disputed')
+        : match.forfeit_reason === 'both_no_show' ? tt('bracket.neitherTurnedUp', 'Neither side turned up')
         : match.status === 'pending_opponent_confirm' ? tt('bracket.pending', 'Waiting to be confirmed')
           : match.status === 'bye' ? tt('bracket.bye', 'Through without playing')
             : decided ? tt('diagram.done', 'Done') : null,

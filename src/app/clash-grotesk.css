@@ -70,39 +70,49 @@
 /* French writes "1 000 000" and "14 h" with U+202F, the narrow no-break
    space. Clash Grotesk draws it with no width, so every French number read
    as "1000000" (walk, 29 September 2026). This face lends that one
-   character from a system font, under every Clash family name. */
+   character from a system font, under every Clash family name. Each one
+   repeats its family's own weight: without it the face counts as 400, and
+   text at 400 in a Medium or Light family then matches this one-character
+   face alone and is drawn in Arial (walk, 24 December 2026). */
 @font-face {
   font-family: "ClashGrotesk-Bold";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 700;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Extralight";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 200;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Light";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 300;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Medium";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 500;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Regular";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 400;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Semibold";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 600;
   unicode-range: U+202F;
 }
 @font-face {
   font-family: "ClashGrotesk-Variable";
   src: local("Arial"), local("Helvetica"), local("Roboto"), local("DejaVu Sans");
+  font-weight: 200 700;
   unicode-range: U+202F;
 }

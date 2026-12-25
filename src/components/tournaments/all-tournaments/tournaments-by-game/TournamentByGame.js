@@ -17,6 +17,7 @@ import allTournamentsStyles from './../all-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { appLocale } from '@/lib/appLocale';
 import { accessLabel } from '@/lib/labels';
+import { slotsText, slotUnit } from '@/lib/slots';
 const TournamentsByGame = ({
   data
 }) => {
@@ -118,7 +119,7 @@ const TournamentsByGame = ({
                           {accessLabel(tt, tournament.tournament_access)}
                         </span>
                       </p>
-                      <span className={menuContentStyles.playerSpan}># {tournament.player_size}</span>
+                      <span className={menuContentStyles.playerSpan}>{slotsText(tt, tournament.current_participants, tournament.max_participants, slotUnit(tournament.tournament_access))}</span>
                     </div>
                     
                     <div className={menuContentStyles.nameDateContainer}>

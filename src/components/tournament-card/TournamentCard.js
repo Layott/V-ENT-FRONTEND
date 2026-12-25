@@ -44,7 +44,7 @@ const TournamentCard = ({
   // a published tournament reads "Upcoming", which is what a visitor needs.
   const statusLabel = !status || status === 'unknown' || status === 'published'
     ? tt('tstatus.upcoming', 'Upcoming')
-    : tournamentStatusLabel(tt, status);
+    : tournamentStatusLabel(tt, status, t?.registration_closes_at);
   const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
   const isLive = LIVE_STATUSES.includes(status);
   const banner = mediaUrl(t?.banner_image || t?.banner) || '';

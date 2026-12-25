@@ -51,7 +51,7 @@ const TeamBySlug = async props => {
           ]),
         ]}
       />
-      <Suspense fallback={<ServedSummary title={team?.team_name || team?.name} description={described?.description} />}>
+      <Suspense fallback={<ServedSummary kind="profile" title={team?.team_name || team?.name} description={described?.description} />}>
         <TeamBySlugClient slug={slug} />
       </Suspense>
     </>

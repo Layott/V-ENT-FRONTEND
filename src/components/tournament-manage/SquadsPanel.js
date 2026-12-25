@@ -22,6 +22,7 @@ import UserPicker from '@/components/user-picker/UserPicker';
 import NamePicker from '@/components/name-picker/NamePicker';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './squads-panel.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
 
@@ -42,6 +43,8 @@ export default function SquadsPanel({ tournamentRef, token, showToast, onChanged
   // name, and the panel offers to add them as a new player, with an account
   // made for them that they take over later with their email.
   const [newPlayer, setNewPlayer] = useState(null);   // { name, email }
+  useUnsaved([newSquad.name, newSquad.tag, entrant.who, newPlayer?.name, newPlayer?.email, ...Object.values(adding)]
+    .some(v => String(v || '').trim()));
 
   const base = `${API}/tournament/${tournamentRef}/squads/`;
   const auth = { Authorization: `Bearer ${token}` };

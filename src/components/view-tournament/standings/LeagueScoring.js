@@ -20,6 +20,7 @@ import { apiMessage } from '@/lib/apiMessage';
 import { useT } from '@/i18n/LanguageProvider';
 import styles from './league-scoring.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -47,6 +48,7 @@ export default function LeagueScoring({ tournamentId, token, entrants = [] }) {
 
   const [draft, setDraft] = useState({ player: '', metric: 'PTS', value: '', reason: '' });
   const [adding, setAdding] = useState(false);
+  useUnsaved(Boolean(draft.player.trim() || String(draft.value).trim() || draft.reason.trim()));
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentId) { setLoading(false); return; }
@@ -174,10 +176,15 @@ export default function LeagueScoring({ tournamentId, token, entrants = [] }) {
                 <input className={styles.input} type="number" min="0"
                        defaultValue={settings[choice.key] ?? ''}
                        onBlur={e => {
-                         const next = Number(e.target.value);
-                         if (Number.isFinite(next) && next !== settings[choice.key]) {
-                           save({ [choice.key]: next });
+                         // An empty box, a minus or a half is said, never saved as 0.
+                         const raw = e.target.value.trim();
+                         if (!/^\d+$/.test(raw)) {
+                           setSaved(false);
+                           setProblem(tt('scoring.wholeOnly', 'Enter a whole number: 0, 1, 2 and so on. Nothing was saved.'));
+                           return;
                          }
+                         setProblem('');
+                         if (Number(raw) !== settings[choice.key]) save({ [choice.key]: Number(raw) });
                        }} />
               )}
             </div>

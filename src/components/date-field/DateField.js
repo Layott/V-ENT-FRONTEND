@@ -72,6 +72,9 @@ export default function DateField({
   value,
   onChange,
   withTime = false,
+  // "18:00": the time a day picked for the first time starts at. Left out,
+  // midnight, as before.
+  defaultTime = '',
   id,
   name,
   className = '',
@@ -196,9 +199,14 @@ export default function DateField({
     [limit],
   );
 
+  // The time a picked day carries: the one already set, else `defaultTime`.
+  const timeFor = () => (parsed.hour == null && defaultTime
+    ? defaultTime.split(':').map(Number) : [parsed.hour || 0, parsed.minute || 0]);
+
   const pick = (d) => {
     if (outOfRange(d)) return;
-    emit(toValue(d, withTime, parsed.hour || 0, parsed.minute || 0));
+    const [hour, minute] = timeFor();
+    emit(toValue(d, withTime, hour, minute));
     if (!withTime) setOpen(false);
   };
 
@@ -222,7 +230,7 @@ export default function DateField({
     const from = parsed.date || cursor;
     const next = new Date(from.getFullYear(), from.getMonth(), from.getDate() + step);
     setCursor(next);
-    if (!outOfRange(next)) emit(toValue(next, withTime, parsed.hour || 0, parsed.minute || 0));
+    if (!outOfRange(next)) emit(toValue(next, withTime, ...timeFor()));
   };
 
   // The caller's class goes on the field, not on the shell around it. Every

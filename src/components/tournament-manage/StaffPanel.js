@@ -20,6 +20,7 @@ import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { PERMISSION_KEYS } from '@/lib/tournamentAccess';
 import PendingInvites from '@/components/invitations/PendingInvites';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './staff-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -81,6 +82,7 @@ export default function StaffPanel({ tournamentRef, token }) {
   // What somebody new is given. Results first, because it is what an
   // organiser most often hands over, and it is what a helper always was.
   const [picked, setPicked] = useState(['report']);
+  useUnsaved(Boolean(username.trim()), { discard: () => setUsername('') });
 
   const call = useCallback(async (path, options = {}) => {
     const res = await fetch(`${API}/tournament/${tournamentRef}/staff/${path}`, {

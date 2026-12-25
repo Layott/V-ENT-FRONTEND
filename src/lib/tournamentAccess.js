@@ -48,13 +48,14 @@ export function can(access, permission) {
 
 /**
  * The console tabs this viewer sees, in tab row order. `battleRoyale` says
- * whether the tournament has a battle royale in it.
+ * whether the tournament has a battle royale in it; `lineups` whether it uses
+ * EAFC lineups at all (a player of one that does not has nothing to pick).
  */
-export function tabsFor(access, { battleRoyale = false } = {}) {
+export function tabsFor(access, { battleRoyale = false, lineups = true } = {}) {
   if (!access) return [];
   if (access.can_manage === true) return [...CONSOLE_TABS];
   return CONSOLE_TABS.filter((tab) => {
-    if (tab === 'lineup') return access.is_entrant === true;
+    if (tab === 'lineup') return lineups && access.is_entrant === true;
     // Anyone on the staff may take player pictures (inbox 660).
     if (tab === 'pictures') return Boolean(access.role);
     const needs = [...(TAB_NEEDS[tab] || [])];

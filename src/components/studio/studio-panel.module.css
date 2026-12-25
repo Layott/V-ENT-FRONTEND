@@ -461,3 +461,9 @@
 @media (max-width: 720px) {
   .elements { grid-template-columns: 1fr; }
 }
+
+/* Everything pressable is 44px (production audit P6). */
+.primary, .ghost, .onBtn, .offBtn, .copyBtn, .layerOn, .layerOff, .layerPick,
+.select, .input, .nudgeInput, .lookCheck {
+  min-height: 44px;
+}

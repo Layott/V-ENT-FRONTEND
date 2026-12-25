@@ -22,6 +22,13 @@
  * self-test asserts the real tree still yields both declared families and uses,
  * so a parse that broke would fail rather than pass on nothing.
  *
+ * The second half was added 24 December 2026, for the same silent fallback seen
+ * again. A face that lends a few characters (it carries a unicode-range) had no
+ * font-weight, so it counted as 400. Text at 400 in "ClashGrotesk-Medium" (500)
+ * then matched the lending face alone, and every letter outside its one
+ * character was drawn in Arial. So a lending face states the same font-weight as
+ * a full face of its family.
+ *
  *   node scripts/check-font-families.mjs
  *   node scripts/check-font-families.mjs --self-test
  */
@@ -73,6 +80,7 @@ const blankComments = (text, js) => {
 export function scan(files) {
   const declared = new Set();
   const used = [];
+  const faces = [];
   const ask = (path, text, index, value) => {
     const family = firstFamily(value);
     if (family) used.push({ path, line: lineOf(text, index), family });
@@ -81,9 +89,17 @@ export function scan(files) {
   for (const { path, text: raw } of files) {
     const text = blankComments(raw, !path.endsWith('.css'));
     if (path.endsWith('.css')) {
-      for (const [, body] of text.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
-        const family = body.match(/font-family\s*:\s*([^;}]+)/);
-        if (family) declared.add(firstFamily(family[1]).toLowerCase());
+      for (const m of text.matchAll(/@font-face\s*\{([^}]*)\}/g)) {
+        const family = m[1].match(/font-family\s*:\s*([^;}]+)/);
+        if (!family) continue;
+        const name = firstFamily(family[1]);
+        declared.add(name.toLowerCase());
+        const weight = m[1].match(/font-weight\s*:\s*([^;}]+)/)?.[1].trim().replace(/\s+/g, ' ') || 'normal';
+        faces.push({
+          path, line: lineOf(text, m.index), family: name,
+          weight: { normal: '400', bold: '700' }[weight] || weight,
+          lends: /unicode-range\s*:/.test(m[1]),
+        });
       }
       // Blank out the @font-face blocks so only real uses are read. Same length,
       // so line numbers still match the file.
@@ -107,7 +123,11 @@ export function scan(files) {
     const name = u.family.toLowerCase();
     return !declared.has(name) && !SYSTEM.has(name);
   });
-  return { declared, used, flagged };
+  // Only where the family also has a full face: a family cut wholly into ranges
+  // has nothing to be hidden from.
+  const full = (f) => faces.filter((o) => !o.lends && o.family.toLowerCase() === f.family.toLowerCase());
+  const hidden = faces.filter((f) => f.lends && full(f).length && !full(f).some((o) => o.weight === f.weight));
+  return { declared, used, flagged, hidden };
 }
 
 function walk(dir, out = []) {
@@ -125,6 +145,7 @@ function readTree() {
 
 // --------------------------------------------------------------- self-test
 const SEMIBOLD_FACE = '@font-face { font-family: "ClashGrotesk-Semibold"; src: url(a.woff2); }';
+const MEDIUM_FACE = '@font-face { font-family: "ClashGrotesk-Medium"; src: url(a.woff2); font-weight: 500; }';
 const CASES = [
   // The real fault: the hero asks for a hyphenated name nothing declares.
   ['Semi-Bold hyphen fails', [{ path: 'a.css', text: `${SEMIBOLD_FACE}\nh1 { font-family: "ClashGrotesk-Semi-Bold", sans-serif; }` }], true],
@@ -156,6 +177,10 @@ const x = 1;` }], false],
   ['JS fontFamily="Inter, sans-serif" fails', [{ path: 'AdminChart.js', text: '<text fontFamily="Inter, sans-serif">x</text>' }], true],
   // Courier New ships with the operating system, so it needs no @font-face.
   ['system face passes', [{ path: 'a.css', text: 'code { font-family: "Courier New", monospace; }' }], false],
+  // The fault of 24 December: no weight on the lending face, 500 on the full one.
+  ['a lending face with no weight fails', [{ path: 'a.css', text: `${MEDIUM_FACE}\n@font-face { font-family: "ClashGrotesk-Medium"; src: local("Arial"); unicode-range: U+202F; }` }], true],
+  ['a lending face with the family weight passes', [{ path: 'a.css', text: `${MEDIUM_FACE}\n@font-face { font-family: "ClashGrotesk-Medium"; src: local("Arial"); font-weight: 500; unicode-range: U+202F; }` }], false],
+  ['a family made only of ranges passes', [{ path: 'a.css', text: '@font-face { font-family: "Cut"; src: url(a.woff2); unicode-range: U+0-FF; }' }], false],
   ['template value is skipped', [{ path: 'x.js', text: 'const s = { fontFamily: `${slot}, Nope` };' }], false],
 ];
 
@@ -163,7 +188,8 @@ function selfTest() {
   const lines = [];
   let bad = 0;
   for (const [name, files, expectFlag] of CASES) {
-    const flagged = scan(files).flagged.length > 0;
+    const found = scan(files);
+    const flagged = found.flagged.length + found.hidden.length > 0;
     const ok = flagged === expectFlag;
     if (!ok) bad += 1;
     lines.push(`${ok ? 'ok    ' : 'FAILED'} ${name} (${flagged ? 'flagged' : 'clean'})`);
@@ -195,9 +221,12 @@ if (check.bad) {
   process.exit(2);
 }
 
-const { used, flagged } = scan(readTree());
+const { used, flagged, hidden } = scan(readTree());
 for (const f of flagged) {
   console.log(`${f.path}:${f.line}  "${f.family}" matches no @font-face or next/font family`);
 }
-console.log(`${used.length} font famil${used.length === 1 ? 'y' : 'ies'} checked, ${flagged.length} with no face`);
-process.exit(flagged.length ? 1 : 0);
+for (const f of hidden) {
+  console.log(`${f.path}:${f.line}  the face lending characters to "${f.family}" has weight ${f.weight}, which its full face does not: text at ${f.weight} is drawn in the fallback font`);
+}
+console.log(`${used.length} font famil${used.length === 1 ? 'y' : 'ies'} checked, ${flagged.length} with no face, ${hidden.length} hidden by a lending face`);
+process.exit(flagged.length + hidden.length ? 1 : 0);

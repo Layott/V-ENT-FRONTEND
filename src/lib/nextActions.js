@@ -7,6 +7,7 @@
 // so the time is in their zone and the zone is named.
 
 import { formatWithZone } from '@/lib/datetime';
+import { titleOf } from '@/lib/formatDecision';
 
 const when = (value) => (value ? formatWithZone(value) : '');
 
@@ -35,6 +36,10 @@ export function nextActionText(tt, action) {
       return tt('next.play', 'Play {opponent} at {deadline}.')
         .replace('{opponent}', opponent)
         .replace('{deadline}', deadline);
+    case 'vote_format':
+      return deadline
+        ? tt('next.vote_format', 'Vote for the format before {deadline}.').replace('{deadline}', deadline)
+        : tt('next.vote_formatOpen', 'Vote for the format before registration closes.');
     case 'register':
       return tt('next.register', 'Register before {deadline}.')
         .replace('{deadline}', deadline);
@@ -45,7 +50,7 @@ export function nextActionText(tt, action) {
 
 /** The sentence for one row of the actions list (`actions_list` item). */
 export function todoText(tt, item) {
-  const stage = item.stage?.label || tt('todo.aStage', 'a stage');
+  const stage = item.stage ? titleOf(tt, item.stage) : tt('todo.aStage', 'a stage');
   const sides = item.match?.sides || [];
   const matchSides = tt('todo.sides', '{a} vs {b}')
     .replace('{a}', sides[0] || '')
@@ -53,20 +58,20 @@ export function todoText(tt, item) {
   const detail = item.detail || {};
   switch (item.kind) {
     case 'dispute':
-      return tt('todo.dispute', 'A dispute on {sides} is waiting to be settled.')
+      return tt('todo.dispute', '{sides}: the result is disputed. Open the match and decide who is right.')
         .replace('{sides}', matchSides);
     case 'no_show':
-      return tt('todo.no_show', 'Neither side of {sides} checked in. Decide what happens.')
+      return tt('todo.no_show', 'Neither side of {sides} checked in. Open the match and say what happened.')
         .replace('{sides}', matchSides);
     case 'unconfirmed':
-      return tt('todo.unconfirmed', 'The result for {sides} is still waiting for the other side to confirm.')
+      return tt('todo.unconfirmed', '{sides}: one side sent a score and the other has not confirmed it. Open the match and settle it.')
         .replace('{sides}', matchSides);
     case 'late':
-      return tt('todo.late', '{sides} has not started two hours after it was due.')
+      return tt('todo.late', '{sides} was due more than two hours ago and has not started.')
         .replace('{sides}', matchSides);
     case 'tie': {
       const [first, last] = detail.places || [];
-      return tt('todo.tie', 'A tie for places {first} to {last} in {stage} needs settling: {names}.')
+      return tt('todo.tie', '{stage}: {names} are level for places {first} to {last}. Choose their order.')
         .replace('{first}', first)
         .replace('{last}', last)
         .replace('{stage}', stage)
@@ -74,18 +79,21 @@ export function todoText(tt, item) {
     }
     case 'declined':
       if (Number(detail.count) === 1) {
-        return tt('todo.declinedOne', 'A place in {stage} was declined and needs filling.')
+        return tt('todo.declinedOne', 'Somebody turned down their place in {stage}. Give it to somebody else.')
           .replace('{stage}', stage);
       }
-      return tt('todo.declined', '{count} places in {stage} were declined and need filling.')
+      return tt('todo.declined', '{count} places in {stage} were turned down. Give them to others.')
         .replace('{count}', String(detail.count || 0))
         .replace('{stage}', stage);
     case 'advance':
-      return tt('todo.advance', '{stage} has finished. Send its places on when you have previewed them.')
+      return tt('todo.advance', '{stage} has finished. Check who goes through, then send them on.')
         .replace('{stage}', stage);
     case 'pull':
-      return tt('todo.pull', '{stage} has finished and a pull is waiting for you.')
+      return tt('todo.pull', '{stage} has finished. Send its players on when you are ready.')
         .replace('{stage}', stage);
+    case 'finish':
+      return tt('todo.finish', '{stage} is played out. Finish it to write the final places.')
+        .replace('{stage}', () => stage);
     case 'close_check_in':
       return tt('todo.close_check_in2', 'Check-in time has ended. Close check-in to remove anyone who has not checked in.');
     default:
@@ -103,4 +111,5 @@ export const TAB_FOR_KIND = {
   declined: 'brackets',
   advance: 'brackets',
   pull: 'brackets',
+  finish: 'brackets',
 };

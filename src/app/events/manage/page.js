@@ -35,8 +35,8 @@ import UserChip from '@/components/user-chip/UserChip';
 // The same panel the tournament console uses. An event has a programme, a
 // door count, ticket sales and sponsors, all of which somebody wants on a
 // screen behind a stage, and a second copy of this would have drifted.
-import OverlaysPanel from '@/components/overlays/OverlaysPanel';
 import StudioPanel from '@/components/studio/StudioPanel';
+import { askToLeave } from '@/components/overlays/leaveGuard';
 import EventTournamentsPanel from '@/components/events/EventTournamentsPanel';
 import RunOfShowPanel from '@/components/run-of-show/RunOfShowPanel';
 import EventGamesPanel from '@/components/party-games/EventGamesPanel';
@@ -102,14 +102,16 @@ export const ManageEventContent = ({
   // And written back, built from the route this page is ON rather than a
   // literal. A tab that rewrites the URL from a literal throws away whose page
   // it is: /events/<slug>/manage became /events/manage and the event was lost.
-  const openTab = useCallback((next) => {
+  const tabsRef = useRef(null);
+  const openTab = useCallback((next) => askToLeave(() => {
     setTab(next);
     if (typeof window === 'undefined') return;
     const url = new URL(window.location.href);
     if (next === 'tickets') url.searchParams.delete('tab');
     else url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url.toString());
-  }, []);
+    // Pressing the tab already open takes nothing away.
+  }, next === tab ? [] : undefined), [tab]);
   const [tiers, setTiers] = useState([]);
   const [money, setMoney] = useState(null);
   const [holds, setHolds] = useState([]);
@@ -1119,8 +1121,8 @@ export const ManageEventContent = ({
           {/* Not to somebody the console refuses: fifteen tabs above a
               sentence saying they may not open any of them is fifteen
               controls they cannot use. */}
-          {!refused && <EventConsoleTabs eventRef={eventRef} active={tab} onSelect={openTab}
-                                         eventType={venueLoaded?.kind} />}
+          {!refused && <div ref={tabsRef}><EventConsoleTabs eventRef={eventRef} active={tab} onSelect={openTab}
+                                         eventType={venueLoaded?.kind} /></div>}
 
           {error && <p className={styles.error} role="alert" data-console-error>{error}</p>}
           {notice && <p className={styles.notice}>{notice}</p>}
@@ -2800,18 +2802,11 @@ export const ManageEventContent = ({
 
               {tab === 'shop' && <EventShopPanel eventRef={eventRef} token={token} />}
 
-              {tab === 'production' && <section className={styles.card}>
-                {/* The studio: V-ENT's own graphics for an event, bound to the
-                    programme and the door, each with a URL for a browser
-                    source. The same panel the tournament console renders. */}
-                <StudioPanel kind="event" ownerRef={eventRef} />
-                <OverlaysPanel
-                  kind="event"
-                  ownerRef={eventRef}
-                  token={token}
-                  showToast={setNotice}
-                />
-              </section>}
+              {/* The studio and the organiser's own overlay files, in one grid:
+                  the same panel the tournament console renders. */}
+              {tab === 'production' && (
+                <StudioPanel kind="event" ownerRef={eventRef} showToast={setNotice} tabsRef={tabsRef} />
+              )}
 
               {/* The way into the tournament running inside this event, where
                   entrants, mixed squads and putting a team straight in live.

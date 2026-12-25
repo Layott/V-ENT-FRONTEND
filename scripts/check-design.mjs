@@ -86,8 +86,23 @@ const RULES = [
   },
   {
     id: 'ambient-motion',
-    why: 'something that pulses or breathes. Motion is for real feedback only.',
-    test: /animation:[^;]*\binfinite\b|@keyframes\s+(glow|pulse|breathe|shimmer|ping)/i,
+    why: 'something that shimmers, sparkles or loops for ever. A flat pulse is allowed; these are not.',
+    // A pulse, ping, breath or blink may repeat on a live dot (owner, 22
+    // December 2026: "remove the no pulse rule"). globals.css stops every
+    // animation under prefers-reduced-motion, so it stops there too. The dot
+    // itself stays flat: a pulse WITH a glow ring is still caught by `glow`.
+    test: {
+      test(line) {
+        if (/@keyframes\s+[\w-]*(glow|shimmer|sparkle)/i.test(line)) return true;
+        const m = /animation:([^;]*)/i.exec(line);
+        if (!m) return false;
+        if (/(glow|shimmer|sparkle)/i.test(m[1])) return true;
+        // Capitals matter for ping: `livePing` is a ping, `typing` is not.
+        const pulses = /pulse|breath|blink/i.test(m[1])
+          || /(^|[\s_-])ping\b|[a-z]Ping\b/.test(m[1]);
+        return /\binfinite\b/i.test(m[1]) && !pulses;
+      },
+    },
   },
   {
     id: 'pure-black-or-white',
@@ -95,9 +110,11 @@ const RULES = [
     test: /background(-color)?:\s*(#fff\b|#ffffff\b|#000\b|#000000\b|white\b|black\b)/i,
   },
   {
-    id: 'glass',
-    why: 'frosted glass. Depth comes from surface steps, not blur.',
-    test: /backdrop-filter:\s*[^;]*blur/i,
+    id: 'decorative-blur',
+    why: 'a blurred shape, which is glow. Blur the background behind an overlay (backdrop-filter) instead.',
+    // Background blur behind a modal, sheet, menu or sticky bar is allowed
+    // since 22 December 2026 (owner: "remove the no blur background rule").
+    test: /(^|[^-\w])filter:\s*[^;]*\bblur\(/i,
   },
   {
     id: 'banned-typeface',
@@ -223,11 +240,21 @@ const CASES = [
   ['a dashed empty box', '.empty { border: 2px dashed #444; }', 1],
   ['a glow', '.dot { box-shadow: 0 0 12px #4caf50; }', 1],
   ['an elevation shadow is fine', '.card { box-shadow: 0 6px 18px rgba(0,0,0,0.4); }', 0],
-  ['something that pulses', '.dot { animation: pulse 2s infinite; }', 1],
+  ['a flat pulsing live dot is allowed', '.dot { animation: pulse 2s infinite; }', 0],
+  ['and so are a ping, a breath and a blink', '.a { animation: livePing 1s infinite; }\n.b { animation: breathe 3s ease infinite; }\n.c { animation: st_blink 1s infinite; }', 0],
+  ['its keyframes are allowed too', '@keyframes pulse {', 0],
+  ['a pulsing dot WITH a glow ring is still a glow', '.dot { animation: pulse 2s infinite; }\n.dot { box-shadow: 0 0 12px #4caf50; }', 1],
+  ['a shimmer is not a pulse', '.bar { animation: shimmer 1.4s infinite; }', 1],
+  ['nor are shimmer keyframes', '@keyframes cardShimmer {', 1],
+  ['a glow by keyframes', '@keyframes glow {', 1],
+  ['a word that only contains ping is not a ping', '.caret { animation: typing 1s infinite; }', 1],
+  ['a marching arrow that never stops', '.arrow { animation: march 1s linear infinite; }', 1],
   ['a one-shot animation is fine', '.in { animation: st_rise 340ms ease-out; }', 0],
   ['pure white background', '.page { background: #fff; }', 1],
   ['an off-white is fine', '.page { background-color: #f6f5f2; }', 0],
-  ['frosted glass', '.panel { backdrop-filter: blur(12px); }', 1],
+  ['background blur behind a sheet is allowed', '.sheet { backdrop-filter: blur(12px); }', 0],
+  ['with its vendor prefix as well', '.sheet { -webkit-backdrop-filter: blur(12px); }', 0],
+  ['a blurred orb is glow', '.orb { filter: blur(80px); }', 1],
   ['a banned typeface', "  font-family: 'Inter', sans-serif;", 1],
   ['Clash Grotesk is the house font', "  font-family: 'ClashGrotesk-Variable', sans-serif;", 0],
   // Built from the code point: a dash sweep turned the literal here into a

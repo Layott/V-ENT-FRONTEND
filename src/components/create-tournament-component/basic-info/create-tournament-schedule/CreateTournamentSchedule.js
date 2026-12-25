@@ -112,7 +112,7 @@ const CreateTournamentSchedule = ({
     updateFormData('endCriteria', value);
   };
   const handleInputChange = (key, value) => {
-    updateFormData([key], value);
+    updateFormData(key, value);
 
     // Validate dates when start or end date changes
     if (key === 'start_date_and_time') {
@@ -175,21 +175,23 @@ const CreateTournamentSchedule = ({
         <h3 className={createTournamentStyles.tournamentTypeH3}>{tt("ui.tournament.schedule.e6fc", "Tournament Schedule")}</h3>
 
         <div className={createTournamentStyles.twoBoxesInRowContainer}>
-          <div className={`${createTournamentStyles.halfBoxContainer} ${selectedOption === 'one-time' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('one-time')}>
-            <div className={`${createTournamentStyles.option} ${selectedOption === 'one-time' ? createTournamentStyles.selected : ''}`} onClick={() => handleOptionClick('one-time')}></div>
-            <div className={createTournamentStyles.boxTextContainer}>
-              <h4>{tt("ui.one.time.4401", "One Time")}</h4>
-              <p>{tt("ui.host.tournaments.once.after.37e8", "Host tournaments once, After tournament ends it doesn't reoccur.")}</p>
-            </div>
-          </div>
-          
-          <div className={`${createTournamentStyles.halfBoxContainer} ${selectedOption === 'recurring' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('recurring')}>
-            <div className={`${createTournamentStyles.option} ${selectedOption === 'recurring' ? createTournamentStyles.selected : ''}`} onClick={() => handleOptionClick('recurring')}></div>
-            <div className={createTournamentStyles.boxTextContainer}>
-              <h4>{tt("ui.recurring.349f", "Recurring")}<InfoTip id="recurrence" /></h4>
-              <p> {tt("ui.tournaments.reoccurs.given.dates.2c2a", "Tournaments reoccurs at given dates and is ongoing till a final end date.")}</p>
-            </div>
-          </div>
+          <button type="button" aria-pressed={selectedOption === 'one-time'} className={`${createTournamentStyles.halfBoxContainer} ${selectedOption === 'one-time' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('one-time')}>
+            <span className={`${createTournamentStyles.option} ${selectedOption === 'one-time' ? createTournamentStyles.selected : ''}`} />
+            <span className={createTournamentStyles.boxTextContainer}>
+              <span className={createTournamentStyles.cardTitle}>{tt("ui.one.time.4401", "One Time")}</span>
+              <span className={createTournamentStyles.cardText}>{tt('tChoice.oneTimeHint', 'It runs once.')}</span>
+            </span>
+          </button>
+
+          {/* The tip is a control of its own, so it sits beside the card. */}
+          <button type="button" aria-pressed={selectedOption === 'recurring'} className={`${createTournamentStyles.halfBoxContainer} ${selectedOption === 'recurring' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('recurring')}>
+            <span className={`${createTournamentStyles.option} ${selectedOption === 'recurring' ? createTournamentStyles.selected : ''}`} />
+            <span className={createTournamentStyles.boxTextContainer}>
+              <span className={createTournamentStyles.cardTitle}>{tt("ui.recurring.349f", "Recurring")}</span>
+              <span className={createTournamentStyles.cardText}>{tt('tChoice.recurringHint', 'It runs again on the days you choose, until a final date.')}</span>
+            </span>
+          </button>
+          <InfoTip id="recurrence" />
         </div>
 
         <div className={styles.tournamentStartEndDateContainer}>
@@ -201,7 +203,7 @@ const CreateTournamentSchedule = ({
             </label>
 
             
-            <DateField id='start_date_and_time' value={formData?.start_date_and_time || ''} onChange={e => handleInputChange('start_date_and_time', e.target.value)} className={`${styles.dateInput} ${dateError ? styles.errorInput : ''}`} withTime />
+            <DateField id='start_date_and_time' value={formData?.start_date_and_time || ''} onChange={e => handleInputChange('start_date_and_time', e.target.value)} defaultTime="18:00" className={`${styles.dateInput} ${dateError ? styles.errorInput : ''}`} withTime />
             
           </div>
 
@@ -212,7 +214,7 @@ const CreateTournamentSchedule = ({
                 </span> <InfoTip id="endDateTime" /></span>
             </label>
 
-            <DateField id='end_date_and_time' value={formData?.end_date_and_time || ''} onChange={e => handleInputChange('end_date_and_time', e.target.value)} className={`${styles.dateInput} ${dateError ? styles.errorInput : ''}`} withTime />
+            <DateField id='end_date_and_time' value={formData?.end_date_and_time || ''} onChange={e => handleInputChange('end_date_and_time', e.target.value)} defaultTime="21:00" className={`${styles.dateInput} ${dateError ? styles.errorInput : ''}`} withTime />
           </div>
 
         </div>
@@ -223,23 +225,17 @@ const CreateTournamentSchedule = ({
         
         <div className={styles.tournamentStartEndDateContainer}>
           <div className={createTournamentStyles.inputGroup}>
-            <label htmlFor="" className={createTournamentStyles.labelWithAsterisk}><span className="fieldLabelRow">{tt("ui.registration.start.date.time.0e5b", "Registration Start Date & Time")} 
-                <span className={createTournamentStyles.asteriskSpan}>
-                    <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                </span> <InfoTip id="regStartDate" /></span>
+            <label htmlFor="" className={createTournamentStyles.labelWithAsterisk}><span className="fieldLabelRow">{tt("ui.registration.start.date.time.0e5b", "Registration Start Date & Time")}  <InfoTip id="regStartDate" /></span>
             </label>
 
-            <DateField id='reg_start_date_and_time' value={formData?.reg_start_date_and_time || ''} onChange={e => handleInputChange('reg_start_date_and_time', e.target.value)} className={`${styles.dateInput} ${regDateError ? styles.errorInput : ''}`} withTime />
+            <DateField id='reg_start_date_and_time' value={formData?.reg_start_date_and_time || ''} onChange={e => handleInputChange('reg_start_date_and_time', e.target.value)} defaultTime="18:00" className={`${styles.dateInput} ${regDateError ? styles.errorInput : ''}`} withTime />
             
           </div>
 
           <div className={createTournamentStyles.inputGroup}>
-            <label htmlFor="" className={createTournamentStyles.labelWithAsterisk}><span className="fieldLabelRow">{tt("ui.registration.end.date.time.3522", "Registration End Date  & Time")} 
-                <span className={createTournamentStyles.asteriskSpan}>
-                    <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                </span> <InfoTip id="regEndDate" /></span>
+            <label htmlFor="" className={createTournamentStyles.labelWithAsterisk}><span className="fieldLabelRow">{tt("ui.registration.end.date.time.3522", "Registration End Date  & Time")}  <InfoTip id="regEndDate" /></span>
             </label>
-            <DateField id='reg_end_date_and_time' value={formData?.reg_end_date_and_time || ''} onChange={e => handleInputChange('reg_end_date_and_time', e.target.value)} className={`${styles.dateInput} ${regDateError ? styles.errorInput : ''}`} withTime />
+            <DateField id='reg_end_date_and_time' value={formData?.reg_end_date_and_time || ''} onChange={e => handleInputChange('reg_end_date_and_time', e.target.value)} defaultTime="21:00" className={`${styles.dateInput} ${regDateError ? styles.errorInput : ''}`} withTime />
             
           </div>
 
@@ -286,20 +282,17 @@ const CreateTournamentSchedule = ({
 
             {recurrenceFrequency && <div className={styles.monthlyYearlyContainer}>
                 <p className={styles.howOftenParagraph}>{tt("ui.when.do.want.recurring.f3d8", "When do you want the recurring tournaments to end?")}
-                  <span className={createTournamentStyles.asteriskSpan}>
-                      <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                  </span>
                 </p>
               </div>}
 
             {recurrenceFrequency && <div className={styles.optionContainer}>
                 <label className={styles.optionLabel}>
-                  <input type="radio" name="endCriteria" value="after-cycles" className={styles.optionInput} onChange={handleEndCriteriaChange} />
+                  <input type="radio" name="endCriteria" value="after-cycles" className={styles.optionInput} checked={endCriteria === 'after-cycles'} onChange={handleEndCriteriaChange} />
                   {tt("ui.after.number.cycles.e7bd", "After number of cycles")}
                 </label>
 
                 <label className={styles.optionLabel}>
-                  <input type="radio" name="endCriteria" value="indefinite" className={styles.optionInput} onChange={handleEndCriteriaChange} />
+                  <input type="radio" name="endCriteria" value="indefinite" className={styles.optionInput} checked={endCriteria === 'indefinite'} onChange={handleEndCriteriaChange} />
                   {tt("ui.indefinite.bcd9", "Indefinite")}
                 </label>
               </div>}

@@ -10,13 +10,15 @@
  *   WINNER  CHAMPIONS! three times, 251px each, at y 209, 474 and 749, full
  *           width; a white slot 695..1225 x 275..847 for the champion's logo.
  */
-import { W, step, ease, colour, roundRect, drawPicture } from './engine';
+import { W, step, ease, colour, roundRect } from './engine';
+import { picture } from './looks';
 import { plateFields, drawPlate, drawCornerLogos, drawLine } from './plate';
 
 const text = (key, def, label) => ({ key, type: 'text', default: def, label });
 
 export const brb = {
   kind: 'brb',
+  pieces: ['line1', 'line2', 'line3', 'logo', 'partner_logo'],
   durationMs: 1900,
   pictures: ['logo', 'partner_logo'],
   fields: [
@@ -36,15 +38,16 @@ export const brb = {
     const maxW = win ? 650 : 1500;
     const f1 = r.fonts.font2 || r.family;
     const f2 = r.fonts.font || r.family;
-    drawLine(ctx, p.line1, { family: f1, face: p.font2, cap: 60, maxW, x, top: 350, align, e: ease.out(step(T, 150, 500)), ink });
-    drawLine(ctx, p.line2, { family: f2, face: p.font, cap: 170, maxW, x, top: 440, align, e: ease.out(step(T, 400, 500)), rise: 70, ink });
-    drawLine(ctx, p.line3, { family: f2, face: p.font, cap: 170, maxW, x, top: 650, align, e: ease.out(step(T, 560, 500)), rise: 70, ink });
+    drawLine(ctx, p.line1, { family: f1, face: p.font2, cap: 60, maxW, x, top: 350, align, e: ease.out(step(T, 150, 500)), ink, r, id: 'line1' });
+    drawLine(ctx, p.line2, { family: f2, face: p.font, cap: 170, maxW, x, top: 440, align, e: ease.out(step(T, 400, 500)), rise: 70, ink, r, id: 'line2' });
+    drawLine(ctx, p.line3, { family: f2, face: p.font, cap: 170, maxW, x, top: 650, align, e: ease.out(step(T, 560, 500)), rise: 70, ink, r, id: 'line3' });
     drawCornerLogos(ctx, T, r, 1100);
   },
 };
 
 export const streamEnded = {
   kind: 'stream_ended',
+  pieces: ['line1', 'line2', 'line3', 'logo', 'partner_logo'],
   durationMs: 2000,
   pictures: ['logo', 'partner_logo'],
   fields: [
@@ -59,15 +62,16 @@ export const streamEnded = {
     drawPlate(ctx, T, p);
     const f1 = r.fonts.font2 || r.family;
     const f2 = r.fonts.font || r.family;
-    drawLine(ctx, p.line1, { family: f1, face: p.font2, cap: 90, maxW: 1100, x: W / 2, top: 338, align: 'center', e: ease.out(step(T, 150, 500)), ink });
-    drawLine(ctx, p.line2, { family: f2, face: p.font, cap: 300, maxW: 1400, x: W / 2, top: 475, align: 'center', e: ease.out(step(T, 400, 600)), rise: 80, ink });
-    drawLine(ctx, p.line3, { family: f1, face: p.font2, cap: 48, maxW: 1000, x: W / 2, top: 831, align: 'center', e: ease.out(step(T, 900, 500)), ink });
+    drawLine(ctx, p.line1, { family: f1, face: p.font2, cap: 90, maxW: 1100, x: W / 2, top: 338, align: 'center', e: ease.out(step(T, 150, 500)), ink, r, id: 'line1' });
+    drawLine(ctx, p.line2, { family: f2, face: p.font, cap: 300, maxW: 1400, x: W / 2, top: 475, align: 'center', e: ease.out(step(T, 400, 600)), rise: 80, ink, r, id: 'line2' });
+    drawLine(ctx, p.line3, { family: f1, face: p.font2, cap: 48, maxW: 1000, x: W / 2, top: 831, align: 'center', e: ease.out(step(T, 900, 500)), ink, r, id: 'line3' });
     drawCornerLogos(ctx, T, r, 1250);
   },
 };
 
 export const champions = {
   kind: 'champions',
+  pieces: ['word', 'champion_logo', 'logo', 'partner_logo'],
   durationMs: 2300,
   pictures: ['logo', 'partner_logo', 'champion_logo'],
   fields: [
@@ -88,7 +92,7 @@ export const champions = {
       const e = ease.out(step(T, 150 + i * 180, 600));
       ctx.save();
       ctx.translate((i === 1 ? 1 : -1) * 220 * (1 - e), 0);
-      drawLine(ctx, p.word, { family: f, face: p.font, cap: 230, maxW: 1760, x: W / 2, top, align: 'center', e, rise: 0, ink });
+      drawLine(ctx, p.word, { family: f, face: p.font, cap: 230, maxW: 1760, x: W / 2, top, align: 'center', e, rise: 0, ink, r, id: 'word' });
       ctx.restore();
     });
     // The slot, over the words, and the champion's logo in it.
@@ -107,7 +111,8 @@ export const champions = {
       ctx.restore();
       if (r.images.champion_logo && s >= 0.98) {
         ctx.globalAlpha = ease.out(step(T, 1400, 500));
-        drawPicture(ctx, r.images.champion_logo, 735, 320, 450, 482, 'center');
+        picture(ctx, r, 'champion_logo', r.images.champion_logo, { x: 735, y: 320, w: 450, h: 482 }, ctx.globalAlpha,
+          (put) => put(735, 320, 450, 482, 'center'));
         ctx.globalAlpha = 1;
       }
     }

@@ -23,7 +23,7 @@
 // Public. A bracket is the most shareable thing a tournament produces, and
 // putting it behind a sign-in is how a competition stays invisible.
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { LuLayoutGrid, LuNetwork } from 'react-icons/lu';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -42,6 +42,8 @@ import { formatDayShort, formatTime } from '@/lib/datetime';
 import { formatLabel, stageName } from '@/lib/formatLabel';
 import { matchName } from '@/lib/matchName';
 import { slotLabel, slotOf } from '@/lib/slotLabel';
+import { bracketLayout, lastRoundKind } from '@/lib/bracketTree';
+import InfoTip from '@/components/info-tip/InfoTip';
 import styles from './bracket-visualizer.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -52,6 +54,8 @@ const OPEN = ['scheduled', 'in_progress', 'pending_opponent_confirm'];
 const norm = format => String(format || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
 const isTable = format => TABLE_FORMATS.has(norm(format)) || norm(format) === 'swiss_system';
 const groupLetter = n => String.fromCharCode(64 + Number(n || 1));
+const DECIDED = ['completed', 'walkover_p1', 'walkover_p2'];
+const isSwiss = format => ['swiss', 'swiss_system'].includes(norm(format));
 const nameOf = side => side?.name || null;
 
 // A person's @username beside their full name (CEO, 27 September 2026:
@@ -62,7 +66,9 @@ const handleOf = side => (side?.handle && side.handle !== side.name ? `@${side.h
 const Fixture = ({ match, tt, onOpen, mine, format }) => {
   const one = nameOf(match.participant_1);
   const two = nameOf(match.participant_2);
-  const decided = ['completed', 'walkover_p1', 'walkover_p2'].includes(match.status);
+  const decided = DECIDED.includes(match.status);
+  const late = match.status === 'scheduled' && match.scheduled_at
+    && new Date(match.scheduled_at).getTime() < Date.now();
   const winner = match.winner_registration_id;
   const pens = match.penalties_p1 != null && match.penalties_p2 != null;
 
@@ -85,11 +91,10 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
   );
 
   return (
-    <button type="button" className={`${styles.fixture} ${mine ? styles.fixtureMine : ''}`}
+    <button type="button" data-fixture="" className={`${styles.fixture} ${mine ? styles.fixtureMine : ''}`}
             onClick={() => onOpen && onOpen(match)}
             aria-label={`${one || '?'} v ${two || '?'}`}>
       {side(one, match.score_p1, match.penalties_p1, match.participant_1?.registration_id, handleOf(match.participant_1), 1)}
-      <span className={styles.versus} aria-hidden="true">v</span>
       {side(two, match.score_p2, match.penalties_p2, match.participant_2?.registration_id, handleOf(match.participant_2), 2)}
       {match.loser_place && !match.winner_place && (
         <span className={styles.fixtureNote}>
@@ -98,8 +103,7 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
       )}
       {match.winner_place && match.loser_place && match.winner_place > 1 && (
         <span className={styles.fixtureNote}>
-          {tt('bracket.forPlaces', 'For places {a} and {b}')
-            .replace('{a}', match.winner_place).replace('{b}', match.loser_place)}
+          {matchName(tt, match, format)}
         </span>
       )}
       {match.qualifies && !decided && (
@@ -107,8 +111,8 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
       )}
       {match.status === 'scheduled' && match.scheduled_at && (
         <span className={styles.fixtureNote}>
-          {tt('bracket.startsAt', 'Starts {time}').replace('{time}',
-            `${formatDayShort(match.scheduled_at)}, ${formatTime(match.scheduled_at)}`)}
+          {(late ? tt('bracket.wasDue', 'Was due {time}, not played yet') : tt('bracket.startsAt', 'Starts {time}'))
+            .replace('{time}', () => `${formatDayShort(match.scheduled_at)}, ${formatTime(match.scheduled_at)}`)}
         </span>
       )}
       {(match.station || match.wave) && (
@@ -119,11 +123,14 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
       {(match.status === 'bye' || match.forfeit_reason || (decided && !winner)
         || match.status === 'disputed' || match.status === 'pending_opponent_confirm') && (
         <span className={styles.fixtureNote}>
-          {match.status === 'bye' ? tt('bracket.bye', 'Through without playing')
-            : match.forfeit_reason === 'no_show' ? tt('bracket.noShow', 'Won by forfeit, no show')
-              : match.status === 'disputed' ? tt('bracket.disputed', 'Disputed')
-                : match.status === 'pending_opponent_confirm' ? tt('bracket.pending', 'Waiting to be confirmed')
-                  : tt('bracket.draw', 'Draw')}
+          {match.forfeit_reason === 'both_no_show' ? tt('bracket.neitherTurnedUp', 'Neither side turned up')
+            : match.status === 'bye' ? tt('bracket.bye', 'Through without playing')
+            : match.status === 'disputed' ? tt('bracket.disputed', 'Disputed')
+              : match.status === 'pending_opponent_confirm' ? tt('bracket.pending', 'Waiting to be confirmed')
+                : match.forfeit_reason === 'no_show' ? tt('bracket.noShow', 'Won by forfeit, no show')
+                    : match.forfeit_reason || match.status.startsWith('walkover')
+                      ? tt('bracket.walkover', 'Won without playing')
+                      : tt('bracket.draw', 'Draw')}
         </span>
       )}
     </button>
@@ -150,6 +157,9 @@ export const roundTitle = (tt, round, index, count, side, format) => {
       ? tt('bracket.grandFinalReset', 'Grand final, reset')
       : tt('bracket.grandFinal', 'Grand final');
   }
+  const last = lastRoundKind(norm(format), side, index, count);
+  if (last === 'winners_final') return tt('bracket.winnersFinal', 'Winners final');
+  if (last === 'losers_final') return tt('bracket.losersFinal', 'Losers final');
   if (side === 'losers') return tt('bracket.losersRoundN', 'Losers round {n}').replace('{n}', round.round);
   if (index === count - 1 && round.matches?.some(m => m.is_final)) return tt('bracket.final', 'Final');
   // The last round of a stage that stops at a threshold (P3 W1): its winners
@@ -160,27 +170,70 @@ export const roundTitle = (tt, round, index, count, side, format) => {
   return tt('bracket.roundN', 'Round {n}').replace('{n}', round.round);
 };
 
-/** A knockout section: columns that halve, spaced so each match sits opposite its pair. */
-const MapKnockout = ({ rounds, tt, onOpen, isMine, side, format }) => (
-  <div className={styles.mapScroller}>
-    <div className={styles.mapRow}>
-      {rounds.map((round, index) => (
-        <div key={`${side}-${round.round}`} className={styles.mapCol}>
-          <p className={styles.colTitle}>{roundTitle(tt, round, index, rounds.length, side, format)}</p>
-          <div className={styles.mapStack}
-               style={side === 'winners'
-                 ? { gap: `${Math.max(12, 12 * (2 ** index))}px`,
-                     paddingTop: `${index === 0 ? 0 : 12 * ((2 ** index) - 1)}px` }
-                 : { gap: '12px' }}>
-            {(round.matches || []).map(match => (
-              <Fixture key={match.match_id} match={match} tt={tt} onOpen={onOpen} mine={isMine(match)} format={format} />
-            ))}
+/** A knockout section as a tree: each match level with the middle of the two
+ *  that feed it, joined to them by a line (N17). The geometry is
+ *  lib/bracketTree; the card height is measured, because a card grows with a
+ *  handle or a note. */
+const COL_W = 212;
+const LINK_W = 28;
+const HEAD_H = 36;
+const ROW_GAP = 14;
+
+const MapKnockout = ({ rounds, tt, onOpen, isMine, side, format }) => {
+  const box = useRef(null);
+  const [card, setCard] = useState(112);
+  useLayoutEffect(() => {
+    const cards = [...(box.current?.querySelectorAll('[data-fixture]') || [])];
+    if (!cards.length) return undefined;
+    const measure = () => {
+      const tallest = Math.max(...cards.map(el => el.offsetHeight));
+      if (tallest) setCard(old => (Math.abs(old - tallest) > 1 ? tallest : old));
+    };
+    measure();
+    if (typeof ResizeObserver === 'undefined') return undefined;
+    const watch = new ResizeObserver(measure);
+    cards.forEach(el => watch.observe(el));
+    return () => watch.disconnect();
+  }, [rounds, tt]);
+  const layout = useMemo(() => bracketLayout(rounds, { height: card, gap: ROW_GAP }), [rounds, card]);
+  const x = col => col * (COL_W + LINK_W);
+  const at = new Map(layout.nodes.map(n => [n.match.match_id, n]));
+  const width = Math.max(0, x(layout.columns) - LINK_W);
+  return (
+    <div className={styles.mapScroller}>
+      <div className={styles.tree} ref={box} style={{ width, height: layout.height + HEAD_H }}>
+        {rounds.map((round, index) => (
+          <p key={`${side}-${round.round}`} className={`${styles.colTitle} ${styles.treeTitle}`}
+             style={{ left: x(index), maxWidth: COL_W }}>
+            {roundTitle(tt, round, index, rounds.length, side, format)}
+          </p>
+        ))}
+        {layout.links.map(link => {
+          const from = at.get(link.from);
+          const to = at.get(link.to);
+          const y1 = HEAD_H + from.y + card / 2;
+          const y2 = HEAD_H + to.y + card / 2;
+          const start = x(from.col) + COL_W;
+          const mid = x(to.col) - LINK_W / 2;
+          return (
+            <span key={`${link.from}-${link.to}`} aria-hidden="true">
+              <span className={styles.link} style={{ left: start, top: y1 - 1, width: mid - start, height: 2 }} />
+              <span className={styles.link} style={{ left: mid - 1, top: Math.min(y1, y2) - 1, width: 2,
+                                                     height: Math.abs(y2 - y1) + 2 }} />
+              <span className={styles.link} style={{ left: mid, top: y2 - 1, width: x(to.col) - mid, height: 2 }} />
+            </span>
+          );
+        })}
+        {layout.nodes.map(node => (
+          <div key={node.match.match_id} className={styles.node}
+               style={{ left: x(node.col), top: HEAD_H + node.y, width: COL_W, height: card }}>
+            <Fixture match={node.match} tt={tt} onOpen={onOpen} mine={isMine(node.match)} format={format} />
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 /** Matchdays side by side. Nothing advances out of a round, so nothing joins. */
 const MapFlat = ({ rounds, tt, onOpen, isMine, format }) => (
@@ -189,7 +242,8 @@ const MapFlat = ({ rounds, tt, onOpen, isMine, format }) => (
       {rounds.map(round => (
         <div key={round.round} className={styles.mapCol}>
           <p className={styles.colTitle}>
-            {norm(format) === 'challenge_ladder'
+            {isSwiss(format) ? tt('bracket.roundN', 'Round {n}').replace('{n}', round.round)
+              : norm(format) === 'challenge_ladder'
               ? tt('bracket.challengeN', 'Challenge {n}').replace('{n}', round.round)
               : norm(format) === 'winner_stays_on'
                 ? roundTitle(tt, round, 0, 0, 'winners', format)
@@ -263,12 +317,15 @@ const GridCrosstab = ({ rounds, tt, onOpen }) => {
                       const rowIsOne = nameOf(match.participant_1) === row;
                       const mine = rowIsOne ? match.score_p1 : match.score_p2;
                       const theirs = rowIsOne ? match.score_p2 : match.score_p1;
-                      const done = match.status === 'completed';
+                      const done = DECIDED.includes(match.status);
+                      const over = match.status !== 'completed' || match.forfeit_reason;
                       return (
                         <button key={match.match_id} type="button" className={styles.gridBtn}
                                 onClick={() => onOpen && onOpen(match)}
                                 aria-label={`${row} v ${col}`}>
-                          {done
+                          {done && over && mine === theirs
+                            ? <span className={styles.gridToPlay}>{tt('bracket.walkoverShort', 'walkover')}</span>
+                            : done
                             ? <span className={`${styles.gridScore} ${
                                 mine > theirs ? styles.gridWin : mine < theirs ? styles.gridLoss : styles.gridDraw}`}>
                                 {mine}-{theirs}
@@ -293,7 +350,7 @@ const GridCrosstab = ({ rounds, tt, onOpen }) => {
 
 /** A stage's table, worked out on the server from its own matches. Also drawn
  *  by the standings widget on an organiser's own website (P8). */
-export const StandingsTable = ({ rows, format, advancing, tt }) => {
+export const StandingsTable = ({ rows, format, advancing, tt, settled = false }) => {
   if (!rows?.length) return null;
   const swiss = norm(format) === 'swiss';
   // Formats whose table is final places decided by the matches, not a record
@@ -308,7 +365,7 @@ export const StandingsTable = ({ rows, format, advancing, tt }) => {
   const showDraws = !swiss || rows.some(r => Number(r.draws) > 0);
   // What split two sides level on points. The server knows (`decided_by`);
   // a table that did not say so read as wrong to the very person checking it.
-  const splitBy = row => (row.decided_by && !['points', 'rank'].includes(row.decided_by)
+  const splitBy = row => (row.played !== 0 && row.decided_by && !['points', 'rank'].includes(row.decided_by)
     ? tt('bracket.splitBy', 'Level on points; {how}')
       .replace('{how}', tt(`tiebreak.${row.decided_by}`, row.decided_by.replace(/_/g, ' ')).toLowerCase())
     : null);
@@ -351,7 +408,10 @@ export const StandingsTable = ({ rows, format, advancing, tt }) => {
         </tbody>
       </table>
       {advancing?.length > 0 && (
-        <p className={styles.gridNote}>{tt('bracket.throughNote', 'Highlighted: going through to the next stage as things stand.')}</p>
+        <p className={styles.gridNote}>
+          {settled ? tt('bracket.throughDone', 'Highlighted: went through to the next stage.')
+            : tt('bracket.throughNote', 'Highlighted: going through to the next stage as things stand.')}
+        </p>
       )}
     </div>
   );
@@ -501,7 +561,8 @@ function FeedNames({ feed, tt }) {
 }
 
 export default function BracketVisualizer({ tournamentId, token = null, tournamentRef = null,
-                                           onChanged = null, path: showPath = true }) {
+                                           onChanged = null, path: showPath = true,
+                                           myStrip = true, tables = true }) {
   const tt = useT();
   const [data, setData] = useState(null);
   const [stageId, setStageId] = useState(null);
@@ -547,8 +608,8 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
   const table = isTable(format);
 
   useEffect(() => {
-    if (data && view === null) setView(table ? 'grid' : 'map');
-  }, [data, view, table]);
+    if (data && view === null) setView(table && !isSwiss(format) ? 'grid' : 'map');
+  }, [data, view, table, format]);
 
   const mineIds = useMemo(() => new Set(data?.you?.registration_ids || []), [data]);
   const isMine = useCallback(match => mineIds.has(match.participant_1?.registration_id)
@@ -618,7 +679,17 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
   const battleRoyale = norm(format) === 'battle_royale';
   const streak = norm(format) === 'winner_stays_on';
   const ladderFormat = norm(format) === 'challenge_ladder';
-  const current = view || (table ? 'grid' : 'map');
+  const current = view || (table && !isSwiss(format) ? 'grid' : 'map');
+  const stageAt = stages.findIndex(s => s.id === data.stage_id);
+  const settled = stages[stageAt]?.status === 'complete';
+  // One plain sentence behind the word, for the formats whose name says nothing.
+  const formatTip = isSwiss(format)
+    ? tt('bracket.tip.swiss', 'Swiss: a set number of rounds, and each round you meet somebody on the same score as you.')
+    : norm(format) === 'gsl'
+      ? tt('bracket.tip.gsl', 'GSL: a group of four where two wins send you through and two losses send you out.')
+      : norm(format) === 'stepladder'
+        ? tt('bracket.tip.stepladder', 'Stepladder: the lowest seeds play first, and each winner climbs to meet the next one up.')
+        : null;
 
   // Sections: one per group, or per side of a knockout, in playing order.
   const groups = [...new Set(rounds.map(r => r.group_number).filter(Boolean))];
@@ -662,7 +733,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
 
   const fixtures = list => (current === 'map' || !table
     ? (table
-      ? <MapFlat rounds={list} tt={tt} onOpen={openMatch} isMine={isMine} />
+      ? <MapFlat rounds={list} tt={tt} onOpen={openMatch} isMine={isMine} format={format} />
       : <MapKnockout rounds={list} tt={tt} onOpen={openMatch} isMine={isMine} side="winners" />)
     : <GridCrosstab rounds={list} tt={tt} onOpen={openMatch} />);
 
@@ -777,7 +848,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
                            stageId={data.stage_id} token={token} />
       )}
 
-      {!battleRoyale && myNext && (
+      {myStrip && !battleRoyale && myNext && (
         <button type="button" className={styles.myNext} onClick={() => openMatch(myNext)}>
           <span className={styles.myNextLabel}>{tt('bracket.yourMatch', 'Your match')}</span>
           <span className={styles.myNextVs}>
@@ -786,7 +857,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
           <span className={styles.myNextGo}>
             {myNext.status === 'pending_opponent_confirm'
               ? tt('bracket.yourMatchConfirm', 'A result is waiting. Open it')
-              : tt('bracket.yourMatchOpen', 'Check in, find the room, report the result')}
+              : tt('bracket.yourMatchSee', 'Open it for the time, the room and the result')}
           </span>
         </button>
       )}
@@ -796,7 +867,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
           one (walk, 25 October 2026). */}
       {battleRoyale ? null : rounds.length === 0 && !ladderFormat ? (
         <p className={styles.state}>
-          {stages.length && !stages.find(s => s.id === data.stage_id)?.drawn
+          {stageAt > 0 && !stages[stageAt].drawn
             ? tt('bracket.stageNotDrawn', 'This stage is drawn when the one before it finishes.')
             : tt('bracket.empty', 'No fixtures yet. They appear once the organiser generates them.')}
         </p>
@@ -804,12 +875,19 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
         <div className={styles.head}>
           <div>
             {/* In the reader's language; the server's label is English. */}
-            <p className={styles.formatName}>{formatLabel(tt, format, data.format_label || format)}</p>
+            <p className={styles.formatName}>
+              {formatLabel(tt, format, data.format_label || format)}
+              {formatTip && <InfoTip text={formatTip} />}
+            </p>
             <p className={styles.formatHint}>
               {/* How THIS format runs, in the words the wizard used for it: a
                   page playoff carried the knockout sentence (walk, 28 September 2026). */}
               {ladderFormat
                 ? tt('bracket.ladderHint', 'Everybody holds a place. Challenge somebody a few places above, win, and you swap places.')
+                : isSwiss(format)
+                ? tt('bracket.swissHint', 'You meet somebody on the same score each round. Nobody is knocked out, so the table decides it.')
+                : norm(format) === 'gsl'
+                ? tt('bracket.gslHint', 'Four to a group. Win twice to go through first. Lose once and you can still go through second. Two of each group go through, third and fourth are out.')
                 : table
                 ? tt('bracket.flatHint', 'Every entrant meets the others. Nobody is knocked out, so the table decides it.')
                 : norm(format) === 'stepladder'
@@ -844,7 +922,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
           <section key={g} className={styles.section}>
             <p className={styles.sectionTitle}>{tt('bracket.groupN', 'Group {g}').replace('{g}', groupLetter(g))}</p>
             <StandingsTable rows={standings.filter(r => r.group === g)} format={format}
-                            advancing={data.advancing} tt={tt} />
+                            advancing={data.advancing} tt={tt} settled={settled} />
             {knockoutGroups && rounds.some(r => r.group_number === g && r.bracket_side === 'losers') ? <>
               {/* A bracket group drawn as a double elimination (P3 W1, and
                   GSL since): its winners bracket, then its losers bracket. */}
@@ -859,7 +937,7 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
                              onOpen={openMatch} isMine={isMine}
                              side={norm(format) === 'gsl' ? 'gsl' : 'winners'} format={format} />
               : <MapFlat rounds={rounds.filter(r => r.group_number === g)} tt={tt}
-                         onOpen={openMatch} isMine={isMine} />}
+                         onOpen={openMatch} isMine={isMine} format={format} />}
           </section>
         )) : branches.length > 1 ? branches.map(branch => (
           <section key={branch || 'main'} className={styles.section}>
@@ -883,11 +961,12 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
                          challenging={challenging} onChallenge={challenge} />
             {challengeProblem && <p className={styles.state}>{challengeProblem}</p>}
             {data.ladder?.closed && <p className={styles.gridNote}>{tt('ladder.closed', 'This ladder has closed.')}</p>}
-            <MapFlat rounds={rounds} tt={tt} onOpen={openMatch} isMine={isMine} format={format} />
+            {rounds.length > 0 && <MapFlat rounds={rounds} tt={tt} onOpen={openMatch} isMine={isMine} format={format} />}
           </>
         ) : table ? (
           <>
-            <StandingsTable rows={standings} format={format} advancing={data.advancing} tt={tt} />
+            {tables && <StandingsTable rows={standings} format={format} advancing={data.advancing} tt={tt}
+                                       settled={settled} />}
             {fixtures(rounds)}
           </>
         ) : streak ? (
@@ -919,7 +998,8 @@ export default function BracketVisualizer({ tournamentId, token = null, tourname
             )}
             {bySide('grand_final').length > 0 && <>
               <p className={styles.sectionTitle}>{tt('bracket.grandFinal', 'Grand final')}</p>
-              <MapKnockout rounds={bySide('grand_final')} tt={tt} onOpen={openMatch} isMine={isMine} side="grand_final" />
+              <MapKnockout rounds={bySide('grand_final')} tt={tt} onOpen={openMatch} isMine={isMine}
+                           side="grand_final" format={format} />
             </>}
             {standings.some(r => r.rank) && (<>
               <p className={styles.sectionTitle}>{tt('bracket.finalPlaces', 'Final places')}</p>

@@ -9,8 +9,14 @@
 //
 // Two shapes, both for ever:
 //
-//     /studio/<slug>/<graphic>/<token>    what the console gives out now
+//     /studio/<slug>/<graphic>/<key>      what the console gives out now
 //     /studio/<token>/<graphic>           what it gave out before
+//
+// `<key>` is the owner's studio key, which never changes: between broadcasts
+// the feed says `waiting`, this page draws nothing and asks again, and it starts
+// drawing when a broadcast is live. A link carrying one broadcast's own token
+// still opens. `<graphic>` may be `slot-<role>`, one layer, or `program`,
+// everything on air stacked in one source.
 //
 // CEO, 3 September 2026: "can the urls for the overlays posses thenames of
 // the overlays, depending on the project or event or tournament the studio is
@@ -41,6 +47,7 @@ import { useCallback, useEffect, useRef, useState, use } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { stageName } from '@/lib/formatLabel';
 import styles from './studio.module.css';
+import { LEAVE_MS, mergeStack, switchedOff } from './programStack';
 import {
   place, clock, spansDays, dayOf, rivalryOf, tagOf, count, optIn,
   pickFixture, pickLeg, findPlayer, readFeed,
@@ -74,6 +81,8 @@ const POLL_MS = 1200;
 // A preview in the console is not on air. It may be slower, and eight of them
 // must not cost more than one on-air source.
 const PREVIEW_MS = 4000;
+// Between broadcasts there is nothing to draw, so the page asks far less often.
+const WAITING_MS = 10000;
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -112,6 +121,23 @@ function onAirOf(data, payload) {
   return data?.on_air?.match || null;
 }
 
+// A link pinned to a match or a station (`?m=`, `?station=`) whose pin cannot
+// be shown draws nothing, never the typed names or the card's sample ones.
+function emptyPin(data, payload) {
+  return Boolean(data?.on_air?.pinned) && payload?.follow_on_air !== false && !data.on_air.match;
+}
+
+// The pin the address carries, in any case, passed on to the feed as it came.
+function pinOf(q) {
+  const pin = new URLSearchParams();
+  for (const [key, value] of q) {
+    const name = key.toLowerCase();
+    if ((name === 'm' || name === 'station') && value) pin.set(name, value);
+  }
+  const out = pin.toString();
+  return out ? `?${out}` : '';
+}
+
 // The versus card's fields filled from the match on air: the two names, their
 // pictures, and the score once the match has started (VS before kick off).
 function versusFromOnAir(design, data, payload) {
@@ -121,6 +147,13 @@ function versusFromOnAir(design, data, payload) {
   const score = (side) => (started ? String(side.score ?? 0) : '');
   return {
     ...(design || {}),
+    // A line the organiser typed wins. Untouched, the card takes the server's own
+    // word for the round, so the match for third is never announced as the
+    // final. In capitals, as the card's own lines are.
+    top_line: design?.top_line ?? (air.round_label ? air.round_label.toUpperCase() : undefined),
+    // The same for the line below: the station this match is on, or nothing. The
+    // design's sample ("MATCH 1") is never announced as this match's number.
+    bottom_line: design?.bottom_line ?? (air.station || '').toUpperCase(),
     left_name: air.home?.name || design?.left_name,
     right_name: air.away?.name || design?.right_name,
     left_logo: air.home?.logo || 'none',
@@ -133,6 +166,7 @@ function versusFromOnAir(design, data, payload) {
 function Scorebar({ payload, data }) {
   const tt = useT();
   const air = onAirOf(data, payload);
+  if (emptyPin(data, payload)) return null;
   if (air) {
     const pens = air.home?.penalties != null || air.away?.penalties != null;
     return (
@@ -566,8 +600,21 @@ function pickStage(bracket, wanted) {
   return running[running.length - 1] || bracket[bracket.length - 1];
 }
 
-function roundTitle(tt, round, format) {
+/** The server's own word for a match's round, when the feed sent one. */
+function serverRound(data, matchId) {
+  if (data.on_air?.match?.match_id === matchId) return data.on_air.match.round_label;
+  const rows = (data.knockout?.rounds || []).flatMap((r) => r.matches || []);
+  return rows.find((m) => m.match_id === matchId)?.round_label;
+}
+
+/** The match for third, named: the server's word, else the page's. */
+function thirdName(tt, data, match) {
+  return serverRound(data, match.match_id) || tt('stages.thirdPlace', 'Third-place match');
+}
+
+function roundTitle(tt, round, format, data) {
   const only = round.matches.length === 1 ? round.matches[0] : null;
+  if (only?.is_third_place) return thirdName(tt, data, only);
   const named = only && matchName(tt, {
     round: only.round_number, side: only.bracket_side, is_final: only.is_final,
     winner_place: only.winner_place, loser_place: only.loser_place,
@@ -578,7 +625,7 @@ function roundTitle(tt, round, format) {
     : tt('bracket.roundN', 'Round {n}').replace('{n}', round.round);
 }
 
-function TreeMatch({ match, format }) {
+function TreeMatch({ match, format, third }) {
   const tt = useT();
   const played = PLAYED.includes(match.status);
   const side = (n) => {
@@ -591,19 +638,28 @@ function TreeMatch({ match, format }) {
       </div>
     );
   };
-  return <div className={styles.treeMatch}>{side(1)}{side(2)}</div>;
+  return (
+    <div className={styles.treeMatch}>
+      {third ? <div className={styles.treeThird}>{third}</div> : null}
+      {side(1)}{side(2)}
+    </div>
+  );
 }
 
-function BracketTree({ stage }) {
+function BracketTree({ stage, data }) {
   const tt = useT();
   const upper = stage.rounds.filter((r) => r.bracket_side === 'winners' || r.bracket_side === 'grand_final');
   const lower = stage.rounds.filter((r) => r.bracket_side === 'losers');
   const last = (rows) => rows.slice(Math.max(0, rows.length - TREE_ROUNDS));
   const column = (round) => (
     <div key={`${round.bracket_side}-${round.round}`} className={styles.treeColumn}>
-      <div className={styles.treeRound}>{roundTitle(tt, round, stage.format)}</div>
+      <div className={styles.treeRound}>{roundTitle(tt, round, stage.format, data)}</div>
       <div className={styles.treeMatches}>
-        {round.matches.map((m) => <TreeMatch key={m.match_id} match={m} format={stage.format} />)}
+        {round.matches.map((m) => (
+          <TreeMatch key={m.match_id} match={m} format={stage.format}
+                     third={m.is_third_place && round.matches.length > 1
+                       ? thirdName(tt, data, m) : ''} />
+        ))}
       </div>
     </div>
   );
@@ -620,7 +676,7 @@ function Bracket({ payload, data }) {
   const tt = useT();
   const stage = pickStage(data.bracket || [], payload?.stage);
   if (stage && TREE_FORMATS.includes(stage.format) && stage.rounds?.length) {
-    return <BracketTree stage={stage} />;
+    return <BracketTree stage={stage} data={data} />;
   }
   const live = data.live || [];
   if (!live.length) return null;
@@ -1631,103 +1687,12 @@ function PortraitFrame({ anchor, children }) {
   );
 }
 
-export default function StudioElement(props) {
-  const params = use(props.params);
-  const { token, kind } = readAddress(params?.parts);
-
-  const [feed, setFeed] = useState(null);
-  const [retired, setRetired] = useState(false);
+/** One graphic, or one layer (`slot-<role>`), drawn from a feed that is live.
+ *
+ * Its own component so that the Program page draws each of its four layers with
+ * exactly the code the layer's own page uses. */
+function Graphic({ kind, feed, token, mode }) {
   const [leaving, setLeaving] = useState(false);
-  const version = useRef('');
-  // One request in flight at a time, and a pause after a refusal. An overlay
-  // in OBS once asked the API twenty-five times a second (3 September 2026),
-  // and every request counted against the organiser's own address.
-  const inFlight = useRef(false);
-  const pausedUntil = useRef(0);
-  const failures = useRef(0);
-
-  // A preview in the console draws from the current payload whether or not the
-  // graphic is on air, and asks less often. Read once: a browser source never
-  // changes its own address.
-  const [mode] = useState(() => {
-    if (typeof window === 'undefined') return { preview: false, every: POLL_MS };
-    const q = new URLSearchParams(window.location.search);
-    const asked = Number(q.get('every'));
-    return {
-      preview: q.get('preview') === '1',
-      every: Number.isFinite(asked) && asked >= 1000 ? asked : POLL_MS,
-      // The vertical output (B14): this page is a 1080 x 1920 browser source.
-      portrait: q.get('shape') === 'portrait',
-      anchor: q.get('anchor') || '',
-    };
-  });
-
-  // Transparent, and nothing else on the page. Set on the document rather than
-  // in CSS alone because the browser paints the canvas white before any
-  // stylesheet applies, and a white flash on a scene change is visible on air.
-  useEffect(() => {
-    document.documentElement.style.background = 'transparent';
-    document.body.style.background = 'transparent';
-    document.body.style.margin = '0';
-    document.body.style.overflow = 'hidden';
-  }, []);
-
-  const read = useCallback(async () => {
-    // An address with no token (one part, or none) has nothing to read: asking
-    // for /studio//feed/ every second only fills the log with 404s (found on
-    // the live signed-out walk, 10 October 2026).
-    if (!token) return;
-    if (inFlight.current || Date.now() < pausedUntil.current) return;
-    inFlight.current = true;
-    try {
-      const res = await fetch(`${API}/studio/${encodeURIComponent(token)}/feed/`,
-        { cache: 'no-store' });
-      // A wrong or revoked token answers 404 every time; it backs off like a
-      // busy server rather than asking twice a second for ever.
-      if (res.status === 404 || res.status === 429 || res.status >= 500) {
-        failures.current += 1;
-        pausedUntil.current = Date.now()
-          + Math.min(60000, mode.every * (2 ** failures.current));
-        return;
-      }
-      if (!res.ok) return;
-      const body = await res.json();
-      if (body?.status !== 'success') return;
-      failures.current = 0;
-      // Only redraw when something actually moved. An element sitting on air
-      // for six hours should cost one comparison a second, not a re-render.
-      if (body.data.version === version.current) return;
-      version.current = body.data.version;
-      setFeed(body.data);
-      if (body.data.retired) setRetired(true);
-    } catch {
-      // Keep the last good frame. A graphic that flickers to an error
-      // mid-match is worse than one that is a few seconds stale.
-      failures.current += 1;
-      pausedUntil.current = Date.now()
-        + Math.min(60000, mode.every * (2 ** failures.current));
-    } finally {
-      inFlight.current = false;
-    }
-  }, [token, mode.every]);
-
-  // The feed reader calls THROUGH a ref, and the interval depends only on
-  // primitives.
-  //
-  // Naming `read` here meant the interval was torn down and re-armed whenever
-  // `read` changed identity, and a graphic that is on air reading a stale feed
-  // is the worst place for this fault to live: the score on screen simply stops
-  // moving while everything looks fine. Same class as the door list refresh
-  // that never fired; `scripts/check-live-updates.mjs` found this one.
-  const readRef = useRef(read);
-  useEffect(() => { readRef.current = read; }, [read]);
-
-  useEffect(() => {
-    if (retired) return undefined;
-    readRef.current();
-    const timer = setInterval(() => readRef.current(), mode.every);
-    return () => clearInterval(timer);
-  }, [retired, mode.every]);
 
   // A SLOT rather than a graphic.
   //
@@ -1738,14 +1703,14 @@ export default function StudioElement(props) {
   // the whole difference between this and one URL per graphic, and it is the
   // shape the RIVALRY control room uses.
   const slotRole = kind.startsWith('slot-') ? kind.slice(5) : '';
-  const slot = slotRole ? feed?.slots?.[slotRole] : null;
+  const slot = slotRole ? feed.slots?.[slotRole] : null;
 
   // What this page is actually drawing: the graphic named by the slot, or the
   // graphic named by the address.
   const drawKind = slotRole ? (slot?.item_kind || '') : kind;
   const slotOverlay = slotRole && slot?.holds === 'overlay' ? slot : null;
 
-  const element = drawKind ? feed?.elements?.[drawKind] : null;
+  const element = drawKind ? feed.elements?.[drawKind] : null;
 
   // A slot is on air when the OPERATOR says the layer is up. A layer holding a
   // graphic that is itself switched off still shows nothing, so both have to
@@ -1760,16 +1725,18 @@ export default function StudioElement(props) {
 
   // Taken off air: play the exit, then stop drawing. Without this the graphic
   // vanishes between two frames, which on a broadcast reads as a fault.
+  // Only something that was up has an exit: a layer mounting while off air (the
+  // first answer, or a broadcast starting) must not flash what it holds.
+  const wasShown = useRef(false);
   useEffect(() => {
-    if (show) { setLeaving(false); return undefined; }
-    if (!feed || mode.preview) return undefined;
+    if (show) { wasShown.current = true; setLeaving(false); return undefined; }
+    if (!wasShown.current || mode.preview) return undefined;
+    wasShown.current = false;
     setLeaving(true);
     const timer = setTimeout(() => setLeaving(false), 420);
     return () => clearTimeout(timer);
-  }, [show, feed, mode.preview]);
+  }, [show, mode.preview]);
 
-  if (!feed || retired) return null;
-  if (mode.portrait && !feed.session?.portrait) return null;
   const framed = (node) => (mode.portrait && node
     ? <PortraitFrame anchor={portraitAnchor(kind, mode.anchor)}>{node}</PortraitFrame>
     : node);
@@ -1787,7 +1754,9 @@ export default function StudioElement(props) {
         className={styles.slotOverlay}
         // Inside a broadcast it reads the broadcast's feed (B9): the match on air,
         // the clock and the MVP reach a designer's file the same as a built-in one.
-        src={`${API}/overlay/${slotOverlay.overlay_token || ''}/${token ? `?s=${encodeURIComponent(token)}` : ''}`}
+        // A link carrying the studio key gives no `?s=`: the file then follows
+        // the live broadcast by itself, and `?s=` takes a broadcast token only.
+        src={`${API}/overlay/${slotOverlay.overlay_token || ''}/${token && !feed.via_key ? `?s=${encodeURIComponent(token)}` : ''}`}
         title={slotOverlay.overlay_name || 'Overlay'}
         scrolling="no"
       />
@@ -1799,6 +1768,7 @@ export default function StudioElement(props) {
   // screen, so they are not applied, and it is simply there or not.
   if (isDesigned(drawKind)) {
     if (!show) return null;
+    if (drawKind === 'versus_card' && emptyPin(feed, element?.payload)) return null;
     return framed(
       <main className={styles.designedStage}>
         <DesignedCanvas kind={drawKind}
@@ -1806,13 +1776,13 @@ export default function StudioElement(props) {
                           ? versusFromOnAir(element?.payload?.design, feed, element?.payload)
                           : element?.payload?.design}
                         style={feed.session?.style}
-                        assets={feed.assets} playKey={element?.payload?.play || 0}
+                        assets={feed.assets} kit={feed.session?.kit} playKey={element?.payload?.play || 0}
                         className={styles.designedCanvas} />
       </main>
     );
   }
 
-  const Component = componentFor(drawKind, feed?.session?.theme);
+  const Component = componentFor(drawKind, feed.session?.theme);
   if (!Component) return null;
 
   // `hold` keeps the surface on screen and takes only the content away, for a
@@ -1860,4 +1830,193 @@ export default function StudioElement(props) {
       )}
     </main>
   );
+}
+
+/** The mounted graphics and files: what is on Program, plus what is leaving. */
+function useStack(feed) {
+  const [items, setItems] = useState([]);
+  const timers = useRef(new Map());
+
+  useEffect(() => { setItems((before) => mergeStack(before, feed)); }, [feed]);
+
+  useEffect(() => {
+    const running = timers.current;
+    for (const item of items) {
+      if (item.leaving && !running.has(item.key)) {
+        running.set(item.key, setTimeout(() => {
+          running.delete(item.key);
+          setItems((now) => now.filter((i) => i.key !== item.key || !i.leaving));
+        }, LEAVE_MS[item.entry.type]));
+      }
+    }
+    // Back on air before it had gone.
+    for (const [key, timer] of running) {
+      if (!items.some((i) => i.key === key && i.leaving)) {
+        clearTimeout(timer);
+        running.delete(key);
+      }
+    }
+  }, [items]);
+
+  useEffect(() => {
+    const running = timers.current;
+    return () => { running.forEach(clearTimeout); running.clear(); };
+  }, []);
+
+  return items;
+}
+
+/**
+ * Everything on air in one browser source, added to OBS once, on top of the
+ * cameras: the four layers, then the graphics on air that no layer is showing,
+ * then the uploaded files put on Program. The server owns that order; nothing
+ * here sorts.
+ */
+function Program({ feed, token, mode }) {
+  const items = useStack(feed);
+  // A layer's graphic sits where that layer sits on a vertical frame.
+  const placed = (entry) => (entry.slot && !mode.anchor
+    ? { ...mode, anchor: portraitAnchor(`slot-${entry.slot}`, '') }
+    : mode);
+  return (
+    <>
+      {items.map(({ key, entry, z, seen, leaving }) => (
+        <div key={key} className={styles.programLayer} style={{ zIndex: z }}>
+          {entry.type === 'element' ? (
+            <Graphic kind={entry.kind}
+                     feed={leaving ? switchedOff(feed, seen, entry.kind) : feed}
+                     token={token} mode={placed(entry)} />
+          ) : (
+            <ProgramUpload url={entry.url} mode={placed(entry)} />
+          )}
+        </div>
+      ))}
+    </>
+  );
+}
+
+/** An uploaded file as its permanent link serves it, full frame and see-through. */
+function ProgramUpload({ url, mode }) {
+  const frame = <iframe className={styles.slotOverlay} src={url} title="Overlay" scrolling="no" />;
+  return mode.portrait
+    ? <PortraitFrame anchor={portraitAnchor('', mode.anchor)}>{frame}</PortraitFrame>
+    : frame;
+}
+
+export default function StudioElement(props) {
+  const params = use(props.params);
+  const { token, kind } = readAddress(params?.parts);
+
+  const [feed, setFeed] = useState(null);
+  const [retired, setRetired] = useState(false);
+  // Between broadcasts: a studio key with nothing live behind it.
+  const [waiting, setWaiting] = useState(false);
+  const version = useRef('');
+  // One request in flight at a time, and a pause after a refusal. An overlay
+  // in OBS once asked the API twenty-five times a second (3 September 2026),
+  // and every request counted against the organiser's own address.
+  const inFlight = useRef(false);
+  const pausedUntil = useRef(0);
+  const failures = useRef(0);
+
+  // A preview in the console draws from the current payload whether or not the
+  // graphic is on air, and asks less often. Read once: a browser source never
+  // changes its own address.
+  const [mode] = useState(() => {
+    if (typeof window === 'undefined') return { preview: false, every: POLL_MS };
+    const q = new URLSearchParams(window.location.search);
+    const asked = Number(q.get('every'));
+    return {
+      preview: q.get('preview') === '1',
+      every: Number.isFinite(asked) && asked >= 1000 ? asked : POLL_MS,
+      // The vertical output (B14): this page is a 1080 x 1920 browser source.
+      portrait: q.get('shape') === 'portrait',
+      anchor: q.get('anchor') || '',
+      pin: pinOf(q),
+    };
+  });
+
+  // Transparent, and nothing else on the page. Set on the document rather than
+  // in CSS alone because the browser paints the canvas white before any
+  // stylesheet applies, and a white flash on a scene change is visible on air.
+  useEffect(() => {
+    document.documentElement.style.background = 'transparent';
+    document.body.style.background = 'transparent';
+    document.body.style.margin = '0';
+    document.body.style.overflow = 'hidden';
+  }, []);
+
+  const every = waiting ? Math.max(WAITING_MS, mode.every) : mode.every;
+
+  const read = useCallback(async () => {
+    // An address with no token (one part, or none) has nothing to read: asking
+    // for /studio//feed/ every second only fills the log with 404s (found on
+    // the live signed-out walk, 10 October 2026).
+    if (!token) return;
+    if (inFlight.current || Date.now() < pausedUntil.current) return;
+    inFlight.current = true;
+    try {
+      const res = await fetch(`${API}/studio/${encodeURIComponent(token)}/feed/${mode.pin || ''}`,
+        { cache: 'no-store' });
+      // A wrong or revoked token answers 404 every time; it backs off like a
+      // busy server rather than asking twice a second for ever.
+      if (res.status === 404 || res.status === 429 || res.status >= 500) {
+        failures.current += 1;
+        pausedUntil.current = Date.now()
+          + Math.min(60000, every * (2 ** failures.current));
+        // A link that has been replaced on purpose stops: clear the screen
+        // rather than leave its last frame on air.
+        if (res.status === 404) {
+          version.current = '';
+          setFeed(null);
+        }
+        return;
+      }
+      if (!res.ok) return;
+      const body = await res.json();
+      if (body?.status !== 'success') return;
+      failures.current = 0;
+      // Only redraw when something actually moved. An element sitting on air
+      // for six hours should cost one comparison a second, not a re-render.
+      if (body.data.version === version.current) return;
+      version.current = body.data.version;
+      setWaiting(Boolean(body.data.waiting));
+      // Waiting draws nothing: no spinner and no message, this is on air. The
+      // one exception is Program, which still carries the uploaded files that
+      // are on air, because those need no broadcast.
+      setFeed(body.data.waiting && kind !== 'program' ? null : body.data);
+      if (body.data.retired) setRetired(true);
+    } catch {
+      // Keep the last good frame. A graphic that flickers to an error
+      // mid-match is worse than one that is a few seconds stale.
+      failures.current += 1;
+      pausedUntil.current = Date.now()
+        + Math.min(60000, every * (2 ** failures.current));
+    } finally {
+      inFlight.current = false;
+    }
+  }, [token, kind, every, mode.pin]);
+
+  // The feed reader calls THROUGH a ref, and the interval depends only on
+  // primitives.
+  //
+  // Naming `read` here meant the interval was torn down and re-armed whenever
+  // `read` changed identity, and a graphic that is on air reading a stale feed
+  // is the worst place for this fault to live: the score on screen simply stops
+  // moving while everything looks fine. Same class as the door list refresh
+  // that never fired; `scripts/check-live-updates.mjs` found this one.
+  const readRef = useRef(read);
+  useEffect(() => { readRef.current = read; }, [read]);
+
+  useEffect(() => {
+    if (retired) return undefined;
+    readRef.current();
+    const timer = setInterval(() => readRef.current(), every);
+    return () => clearInterval(timer);
+  }, [retired, every]);
+
+  if (!feed || retired) return null;
+  if (mode.portrait && !feed.session?.portrait) return null;
+  if (kind === 'program') return <Program feed={feed} token={token} mode={mode} />;
+  return <Graphic key={kind} kind={kind} feed={feed} token={token} mode={mode} />;
 }

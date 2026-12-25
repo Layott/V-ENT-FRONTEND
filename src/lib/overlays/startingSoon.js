@@ -14,7 +14,8 @@
  * design rather than sitting on it. After the entry nothing moves but the
  * countdown, which is information, not decoration.
  */
-import { W, H, step, ease, colour, fitText, roundRect, drawPicture } from './engine';
+import { W, H, step, ease, colour, fitText, roundRect, tight } from './engine';
+import { piece, picture, words as lookWords } from './looks';
 
 /** Where each part sits, per layout. `psd` is the artboard as designed. */
 function layoutFor(name) {
@@ -52,6 +53,7 @@ export default {
   durationMs: 2000,
   restMs: 2000,
   pictures: ['logo', 'partner_logo'],
+  pieces: ['line1', 'line2', 'note', 'logo', 'partner_logo'],
   fields: [
     { key: 'line1', type: 'text', default: 'STREAM IS', label: ['overlay.f.line1', 'Top line'] },
     { key: 'line2', type: 'text', default: 'STARTING', label: ['overlay.f.line2', 'Big word'] },
@@ -95,9 +97,6 @@ export default {
       ctx.globalAlpha = 1;
     }
 
-    // Words. Silkscreen spaces its letters wider than the PSD's Gameplay, so
-    // the pixel face is drawn a little tighter; other faces as they come.
-    const tight = (face) => (face === 'pixel' || !face ? '-0.06em' : '0px');
     ctx.letterSpacing = tight(p.font2);
     ctx.textBaseline = 'alphabetic';
     ctx.fillStyle = ink;
@@ -112,9 +111,14 @@ export default {
     const w1 = ctx.measureText(line1).width;
     const x1 = L.align === 'center' ? L.x - w1 / 2 : L.x;
     const a1 = ease.out(step(T, 150, 500));
-    ctx.globalAlpha = a1;
-    ctx.fillText(line1, x1, L.line1Top + L.line1Cap + 40 * (1 - a1));
-    ctx.globalAlpha = 1;
+    const about = { align: L.align, x: L.x, maxW: L.maxW };
+    if (lookWords(ctx, r, 'line1', line1, { ...about, family: family2, face: p.font2, size: size1, cap: L.line1Cap, baseline: L.line1Top + L.line1Cap, ink, width: w1 },
+      { alpha: a1, rise: 40 * (1 - a1), tight }) === null) {
+      ctx.globalAlpha = a1;
+      ctx.fillText(line1, x1, L.line1Top + L.line1Cap + 40 * (1 - a1));
+      ctx.globalAlpha = 1;
+    }
+    ctx.fillStyle = ink;
 
     ctx.letterSpacing = tight(p.font);
     ctx.font = `${size2}px ${family}`;
@@ -122,7 +126,13 @@ export default {
     const x2 = L.align === 'center' ? L.x - w2 / 2 : L.x;
     const base2 = L.line2Top + L.line2Cap;
     // Letter by letter, each dropping into place.
-    for (let i = 0; i < line2.length; i += 1) {
+    const drop = (i) => {
+      const e = ease.out(step(T, 380 + i * 55, 420));
+      return { alpha: e, dy: -70 * (1 - e) };
+    };
+    const big = lookWords(ctx, r, 'line2', line2, { ...about, family, face: p.font, size: size2, cap: L.line2Cap, baseline: base2, ink, width: w2 },
+      { alpha: 1, tight, each: drop });
+    for (let i = 0; big === null && i < line2.length; i += 1) {
       const e = ease.out(step(T, 380 + i * 55, 420));
       if (e <= 0) continue;
       const dx = ctx.measureText(line2.slice(0, i)).width;
@@ -135,10 +145,15 @@ export default {
     const words = countdownText(p, Date.now()) || String(p.note || '');
     if (words) {
       const P = L.panel;
-      const rightEdge = P.cx ? P.cx + P.w / 2 : Math.min(P.right, x2 + w2 + 16);
+      // The panel ends where the big word does, however wide the look made it.
+      const wide2 = big || w2;
+      const rightEdge = P.cx ? P.cx + P.w / 2 : Math.min(P.right, x2 + wide2 + 16);
       const grow = ease.out(step(T, 950, 450));
       const w = P.w * grow;
       const x = P.cx ? P.cx - w / 2 : rightEdge - w;
+      // The panel and its words move, size and hide as one piece.
+      const whole = { x: P.cx ? P.cx - P.w / 2 : rightEdge - P.w, y: P.y, w: P.w, h: P.h };
+      piece(ctx, r, 'note', whole, grow, () => {
       if (w > 4) {
         ctx.fillStyle = 'rgba(0,0,0,0.24)';
         roundRect(ctx, x, P.y, w, P.h, 18);
@@ -153,26 +168,31 @@ export default {
         ctx.globalAlpha = ease.out(step(T, 1150, 350));
         ctx.fillStyle = ink;
         const cx = P.cx ? P.cx : rightEdge - P.w / 2;
-        ctx.fillText(words, cx - tw / 2, P.y + P.h / 2 + (P.h * 0.42) / 2);
+        const cap = P.h * 0.42;
+        if (lookWords(ctx, r, 'note', words, { family: family2, face: p.font2, size, cap, maxW: P.w - 80, align: 'center', x: cx, baseline: P.y + P.h / 2 + cap / 2, ink, width: tw },
+          { alpha: ctx.globalAlpha, tight, inside: true }) === null) {
+          ctx.fillText(words, cx - tw / 2, P.y + P.h / 2 + (P.h * 0.42) / 2);
+        }
         ctx.restore();
       }
+      });
     }
 
     // Logos last, so an uploaded logo arrives with the design.
     const logoIn = ease.back(step(T, 1250, 550));
-    const drawLogo = (img, box, align) => {
-      if (!img || logoIn <= 0) return;
+    const drawLogo = (id, box, align) => picture(ctx, r, id, r.images[id], box, Math.max(0, Math.min(1, logoIn)), (put) => {
+      if (logoIn <= 0) return;
       const k = 0.85 + 0.15 * logoIn;
       ctx.save();
       ctx.globalAlpha = Math.min(1, logoIn);
       ctx.translate(box.x + box.w / 2, box.y + box.h / 2);
       ctx.scale(k, k);
-      drawPicture(ctx, img, -box.w / 2, -box.h / 2, box.w, box.h, align);
+      put(-box.w / 2, -box.h / 2, box.w, box.h, align);
       ctx.restore();
-    };
-    if (L.bigLogo) drawLogo(r.images.logo, L.bigLogo, 'center');
-    else drawLogo(r.images.logo, { x: 1537, y: 43, w: 300, h: 58 }, 'right');
-    drawLogo(r.images.partner_logo, { x: 77, y: 43, w: 260, h: 83 }, 'left');
+    });
+    if (L.bigLogo) drawLogo('logo', L.bigLogo, 'center');
+    else drawLogo('logo', { x: 1537, y: 43, w: 300, h: 58 }, 'right');
+    drawLogo('partner_logo', { x: 77, y: 43, w: 260, h: 83 }, 'left');
   },
 };
 

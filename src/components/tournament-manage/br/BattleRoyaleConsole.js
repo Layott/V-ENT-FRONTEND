@@ -32,6 +32,9 @@ import { plural } from '@/lib/plural';
 import DateField from '@/components/date-field/DateField';
 import { formatWithZone, isoToLocalInput, localInputToISO } from '@/lib/datetime';
 import { formatDuration } from '@/lib/duration';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
+import bringIntoView from '@/lib/bringIntoView';
+import { PREVIEW_SHOWN, undoSentence } from '@/lib/undoPreview';
 import BRSettingsFields, { defaultBR } from './BRSettingsFields';
 import BRStandings, { StageMvp, goingThrough, lobbyLabel } from './BRStandings';
 import styles from './br.module.css';
@@ -79,11 +82,14 @@ const fromResult = (seat, result) => {
 
 const blankish = v => v === '' || v === null || v === undefined;
 
-function EntrySheet({ match, lobby, tt, onSave, onClose, busy, timed }) {
+function EntrySheet({ match, lobby, tt, onSave, onClose, busy, timed, problem }) {
   const byReg = useMemo(() => new Map((match.results || []).map(r => [r.registration_id, r])),
     [match.results]);
   const [rows, setRows] = useState(() => lobby.seats.map(s => fromResult(s, byReg.get(s.registration_id))));
   const places = lobby.seats.length;
+  const start = useRef(null);
+  if (start.current === null) start.current = JSON.stringify(rows.map(r => ({ ...r, open: false })));
+  useUnsaved(JSON.stringify(rows.map(r => ({ ...r, open: false }))) !== start.current, { discard: onClose });
   const set = (i, key, value) => setRows(prev => prev.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
   const setPlayer = (i, p, key, value) => setRows(prev => prev.map((r, j) => (j === i
     ? { ...r, players: r.players.map((x, k) => (k === p ? { ...x, [key]: value } : x)) } : r)));
@@ -226,6 +232,7 @@ function EntrySheet({ match, lobby, tt, onSave, onClose, busy, timed }) {
           {tt('ui.cancel.0f8e', 'Cancel')}
         </button>
       </div>
+      {problem && <p className={styles.problem} role="alert">{problem}</p>}
     </div>
   );
 }
@@ -351,6 +358,8 @@ function ReadSheet({ match, lobby, tt, tournamentRef, token, ocr, onCommitted, o
     }
   };
 
+  // Read from the screenshots and not saved: the corrections are work too.
+  useUnsaved(Boolean(rows), { discard: onClose });
   const setRow = (i, key, value) => setRows(prev => prev.map((r, j) => (j === i ? { ...r, [key]: value } : r)));
   const setPlayer = (i, k, key, value) => setRows(prev => prev.map((r, j) => (j === i
     ? { ...r, players: r.players.map((p, m) => (m === k ? { ...p, [key]: value } : p)) } : r)));
@@ -445,7 +454,7 @@ function ReadSheet({ match, lobby, tt, tournamentRef, token, ocr, onCommitted, o
                   {tt('br.placeN', 'Place {n}').replace('{n}', r.placement)}
                 </span>
                 <label className={styles.field} style={{ margin: 0, gridColumn: 'span 3' }}>
-                  <span className={styles.fieldLabel}>{tt('br.col.squad', 'Squad')}</span>
+                  <span className={styles.fieldLabel}>{tt('br.col.squad', 'Name')}</span>
                   <select className={styles.select} value={r.registration_id} disabled={busy}
                           onChange={e => setRow(i, 'registration_id', e.target.value)}>
                     <option value="">{tt('br.skipRow', 'Not a squad in this lobby (skip)')}</option>
@@ -503,13 +512,16 @@ function ReadSheet({ match, lobby, tt, tournamentRef, token, ocr, onCommitted, o
 
 // ------------------------------------------------------------------ room
 
-function RoomSheet({ match, tt, onSave, onClose, busy }) {
+function RoomSheet({ match, tt, onSave, onClose, busy, problem }) {
   const [form, setForm] = useState({
     map_name: match.map_name || '', room_code: match.room_code || '',
     room_password: match.room_password || '',
     scheduled_at: isoToLocalInput(match.scheduled_at) || '',
   });
   const set = (key, value) => setForm(prev => ({ ...prev, [key]: value }));
+  const start = useRef(null);
+  if (start.current === null) start.current = JSON.stringify(form);
+  useUnsaved(JSON.stringify(form) !== start.current, { discard: onClose });
   return (
     <div className={styles.sheet}>
       <div className={styles.fields}>
@@ -546,13 +558,14 @@ function RoomSheet({ match, tt, onSave, onClose, busy }) {
           {tt('ui.cancel.0f8e', 'Cancel')}
         </button>
       </div>
+      {problem && <p className={styles.problem} role="alert">{problem}</p>}
     </div>
   );
 }
 
 // ----------------------------------------------------------------- console
 
-export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = '', showToast, onChanged }) {
+export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = '', showToast, onChanged, cancelled = false }) {
   const tt = useT();
   const [data, setData] = useState(null);
   const [stageId, setStageId] = useState(null);
@@ -567,6 +580,10 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
   // The first press of a control that cannot be undone: 'finish', or
   // `remove-<match id>`. The second press does it; Keep it clears it.
   const [confirm, setConfirm] = useState(null);
+  // Which press a refusal belongs to, so it is said beside that button (K30).
+  const [at, setAt] = useState('');
+  // Opening a finished stage again: what the server says would happen.
+  const [reopening, setReopening] = useState(null);
   const auth = token ? { Authorization: `Bearer ${token}` } : {};
 
   const load = useCallback(async ({ quiet = false } = {}) => {
@@ -577,7 +594,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
       const body = await res.json().catch(() => ({}));
       if (res.ok && body.status === 'success') {
         setData(body.data);
-        if (!quiet) setProblem('');
+        if (!quiet) { setProblem(''); setAt(''); }
       } else if (!quiet) {
         setProblem(apiMessage(tt, body, 'br.loadFailed', 'Could not load the battle royale.'));
       }
@@ -599,7 +616,12 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
   const lobby = lobbies.find(l => l.number === lobbyNo) || lobbies[0] || null;
   const through = useMemo(() => goingThrough(current), [current]);
 
-  const call = async (url, { method = 'POST', body, done, fail }) => {
+  useUnsaved(Boolean(settings && JSON.stringify(settings) !== JSON.stringify({ ...defaultBR(gameTitle), ...(current?.settings || {}) }))
+    || Boolean(renaming && lobbyName !== (lobbies.find(l => l.id === renaming)?.name || '')),
+    { discard: () => { setSettings(null); setRenaming(null); } });
+
+  const call = async (url, { method = 'POST', body, done, fail, where = '' }) => {
+    setAt(where);
     setBusy(true);
     setProblem('');
     try {
@@ -627,31 +649,33 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
     return null;
   };
 
+  const said = where => problem && at === where && <p className={styles.problem} role="alert">{problem}</p>;
+
   if (loading) return <p className={styles.state}>{tt('ui.loading.33ce', 'Loading…')}</p>;
   if (!data) return problem ? <p className={styles.problem} role="alert">{problem}</p> : null;
   // Nothing to run here: this tournament has no battle royale in it.
   if (!data.is_battle_royale && !(data.stages || []).length) return null;
 
   const held = current?.permissions || data.permissions || [];
-  const canShape = held.includes('structure');
-  const canPlace = held.includes('place');
-  const canRecord = Boolean(current?.can_record);
+  const canShape = !cancelled && held.includes('structure');
+  const canPlace = !cancelled && held.includes('place');
+  const canRecord = !cancelled && Boolean(current?.can_record);
 
   // ---- a one-format battle royale before its stage exists
   if (!current) {
     return (
-      <section className={styles.panel}>
+      <section className={styles.panel} data-goto="br">
         <h3 className={styles.title}>{tt('br.consoleTitle', 'Battle royale')}</h3>
         <p className={styles.hint}>
-          {tt('br.setupHint', 'Set how the lobbies are scored, then draw them. Squads are spread across lobbies by seed so every lobby gets a fair share of the strongest.')}
+          {cancelled ? tt('match.nonePlayed', 'Nothing was played here.') : tt('br.setupHint', 'Set how the lobbies are scored, then draw them. Squads are spread across lobbies by seed so every lobby gets a fair share of the strongest.')}
         </p>
-        {problem && <p className={styles.problem} role="alert">{problem}</p>}
         {canShape
-          ? <button type="button" className={styles.save} disabled={busy}
+          ? <button type="button" className={styles.save} disabled={busy} data-goto="br-setup"
                     onClick={() => call('br/ensure/', { done: null, fail: ['br.setupFailed', 'Could not set up the lobbies.'] })}>
               {tt('br.setup', 'Set up the lobbies')}
             </button>
-          : <p className={styles.state}>{tt('br.notDrawnYet', 'The lobbies have not been drawn yet.')}</p>}
+          : !cancelled && <p className={styles.state}>{tt('br.notDrawnYet', 'The lobbies have not been drawn yet.')}</p>}
+        {problem && <p className={styles.problem} role="alert">{problem}</p>}
       </section>
     );
   }
@@ -662,13 +686,25 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
 
   const draw = () => call(`stages/${stage.id}/draw/`, {
     body: {}, done: tt('br.drawn', 'The lobbies are drawn.'),
-    fail: ['stages.drawFailed', 'That stage was not drawn.'],
-  });
+    fail: ['stages.drawFailed', 'That stage was not drawn.'], where: 'draw',
+  }).then(res => { if (res) bringIntoView('[data-goto="br-lobby"]'); });
+
+  // A finished stage opens again for a correction, until prizes are paid. The
+  // server says first what that does; nothing changes until the second press.
+  const reopen = async preview => {
+    const res = await call(`stages/${stage.id}/reopen/`, {
+      body: preview ? { preview: true } : {}, where: 'reopen',
+      done: preview ? null : tt('br.reopened', 'Open again. Correct the result, then finish it once more.'),
+      fail: ['br.reopenFailed', 'It was not opened again.'],
+    });
+    setReopening(res && preview ? res.data : null);
+    if (res && !preview) await load({ quiet: true });
+  };
 
   const saveResults = async (match, rows) => {
     const res = await call(`br/matches/${match.id}/results/`, {
       body: { rows }, done: tt('br.resultsSaved', '{match} is saved.').replace('{match}', matchLabel(tt, match.number)),
-      fail: ['br.resultsFailed', 'Those results were not saved.'],
+      fail: ['br.resultsFailed', 'Those results were not saved.'], where: `entry-${match.id}`,
     });
     if (res) setOpen(null);
   };
@@ -677,17 +713,19 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
   const lobbyHasResults = l => (l?.maps || []).some(m => m.status === 'entered');
 
   return (
-    <section className={styles.panel}>
+    <section className={styles.panel} data-goto="br">
       <div className={styles.head}>
         <div>
           <h3 className={styles.title}>{tt('br.consoleTitle', 'Battle royale')}</h3>
           <p className={styles.hint}>
-            {drawn
+            {stage.status === 'complete'
+              ? tt('br.consoleDone', 'This stage is finished. The table below is final.')
+              : drawn
               ? tt('br.consoleHint', 'Pick a lobby, set each match’s room, and enter its results by typing or from the screenshots. The table updates as you save.')
               : tt('br.beforeDraw', 'Check how this stage is scored, then draw the lobbies.')}
           </p>
         </div>
-        {canShape && !settings && (
+        {canShape && !settings && stage.status !== 'complete' && (
           <button type="button" className={styles.ghost} onClick={startEditing}>
             <LuPencil aria-hidden="true" /> {tt('br.editSettings', 'Scoring and rules')}
           </button>
@@ -711,7 +749,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
         </div>
       )}
 
-      {problem && <p className={styles.problem} role="alert">{problem}</p>}
+      {said('')}
 
       {settings && (
         <div className={styles.sheet}>
@@ -741,7 +779,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
               call(`br/${stage.id}/settings/`, {
                 method: 'PUT', body: { settings: rest, ...(advances ? { advances } : {}) },
                 done: tt('br.settingsSaved', 'Saved. Every result already entered has been rescored.'),
-                fail: ['br.settingsFailed', 'Those settings were not saved.'],
+                fail: ['br.settingsFailed', 'Those settings were not saved.'], where: 'settings',
               }).then(res => { if (res) setSettings(null); });
             }}>
               {busy ? tt('stages.saving', 'Saving…') : tt('br.saveSettings', 'Save the settings')}
@@ -750,20 +788,23 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
               {current.may_change_settings ? tt('ui.cancel.0f8e', 'Cancel') : tt('br.closeSettings', 'Close')}
             </button>
           </div>
+          {said('settings')}
         </div>
       )}
 
       {!drawn && (
         <div className={styles.sheet}>
           <p className={styles.note}>
-            {tt('br.drawSummary', 'Lobbies of up to {size} squads, {maps} matches each.')
+            {tt('br.drawSummary', 'Lobbies of up to {size}, {maps} matches each.')
               .replace('{size}', current.settings.lobby_size).replace('{maps}', current.settings.maps)}
           </p>
           {canPlace && firstBr && (stage.order === 0 || data.stages.length === 1)
-            ? <button type="button" className={styles.save} disabled={busy} onClick={draw}>
+            ? <button type="button" className={styles.save} disabled={busy} onClick={draw} data-goto="br-setup">
                 {tt('br.drawLobbies', 'Draw the lobbies')}
               </button>
-            : <p className={styles.state}>{tt('bracket.stageNotDrawn', 'This stage is drawn when the one before it finishes.')}</p>}
+            : <p className={styles.state}>{cancelled ? tt('match.nonePlayed', 'Nothing was played here.')
+              : tt('bracket.stageNotDrawn', 'This stage is drawn when the one before it finishes.')}</p>}
+          {said('draw')}
         </div>
       )}
 
@@ -787,14 +828,14 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
         )}
 
         {lobby && (
-          <div className={styles.lobby}>
+          <div className={styles.lobby} data-goto="br-lobby">
             <div className={styles.lobbyHead}>
               {renaming === lobby.id ? (
                 <form className={styles.renameRow} onSubmit={e => {
                   e.preventDefault();
                   call(`br/${stage.id}/lobbies/${lobby.id}/`, {
                     method: 'PATCH', body: { name: lobbyName },
-                    done: tt('br.renamed', 'Renamed.'), fail: ['br.renameFailed', 'The lobby was not renamed.'],
+                    done: tt('br.renamed', 'Renamed.'), fail: ['br.renameFailed', 'The lobby was not renamed.'], where: 'lobby',
                   }).then(res => { if (res) setRenaming(null); });
                 }}>
                   <input className={styles.text} maxLength={60} value={lobbyName} disabled={busy}
@@ -810,11 +851,11 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                 <span className={styles.lobbyName}>
                   {lobbyLabel(tt, lobby)}
                   {' '}<span className={styles.matchMeta}>
-                    {tt('br.squadsN', '{n} squads').replace('{n}', lobby.seats.length)}
+                    {tt('br.squadsN', '{n} in this lobby').replace('{n}', lobby.seats.length)}
                   </span>
                 </span>
               )}
-              {canShape && renaming !== lobby.id && (
+              {canShape && renaming !== lobby.id && stage.status !== 'complete' && (
                 <button type="button" className={styles.iconBtn} disabled={busy}
                         aria-label={tt('br.renameLobby', 'Rename this lobby')}
                         onClick={() => { setRenaming(lobby.id); setLobbyName(lobby.name || ''); }}>
@@ -822,6 +863,8 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                 </button>
               )}
             </div>
+
+            {said('lobby')}
 
             <ul className={styles.seats}>
               {lobby.seats.map(seat => (
@@ -836,7 +879,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                             onChange={e => call(`br/${stage.id}/seats/move/`, {
                               body: { registration_id: seat.registration_id, lobby: Number(e.target.value) },
                               done: tt('br.moved', 'Moved.'),
-                              fail: ['br.moveFailed', 'That squad was not moved.'],
+                              fail: ['br.moveFailed', 'That squad was not moved.'], where: 'lobby',
                             })}>
                       {lobbies.map(l => (
                         <option key={l.number} value={l.number}>
@@ -901,7 +944,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                                       setConfirm(null);
                                       call(`br/matches/${match.id}/`, {
                                         method: 'DELETE', done: tt('br.matchRemoved', 'Match removed.'),
-                                        fail: ['br.removeFailed', 'That match was not removed.'],
+                                        fail: ['br.removeFailed', 'That match was not removed.'], where: `match-${match.id}`,
                                       });
                                     }}>
                               {tt('br.removeMatchAsk', 'Remove {match}?').replace('{match}', matchLabel(tt, match.number))}
@@ -913,7 +956,8 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                         </span>
                       )}
                     </div>
-                    {!current.ocr.available && canRecord && index === 0 && (
+                    {said(`match-${match.id}`)}
+                    {!current.ocr.available && canRecord && stage.status !== 'complete' && index === 0 && (
                       <p className={styles.note}>
                         {tt('api.OCR_KEY_REQUIRED', 'Reading screenshots uses your own AI key.')}{' '}
                         <Link href="/settings?panel=keys" className={styles.keyLink}>{tt('br.connectKeyLink', 'Connect it in Settings')}</Link>
@@ -938,14 +982,14 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                     )}
                     {isOpen && open.kind === 'entry' && (
                       <EntrySheet match={match} lobby={lobby} tt={tt} busy={busy}
-                                  timed={current.settings?.score_by === 'time'}
+                                  timed={current.settings?.score_by === 'time'} problem={said(`entry-${match.id}`) ? problem : ''}
                                   onSave={rows => saveResults(match, rows)} onClose={() => setOpen(null)} />
                     )}
                     {isOpen && open.kind === 'entry' && match.status === 'entered' && (
                       <button type="button" className={styles.danger} disabled={busy}
                               onClick={() => call(`br/matches/${match.id}/results/`, {
                                 method: 'DELETE', done: tt('br.cleared', 'Results cleared.'),
-                                fail: ['br.clearFailed', 'The results were not cleared.'],
+                                fail: ['br.clearFailed', 'The results were not cleared.'], where: `entry-${match.id}`,
                               }).then(res => { if (res) setOpen(null); })}>
                         {tt('br.clearResults', 'Clear these results')}
                       </button>
@@ -964,9 +1008,10 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                     )}
                     {isOpen && open.kind === 'room' && (
                       <RoomSheet match={match} tt={tt} busy={busy} onClose={() => setOpen(null)}
+                                 problem={said(`room-${match.id}`) ? problem : ''}
                                  onSave={form => call(`br/matches/${match.id}/`, {
                                    method: 'PATCH', body: form, done: tt('br.roomSaved', 'Saved.'),
-                                   fail: ['br.roomFailed', 'That was not saved.'],
+                                   fail: ['br.roomFailed', 'That was not saved.'], where: `room-${match.id}`,
                                  }).then(res => { if (res) setOpen(null); })} />
                     )}
                   </li>
@@ -978,10 +1023,11 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                 <button type="button" className={styles.ghost} disabled={busy}
                         onClick={() => call(`br/${stage.id}/lobbies/${lobby.id}/matches/`, {
                           done: tt('br.matchAdded', 'A match was added.'),
-                          fail: ['br.addFailed', 'The match was not added.'],
+                          fail: ['br.addFailed', 'The match was not added.'], where: 'add',
                         })}>
                   <LuPlus aria-hidden="true" /> {tt('br.addMatch', 'Add a match')}
                 </button>
+                {said('add')}
               </div>
             )}
             <p className={styles.sectionTitle}>{tt('br.lobbyTable', 'This lobby')}</p>
@@ -990,17 +1036,17 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
         )}
 
         {lobbies.length > 1 && <>
-          <p className={styles.sectionTitle}>{tt('br.overall', 'Every squad')}</p>
+          <p className={styles.sectionTitle}>{tt('br.overall', 'Everybody')}</p>
           <BRStandings rows={current.standings} through={through} lobbies={lobbies.length} closed={stage.status === 'complete'} />
         </>}
 
         <StageMvp mvp={current.mvp} />
 
         {canPlace && current.is_last_stage && stage.status !== 'complete' && (
-          <div className={styles.sheet}>
+          <div className={styles.sheet} data-goto="br-finish" tabIndex={-1}>
             <p className={styles.note}>
               {current.finished
-                ? tt('br.finishHint', 'Every match is in. Finishing writes the final places, which is what prizes are paid from. Results cannot be changed after it.')
+                ? tt('br.finishHint3', 'Every match is in. Finishing writes the final places, which is what prizes are paid from. To correct a result afterwards, open it again here: that works until the prizes are paid.')
                 : plural(tt, current.open_matches, 'br.finishWaitOne', '{n} match still to be entered before this can be finished.',
                   'br.finishWaitMany', '{n} matches still to be entered before this can be finished.')}
             </p>
@@ -1016,7 +1062,7 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                           setConfirm(null);
                           call(`br/${stage.id}/finish/`, {
                             done: tt('br.finished', 'Finished. The final places are written.'),
-                            fail: ['br.finishFailed', 'The tournament was not finished.'],
+                            fail: ['br.finishFailed', 'The tournament was not finished.'], where: 'finish',
                           });
                         }}>
                   {tt('br.finishYes', 'Yes, finish it')}
@@ -1026,10 +1072,35 @@ export default function BattleRoyaleConsole({ tournamentRef, token, gameTitle = 
                 </button>
               </div>
             )}
+            {said('finish')}
           </div>
         )}
         {stage.status === 'complete' && current.is_last_stage && (
           <p className={styles.good}>{tt('br.isFinished', 'Finished. The final places are written.')}</p>
+        )}
+        {canPlace && stage.status === 'complete' && (
+          <div className={styles.sheet}>
+            {reopening ? <>
+              <p className={styles.note}>
+                {tt('br.reopenAsk', 'Its results stay. The final places are taken back until it is finished again.')}
+                {(reopening.matches_removed || reopening.results_cleared)
+                  ? ` ${undoSentence(tt, { ...reopening, matches_undone: (reopening.matches_undone || []).slice(0, PREVIEW_SHOWN) })}` : ''}
+              </p>
+              <div className={styles.actions}>
+                <button type="button" className={styles.save} disabled={busy} onClick={() => reopen(false)}>
+                  {tt('br.reopenYes', 'Yes, open it again')}
+                </button>
+                <button type="button" className={styles.ghost} disabled={busy} onClick={() => setReopening(null)}>
+                  {tt('br.keepIt', 'Keep it')}
+                </button>
+              </div>
+            </> : (
+              <button type="button" className={styles.ghost} disabled={busy} onClick={() => reopen(true)}>
+                {tt('br.reopen', 'Open it again to correct a result')}
+              </button>
+            )}
+            {said('reopen')}
+          </div>
         )}
         {!current.is_last_stage && current.finished && stage.status !== 'complete' && (
           <p className={styles.note}>{tt('br.closeFromStages', 'Every match is in. Close this stage on the Brackets tab to send the squads through.')}</p>
