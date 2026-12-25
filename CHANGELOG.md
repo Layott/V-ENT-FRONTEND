@@ -22,3 +22,7 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 ### Fixed
 - Panels that follow the page while scrolling now do.
 - Leaving an editor with unsaved work asks first, from the header search and logout too.
+- The overlay editor never offers a guess for a place the design already fills itself.
+- Tournament pictures show on the search, home and listing pages.
+- On older phone browsers the scores in a bracket line up, and the steps of the create form are a full touch size.
+- The participants list opens the place where waiting entries are accepted or declined.
