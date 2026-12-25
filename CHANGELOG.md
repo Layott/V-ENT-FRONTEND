@@ -4,6 +4,8 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.6.0 - 2026-12-25
+
 ### Added
 - Event tickets can be priced in pounds and other currencies: create, edit, event page, checkout, tickets and console.
 - A helper finds the way into the console, the door list and the scanner from the event page.
