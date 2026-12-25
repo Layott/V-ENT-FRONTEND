@@ -98,7 +98,7 @@ export default function PiecePanel({
           {tt('look.lostGroup', 'It followed a piece this file no longer has, so it is not shown. Choose what it goes with again, or nothing.')}
         </p>
       )}
-      {added && piece.stretch > 1.2 && (
+      {piece.stretch > 1.2 && (
         <p className={styles.note} role="status">
           {tt('look.stretched', 'This picture is drawn at {n} times its own size, so it will look soft. Make the box smaller or use a bigger picture.')
             .replace('{n}', piece.stretch)}

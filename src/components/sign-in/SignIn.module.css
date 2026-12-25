@@ -1,0 +1,308 @@
+/* One column on a phone with the buttons low, where a thumb is. On a wide
+   screen a real bracket stands beside it. */
+.page {
+  min-height: 100dvh;
+  display: flex;
+  color: var(--primary-bg);
+}
+
+.art { display: none; }
+
+.side {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5rem;
+  padding: 1.5rem 1rem 2.5rem;
+}
+
+.panel {
+  width: 100%;
+  max-width: 420px;
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.title {
+  margin: 0;
+  font-size: var(--mobile-h2-size);
+  font-weight: var(--fw-semi-bold);
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+  text-wrap: balance;
+}
+
+.say {
+  margin: 0 0 0.6rem;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.way {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #303136;
+  color: var(--primary-bg);
+  font: inherit;
+  font-size: 0.98rem;
+  font-weight: var(--fw-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+.way:hover { background-color: #3a3b41; }
+.way:disabled { opacity: 0.55; cursor: default; }
+.wayMark { width: 26px; height: 22px; flex: 0 0 26px; }
+.wayName { flex: 1; }
+
+.terms {
+  margin: 0.4rem 0 0;
+  font-size: 0.82rem;
+  line-height: 1.6;
+  text-align: center;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+}
+
+.terms a {
+  /* Inline, so the sentence keeps its line height; the padding is the 44px. */
+  padding: 15px 0;
+  white-space: nowrap;
+  color: var(--primary-bg);
+  font-weight: var(--fw-semi-bold);
+}
+
+.back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 44px;
+  margin-left: -0.6rem;
+  padding: 0 0.6rem;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+  font: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.back:hover { background-color: #2a2b30; color: var(--primary-bg); }
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.field label {
+  font-size: 0.88rem;
+  font-weight: var(--fw-medium);
+}
+
+.field input {
+  width: 100%;
+  min-height: 50px;
+  padding: 0 0.95rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #303136;
+  color: var(--primary-bg);
+  font: inherit;
+  /* 16px: anything smaller and an iPhone zooms the page when it is pressed. */
+  font-size: 1rem;
+}
+
+.field input:read-only { color: var(--ink-70, rgba(255, 255, 255, 0.7)); }
+
+.passwordRow { position: relative; }
+.passwordRow input { padding-right: 56px; }
+
+.eye {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 50px;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 10px;
+  background: none;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+  font-size: 1.15rem;
+  cursor: pointer;
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 48px;
+  padding: 0 0.25rem 0 0.95rem;
+  border-radius: 10px;
+  background-color: var(--overlay-gray);
+}
+
+.whoName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.95rem;
+}
+
+.change {
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border: none;
+  border-radius: 8px;
+  background: none;
+  color: var(--primary-bg);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: var(--fw-semi-bold);
+  cursor: pointer;
+}
+
+.change:hover { background-color: #33343a; }
+
+.hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.5;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+}
+
+.problem {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.45;
+  color: rgb(255, 179, 179);
+}
+
+.go {
+  width: 100%;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.quiet {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.75rem;
+  border-radius: 10px;
+  color: var(--primary-bg);
+  font-size: 0.9rem;
+  font-weight: var(--fw-medium);
+}
+
+.quiet:hover { background-color: #2a2b30; }
+
+.rules {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.45rem 0.75rem;
+  font-size: 0.82rem;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+}
+
+.rules li {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.rules .met { color: var(--primary-bg); }
+.rules .met svg { color: var(--v-ent-success-light); }
+.rules svg { flex: none; color: var(--ink-60, rgba(255, 255, 255, 0.6)); }
+
+.secret {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: 10px;
+  background-color: var(--overlay-gray);
+}
+
+.secret code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.12em;
+  word-break: break-all;
+}
+
+.field .code {
+  min-height: 60px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 1.5rem;
+  letter-spacing: 0.35em;
+  text-align: center;
+}
+
+.page button:focus-visible,
+.page a:focus-visible,
+.page input:focus-visible {
+  outline: 2px solid var(--primary-bg);
+  outline-offset: 2px;
+}
+
+@media (min-width: 720px) {
+  .panel { margin-block: auto; }
+}
+
+@media (min-width: 1100px) {
+  .art {
+    flex: 0 0 50%;
+    margin: 0;
+    padding: 2rem 3rem;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1.25rem;
+    /* The bracket's own page colour, so the picture has no edge. */
+    background-color: #141316;
+  }
+
+  .artPicture {
+    width: 100%;
+    max-width: 620px;
+    max-height: calc(100dvh - 8rem);
+    height: auto;
+    object-fit: contain;
+    object-position: left center;
+  }
+
+  /* Over the picture: the help button floats in the corner under it. */
+  .art figcaption {
+    order: -1;
+    font-size: 0.92rem;
+    color: var(--ink-70, rgba(255, 255, 255, 0.7));
+  }
+
+  .title { font-size: 2rem; }
+}

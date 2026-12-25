@@ -57,6 +57,12 @@ export default function FormatClient({ slug, initial }) {
     [tt('library.covers', 'Covers'), format.full_screen
       ? tt('library.wholeScreen', 'The whole screen')
       : tt('library.overPicture', 'Part of the screen, over your picture')],
+    // What to size a camera, a game or a clip to in OBS.
+    ...(format.windows || []).map(([x, y, w, h], i, all) => [
+      all.length > 1 ? tt('library.windowNumber', 'Video window {n}').replace('{n}', String(i + 1)) : tt('library.window', 'Video window'),
+      tt('library.windowValue', '{w} by {h} pixels, {x} from the left and {y} from the top')
+        .replace('{w}', String(w)).replace('{h}', String(h)).replace('{x}', String(x)).replace('{y}', String(y)),
+    ]),
   ];
 
   return (

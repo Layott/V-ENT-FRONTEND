@@ -6,7 +6,7 @@ import { FaRegEyeSlash } from "react-icons/fa";
 import CircularProgress from '@mui/material/CircularProgress';
 import { MdOutlineRemoveRedEye } from "react-icons/md";
 import { useRouter } from 'next/navigation';
-import PasswordStrength from './passwordStrength';
+import PasswordStrength, { passwordPasses } from '@/components/sign-in/PasswordStrength';
 import MessageSnackbar from '../../components/Snackbar/MessageSnackbar';
 import AuthHeader from '@/components/auth-header/AuthHeader';
 import generalStyles from "@/styles/auth/auth.module.css";
@@ -102,9 +102,6 @@ const ResetPassword = () => {
       return () => clearTimeout(timer);
     }
   }, [open, snackbarType, router]);
-  const isPasswordValid = password => {
-    return password.length >= 8 && /[a-z]/.test(password) && /[A-Z]/.test(password);
-  };
   const handleCloseSnackbar = () => setOpen(false);
   return <div className={generalStyles.pageContainer}>
             <header className={generalStyles.pageHeader}>
@@ -139,7 +136,7 @@ const ResetPassword = () => {
                         <div className={generalStyles.inputGroup}>
                             <label>{tt("ui.confirm.password.7fdb", "Confirm Password:")}</label>
                             <div className={generalStyles.passwordContainer}>
-                                <input type={showPassword ? "password" : "text"} name="confirmPassword" placeholder={tt("ui.confirm.new.password.9c2e", "Confirm your new password")} value={confirmPassword} onChange={handleInputChange} required disabled={!isPasswordValid(password)} />
+                                <input type={showPassword ? "password" : "text"} name="confirmPassword" placeholder={tt("ui.confirm.new.password.9c2e", "Confirm your new password")} value={confirmPassword} onChange={handleInputChange} required disabled={!passwordPasses(password)} />
                                 <span onClick={togglePasswordVisibility} className={generalStyles.togglePassword}>
                                     {showPassword ? <FaRegEyeSlash /> : <MdOutlineRemoveRedEye />}
                                 </span>

@@ -8,7 +8,12 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 - Event tickets can be priced in pounds and other currencies: create, edit, event page, checkout, tickets and console.
 - A helper finds the way into the console, the door list and the scanner from the event page.
 
+### Changed
+- One sign-in screen for signing in and creating an account: Google first, email behind one button, the way you used last marked.
+- A design's page says where its video windows are, to size a camera or a game to in OBS.
+
 ### Fixed
+- Setting a new password lists all four rules; the number was missing, so a password could tick every line and be refused.
 - The organiser's list says "Declined" for an entry they declined, and its count leaves out who is no longer in.
 - The disqualify list no longer offers people who have already left.
 

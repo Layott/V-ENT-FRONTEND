@@ -11,10 +11,10 @@ const BASE_URL = process.env.NEXT_PUBLIC_API_URL;
 export const VENT = {
   WAITLIST: `${BASE_URL}/auth/add-email-to-waitlist/`,
   SIGNUP: `${BASE_URL}/auth/signup/`,
-  USER_VERIFICATION: `${BASE_URL}/auth/get-username-with-email/`,
+  // What follows an email on the sign-in screen: password, google or create.
+  SIGN_IN_START: `${BASE_URL}/auth/sign-in/start/`,
   // Whether a handle is free, and if not, why (taken, or reserved on the
-  // waitlist). Answers `available` either way. The signup form used to ask
-  // USER_VERIFICATION, which needs an email and refused every name with a 400.
+  // waitlist). Answers `available` either way.
   USERNAME_AVAILABILITY: `${BASE_URL}/auth/admin/check-username-availability/`,
   VERIFY: `${BASE_URL}/auth/get-user-status/`,
   LOGIN: `${BASE_URL}/auth/login/`,
