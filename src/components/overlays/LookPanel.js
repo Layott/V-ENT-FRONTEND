@@ -13,7 +13,7 @@ import styles from './look.module.css';
 
 export default function LookPanel({
   pieces, selected, onSelect, onAdd, pieceName, pagePalette, piecePalette, looks, wiring, show, edit,
-  upload, fields, values, ownWords, onRemoveAdded, onReset, fresh, isMarked,
+  upload, fields, values, ownWords, onRemoveAdded, onReset, fresh, isMarked, unwired,
   // V-ENT's own graphics: how a piece's words are one of its settings, the
   // settings shown for the whole overlay, and what going back takes off.
   graphic, whole, backAsk,
@@ -42,7 +42,7 @@ export default function LookPanel({
           </div>
           <PiecePanel key={piece.selector} startChoosing={fresh === piece.selector} piece={piece} row={row} pieces={pieces} pieceName={pieceName}
                       palette={piecePalette} looks={looks} wiring={wiring} show={show} edit={edit} upload={upload}
-                      fields={fields} values={values} ownWords={ownWords} onRemoveAdded={onRemoveAdded} isMarked={isMarked} graphic={graphic} />
+                      fields={fields} values={values} ownWords={ownWords} onRemoveAdded={onRemoveAdded} isMarked={isMarked} unwired={unwired} graphic={graphic} />
         </>
       ) : (
         <>

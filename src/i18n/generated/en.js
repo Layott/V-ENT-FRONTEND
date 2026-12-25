@@ -6639,6 +6639,8 @@ const table = {
  "look.mayChange": "These words can be typed again later. Choose the rule that should hold when they are.",
  "api.BAD_DESIGN": "That design could not be read. Load the page again, then save.",
  "helping.draftTag": "Not published yet",
+ "design.filledFrom": "{name}, set by the design",
+ "participants.decide": "Accept or decline who is waiting",
  "api.LINKED_EVENT_NOT_FOUND": "That event could not be found. It may have been removed. Choose another one, or No for linked event.",
  "api.KYC_REQUIRED": "KYC verification is required to join a paid tournament",
  "api.NOT_CONFIGURED": "{provider} sign-in is not set up yet.",

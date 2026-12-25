@@ -471,6 +471,8 @@
 }
 
 /* ── Participants table ── */
+.decideBtn { margin-bottom: 1rem; }
+
 .partTable {
   background-color: var(--overlay-gray);
 

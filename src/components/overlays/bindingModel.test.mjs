@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import {
   buildBindings, wiringFromSaved, sameBindings, readingOrder, notOnPage,
-  elementHint, secondsToMs, groupSlug, matchesSearch, keysToAsk, openSuggestions,
+  elementHint, secondsToMs, groupSlug, matchesSearch, keysToAsk, openSuggestions, markedField,
   enterKey, overlayAddress, scriptedLinks,
   openParts, connectParts, undoParts, nothingDrawn,
   stillConnected,
@@ -143,6 +143,21 @@ test('a suggestion is offered only where it fits and nothing is connected', () =
     { selector: '#p', field: 'nothing.known' },
   ], elements, fields, { '#b': { field: 'match.home.name' } });
   assert.deepEqual(out, [{ selector: '#a', field: 'match.home.name', kind: 'text', label: 'Home name' }]);
+});
+
+test('a piece the file marks itself is never offered a guess, and says its field', () => {
+  const elements = [{ selector: '#a', kind: 'text' }, { selector: '#b', kind: 'text' }];
+  const fields = [{ key: 'match.clock', label: 'Clock', kind: 'text' }];
+  const guesses = [{ selector: '#a', field: 'match.clock' }, { selector: '#b', field: 'match.clock' }];
+  const out = openSuggestions(guesses, elements, fields, {}, (selector) => selector === '#a');
+  assert.deepEqual(out.map((s) => s.selector), ['#b']);
+  const node = (marks) => ({ closest: () => (marks ? { getAttribute: (n) => marks[n] ?? null } : null) });
+  const page = { querySelector: (s) => ({ '#a': node({ 'data-vent': 'tournament.starts_time' }),
+    '#l': node({ 'data-vent-src': 'tournament.logo' }), '#b': node(null) }[s] || null) };
+  assert.equal(markedField(page, '#a'), 'tournament.starts_time');
+  assert.equal(markedField(page, '#l'), 'tournament.logo');
+  assert.equal(markedField(page, '#b'), '');
+  assert.equal(markedField(null, '#a'), '');
 });
 
 test('the wiring address belongs to the kind that owns the overlay', () => {

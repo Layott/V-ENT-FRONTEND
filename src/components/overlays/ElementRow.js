@@ -14,7 +14,7 @@ import own from './design-binder.module.css';
 export default function ElementRow({
   element: e, wired, fields, rowFields, rowLabels, values, suggestion, selected, choosing,
   disabled, onToggle, onOpen, onChoose, onChooseRow, onChange, ownWords,
-  matched, added, onConnect, onUndo,
+  matched, added, onConnect, onUndo, unwired,
 }) {
   const tt = useT();
   const w = wired || {};
@@ -68,7 +68,7 @@ export default function ElementRow({
           {e.kind === 'src' && !e.added && <span className={own.hint}> {elementHint(e)}</span>}
         </span>
         <span className={w.field ? own.connected : own.unconnected}>
-          {w.field ? labelOf(w.field) : tt('design.notConnected', 'Not connected')}
+          {w.field ? labelOf(w.field) : unwired(e.selector)}
         </span>
       </button>
 

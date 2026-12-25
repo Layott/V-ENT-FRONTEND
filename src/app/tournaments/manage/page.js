@@ -743,7 +743,8 @@ const ManageContent = ({ slug }) => {
                             token={token} showToast={showToast}
                             onSubmitted={() => setLineupEpoch((n) => n + 1)} />
             </>}
-            {shown === 'participants' && <ParticipantsPanel participants={participants} />}
+            {shown === 'participants' && <ParticipantsPanel participants={participants}
+                                                         onDecide={visibleTabs.includes('actions') ? () => openTab('actions') : null} />}
             {shown === 'pictures' && <PlayerPicturesPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                                          token={token} participants={participants} />}
             {shown === 'invitations' && <>
@@ -1414,7 +1415,7 @@ const RemindersPanel = ({ tournamentId, token, showToast }) => {
 
 /* ──────────────── PARTICIPANTS ──────────────── */
 const ParticipantsPanel = ({
-  participants
+  participants, onDecide
 }) => {
   const tx = useTx();
   const tt = useT();
@@ -1426,6 +1427,12 @@ const ParticipantsPanel = ({
   }
   return <div>
       <h2 className={styles.panelTitle}>{tt("ui.participants.1fd9", "Participants (")}{participants.length})</h2>
+      {/* The list says who is waiting, so it opens the place that lets them in. */}
+      {onDecide && participants.some((p) => p.status === 'pending') && (
+        <button type="button" className={`${styles.btn} ${styles.decideBtn} grnBTN`} onClick={onDecide}>
+          {tt('participants.decide', 'Accept or decline who is waiting')}
+        </button>
+      )}
       <div className={styles.partTable}>
         <div className={styles.partTableHeader}>
           <span>{tt("ui.seed.32fe", "Seed")}</span>

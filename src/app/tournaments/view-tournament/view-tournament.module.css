@@ -1437,6 +1437,8 @@
   .heroOverlay {
     position: relative;
     inset: auto;
+    /* As tall as the banner, or a short title leaves a bare grey strip. */
+    min-height: 280px;
   }
   .heroContent {
     flex-direction: column;

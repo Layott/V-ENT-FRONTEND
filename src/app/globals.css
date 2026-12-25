@@ -188,6 +188,10 @@ fieldset {
    runtime scan. Any class that sets a background still wins (a class beats
    an element rule). scripts/check-button-face.mjs keeps this rule here. */
 button {
+  /* Older phone browsers (Chrome 113) start every button at align-items
+     flex-start, so rows inside a match card shrank to the length of the name.
+     This is what newer ones do on their own. */
+  align-items: normal;
   background-color: transparent;
 }
 

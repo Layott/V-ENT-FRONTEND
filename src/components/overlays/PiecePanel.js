@@ -23,7 +23,7 @@ const HEX = /^#[0-9a-f]{6}$/i;
 
 export default function PiecePanel({
   piece, row, looks, wiring, fields, values, ownWords, pieces, palette, show,
-  upload, edit, onRemoveAdded, pieceName, startChoosing, isMarked, graphic,
+  upload, edit, onRemoveAdded, pieceName, startChoosing, isMarked, unwired, graphic,
 }) {
   const tt = useT();
   const [choosing, setChoosing] = useState(!!startChoosing);
@@ -69,7 +69,7 @@ export default function PiecePanel({
   const connection = connectable && (
     <Group label={tt('look.connectedTo', 'Connected to')}>
       <p className={wired?.field ? styles.from : chips.sub}>
-        {wired?.field ? labelOf(wired.field) : tt('design.notConnected', 'Not connected')}
+        {wired?.field ? labelOf(wired.field) : unwired?.(selector) || tt('design.notConnected', 'Not connected')}
       </p>
       {choosing
         ? <FieldChooser groups={groups(kind)} value={wired?.field || ''} label={tt('look.connectedTo', 'Connected to')}

@@ -47,7 +47,7 @@ import { useCallback, useEffect, useRef, useState, use } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { stageName } from '@/lib/formatLabel';
 import styles from './studio.module.css';
-import { LEAVE_MS, mergeStack, switchedOff } from './programStack';
+import { LEAVE_MS, mergeStack, onAirUrl, switchedOff } from './programStack';
 import {
   place, clock, spansDays, dayOf, rivalryOf, tagOf, count, optIn,
   pickFixture, pickLeg, findPlayer, readFeed,
@@ -1756,7 +1756,7 @@ function Graphic({ kind, feed, token, mode }) {
         // the clock and the MVP reach a designer's file the same as a built-in one.
         // A link carrying the studio key gives no `?s=`: the file then follows
         // the live broadcast by itself, and `?s=` takes a broadcast token only.
-        src={`${API}/overlay/${slotOverlay.overlay_token || ''}/${token && !feed.via_key ? `?s=${encodeURIComponent(token)}` : ''}`}
+        src={onAirUrl(`${API}/overlay/${slotOverlay.overlay_token || ''}/${token && !feed.via_key ? `?s=${encodeURIComponent(token)}` : ''}`)}
         title={slotOverlay.overlay_name || 'Overlay'}
         scrolling="no"
       />
@@ -1897,7 +1897,7 @@ function Program({ feed, token, mode }) {
 
 /** An uploaded file as its permanent link serves it, full frame and see-through. */
 function ProgramUpload({ url, mode }) {
-  const frame = <iframe className={styles.slotOverlay} src={url} title="Overlay" scrolling="no" />;
+  const frame = <iframe className={styles.slotOverlay} src={onAirUrl(url)} title="Overlay" scrolling="no" />;
   return mode.portrait
     ? <PortraitFrame anchor={portraitAnchor('', mode.anchor)}>{frame}</PortraitFrame>
     : frame;

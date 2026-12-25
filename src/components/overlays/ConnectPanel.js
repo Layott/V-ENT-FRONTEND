@@ -12,7 +12,7 @@ import own from './design-binder.module.css';
 export default function ConnectPanel({
   elements, listed, wiring, loaded, values, offered, missing, matchedFor, connected, selected,
   choosing, busy, labelOf, onUseAll, onConnect, onUndo, onToggle, onOpen, onChoose,
-  onChooseRow, onChange, onRemove,
+  onChooseRow, onChange, onRemove, unwired,
 }) {
   const tt = useT();
   return (
@@ -48,6 +48,7 @@ export default function ConnectPanel({
             matched={Object.keys(openParts(e, wiring[e.selector], matchedFor(e.selector))).length}
             added={stillConnected(wiring[e.selector], connected[e.selector])}
             onConnect={() => onConnect(e)} onUndo={() => onUndo(e)}
+            unwired={unwired}
             suggestion={offered.find(s => s.selector === e.selector)}
             selected={selected === e.selector} choosing={choosing} disabled={busy}
             onToggle={() => onToggle(e)} onOpen={onOpen}

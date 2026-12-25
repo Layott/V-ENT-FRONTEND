@@ -9,6 +9,10 @@
 // which it asks every two seconds, so it needs longer.
 export const LEAVE_MS = { element: 600, overlay: 3000 };
 
+/** An uploaded file's address for a page that is itself on air. The file takes a
+ *  frame for the editor (sample names, faded unfilled pieces) unless told. */
+export const onAirUrl = (url) => (url ? `${url}${url.includes('?') ? '&' : '?'}air=1` : url);
+
 export const stackKey = (entry) => `${entry.type}:${entry.type === 'element' ? entry.kind : entry.id}`;
 
 /**

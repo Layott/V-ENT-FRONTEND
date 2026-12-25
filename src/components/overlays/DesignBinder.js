@@ -25,7 +25,7 @@ import { newPiece, pieceNameOf, piecesOf } from './editorPieces';
 import { missingGroups, needsLine, sampleFor } from './needsWords';
 import {
   buildBindings, connectParts, keysToAsk, notOnPage, nothingDrawn,
-  drawsItself, openSuggestions, readingOrder, undoParts, sameBindings, wiringFromSaved, overlayAddress, scriptedLinks,
+  drawsItself, markedField, openSuggestions, readingOrder, undoParts, sameBindings, wiringFromSaved, overlayAddress, scriptedLinks,
 } from './bindingModel';
 import { commit, mapHistory, start, undo } from './history';
 import {
@@ -110,13 +110,7 @@ export default function DesignBinder({
       .catch(() => {});
     return () => { gone = true; };
   }, [open, url, savedVersion]);
-  const isMarked = useCallback((selector) => {
-    try {
-      return !!marked?.querySelector(selector)?.closest('[data-vent], [data-vent-src]');
-    } catch {
-      return false;
-    }
-  }, [marked]);
+  const isMarked = useCallback((selector) => !!markedField(marked, selector), [marked]);
 
   const base = overlayAddress(API, kind, ownerRef, overlayId);
   const forEvent = kind === 'event';
@@ -158,8 +152,8 @@ export default function DesignBinder({
   const looksDirty = !!loaded && stable(looksForSave(looks)) !== stable(savedLooks);
   const dirty = !!loaded && (looksDirty || !sameBindings(bindings, savedBindings));
   const offered = useMemo(
-    () => (!marked || drawsItself(marked) ? [] : openSuggestions(suggestions, elements, fields, wiring)),
-    [suggestions, elements, fields, wiring, marked],
+    () => (!marked || drawsItself(marked) ? [] : openSuggestions(suggestions, elements, fields, wiring, isMarked)),
+    [suggestions, elements, fields, wiring, marked, isMarked],
   );
   const keys = useMemo(
     () => (loaded ? keysToAsk(loaded.fields, wiring, loaded.rowFields) : []),
@@ -556,6 +550,15 @@ export default function DesignBinder({
 
   const labelOf = key => (key === loaded?.ownWords?.key
     ? tt('design.ownWords', 'Write my own words') : fields.find(f => f.key === key)?.label || key);
+  // What an unwired piece shows: what the file fills it from, or what was drawn.
+  const unwired = (selector) => {
+    const from = markedField(marked, selector);
+    const name = from && fields.find(f => f.key === from)?.label;
+    if (name) return tt('design.filledFrom', '{name}, set by the design').replace('{name}', name);
+    const drawn = drawsItself(marked) && !selector.includes('data-vent-added');
+    return from || drawn
+      ? tt('design.asDesignedShort', 'As designed') : tt('design.notConnected', 'Not connected');
+  };
   // Only said once the page has had its chance to draw them.
   const missing = pageElements !== null || noAnswer
     ? notOnPage(wiring, elements).filter(x => !(looks.added || []).some(r => addedSelector(r.id) === x)) : [];
@@ -716,7 +719,7 @@ export default function DesignBinder({
               <ConnectPanel
                 elements={elements} listed={pageElements !== null || noAnswer} wiring={wiring} loaded={loaded}
                 values={values} offered={offered} missing={missing} matchedFor={matchedFor} connected={connected}
-                selected={selected} choosing={choosing} busy={busy} labelOf={labelOf}
+                selected={selected} choosing={choosing} busy={busy} labelOf={labelOf} unwired={unwired}
                 onUseAll={useAll} onConnect={connect} onUndo={disconnect} onOpen={setChoosing}
                 onToggle={(e) => {
                   const next = selected === e.selector ? null : e.selector;
@@ -736,7 +739,7 @@ export default function DesignBinder({
                 piecePalette={piecePalette?.selector === selected ? piecePalette.palette : null}
                 looks={looks} wiring={wiring}
                 show={{ kit: show.kit, builtin: show.builtin, assets: show.assets, logos: show.logos, looks }}
-                edit={edit} upload={show.upload} isMarked={isMarked} fields={fields} values={values} ownWords={loaded.ownWords}
+                edit={edit} upload={show.upload} isMarked={isMarked} unwired={unwired} fields={fields} values={values} ownWords={loaded.ownWords}
                 onRemoveAdded={takeOff}
                 onReset={() => { edit(now => ({ ...now, ...resetLook(now.looks, now.wiring) })); setSelected(null); }}
               />

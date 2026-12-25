@@ -48,7 +48,7 @@ import Tag from '@/components/tag/Tag';
 import LegacyIdRoute from '@/components/legacy-id-route/LegacyIdRoute';
 import { capacityOf, slotsText } from '@/lib/slots';
 import { plural } from '@/lib/plural';
-import { mediaUrl } from '@/lib/mediaUrl';
+import { bannerStyle, mediaUrl } from '@/lib/mediaUrl';
 import { entryStatusLabel } from '@/lib/labels';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { prizeText, prizeRowText, prizeOf, coinText, formatPrizeMoney } from '@/lib/prize';
@@ -419,7 +419,6 @@ export const ViewTournamentContent = ({
   const statusLabel = tournamentStatusLabel(tt, tournament.status, tournament.registration_closes_at);
   const organizer = getOrganizer(tournament);
   const organizerDisplayName = organizer?.full_name || organizer?.username || 'Unknown organizer';
-  const bannerUrl = mediaUrl(tournament.banner_image || tournament.banner);
   // A tab with nothing in it is not offered (K105, K104).
   const stageFormats = (tournament.stages || []).map(s => formatOf(s.format));
   const tableTournament = isLeagueFormat(tournament.bracket_type) || formatOf(tournament.bracket_type).startsWith('swiss')
@@ -504,9 +503,7 @@ export const ViewTournamentContent = ({
         }} />}
 
           {/* Hero banner */}
-          <div className={styles.heroBanner} style={bannerUrl ? {
-          backgroundImage: `url(${bannerUrl})`
-        } : undefined}>
+          <div className={styles.heroBanner} style={bannerStyle(tournament)}>
             <div className={styles.heroOverlay}>
               <BackLink href="/tournaments" className={styles.backLink}>{tt("ui.back.tournaments.407d", "Back to Tournaments")}</BackLink>
               <div className={styles.heroContent}>

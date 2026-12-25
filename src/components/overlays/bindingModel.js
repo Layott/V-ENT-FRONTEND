@@ -161,14 +161,27 @@ export const FIELD_KIND = { text: 'text', src: 'picture', repeat: 'list' };
 export const drawsItself = (page) => [...(page?.querySelectorAll('script:not([src])') || [])]
   .some(s => /\bVENT\b|window\.build\b|function build\s*\(/.test(s.textContent));
 
-export function openSuggestions(suggestions, elements, fields, wiring) {
+// The field the file itself fills this piece from (`data-vent` in its markup),
+// or '' when it marks nothing there. A piece with one is already connected: a
+// guess over it turned a card's start time into the match clock (25 Dec 2026).
+export function markedField(page, selector) {
+  try {
+    const at = page?.querySelector(selector)?.closest('[data-vent], [data-vent-src]');
+    return (at?.getAttribute('data-vent') || at?.getAttribute('data-vent-src') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function openSuggestions(suggestions, elements, fields, wiring, isMarked = () => false) {
   const listed = new Map(elements.map(e => [e.selector, e]));
   const named = new Map(fields.map(f => [f.key, f]));
   const seen = new Set();
   return (suggestions || []).reduce((out, s) => {
     const element = listed.get(s.selector);
     const field = named.get(s.field);
-    if (!element || !field || seen.has(s.selector) || wiring[s.selector]?.field) return out;
+    if (!element || !field || seen.has(s.selector) || wiring[s.selector]?.field
+        || isMarked(s.selector)) return out;
     if (field.kind !== FIELD_KIND[element.kind]) return out;
     seen.add(s.selector);
     out.push({ selector: s.selector, field: s.field, kind: element.kind, label: field.label });

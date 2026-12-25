@@ -14,6 +14,7 @@ import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DeleteControl from '@/components/delete-control/DeleteControl';
 import RowMenu from '@/components/admin/RowMenu';
 import { ventFetch, API, tokenFrom, toTournamentArray, tournamentStatus, ApiError } from '@/components/tournament-lib/tournamentApi';
+import { bannerStyle } from '@/lib/mediaUrl';
 import { draftNeedsLine } from '@/lib/draftNeeds';
 import styles from './my-tournaments.module.css';
 import { useT } from '@/i18n/LanguageProvider';
@@ -380,13 +381,10 @@ const MyTournaments = () => {
             const statusLabel = tournamentStatusLabel(tt, status === 'published' ? 'upcoming' : (status || 'upcoming'), t.registration_closes_at).toUpperCase();
             const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
             const name = t?.name || t?.title || tx("Untitled Tournament");
-            const banner = t?.banner_image || t?.banner || '';
             const current = t?.current_participants ?? t?.reg_count ?? 0;
             const disputeCount = Number(t?.dispute_count || 0);
             return <div key={t?.id ?? i} className={styles.tournamentRow}>
-                    <div className={styles.bannerThumb} style={banner ? {
-                backgroundImage: `url(${banner})`
-              } : undefined} />
+                    <div className={styles.bannerThumb} style={bannerStyle(t)} />
                     <div className={styles.tournamentInfo}>
                       <div className={styles.titleLine}>
                         <p className={styles.tournamentName}>{name}</p>
