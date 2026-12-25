@@ -17,6 +17,32 @@ import styles from '@/components/delete-control/delete-control.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
+/** What a cancel gave back and what still waits, in words. The one place that
+ *  says it: the organiser's panel, My events and the admin console all ask. */
+export function refundText(tt, refunds) {
+  const failed = (refunds.failed || []).length;
+  const said = [];
+  if (refunds.refunded > 0) said.push(plural(tt, refunds.refunded,
+    'cancelEvent.refundedOne', '{n} paid ticket refunded: {vc} VC back to V-ENT wallets. A card payment made without an account goes back to the card.',
+    'cancelEvent.refunded', '{n} paid tickets refunded: {vc} VC back to V-ENT wallets. A card payment made without an account goes back to the card.')
+    .replace('{vc}', String(refunds.coins || 0)));
+  if (failed > 0) said.push(plural(tt, failed,
+    'cancelEvent.failedOne', '{n} card refund was refused by the gateway; V-ENT will retry it.',
+    'cancelEvent.failed', '{n} card refunds were refused by the gateway; V-ENT will retry them.'));
+  if (refunds.no_way_back > 0) said.push(plural(tt, refunds.no_way_back,
+    'cancelEvent.noWayBackOne', '{n} paid ticket has no wallet or card payment to refund. Contact V-ENT to settle it.',
+    'cancelEvent.noWayBack', '{n} paid tickets have no wallet or card payment to refund. Contact V-ENT to settle them.'));
+  if (refunds.orders > 0) said.push(tt('cancelEvent.extra',
+    'Stall orders were refunded: {vc} VC.').replace('{vc}', String(refunds.orders_coins || 0)));
+  if (refunds.pitches > 0) said.push(tt('cancelEvent.pitches',
+    "Stall pitches were refunded from the organiser's wallet: {vc} VC.").replace('{vc}', String(refunds.pitches_coins || 0)));
+  if (refunds.pitches_short > 0) said.push(tt('cancelEvent.pitchesShort',
+    "The organiser's wallet could not cover {vc} VC of stall pitches. Once it is topped up, V-ENT refunds them.").replace('{vc}', String(refunds.pitches_short)));
+  if (refunds.orders_short?.length > 0) said.push(tt('cancelEvent.short',
+    'These orders wait for the stall to top up its wallet first: {codes}.').replace('{codes}', refunds.orders_short.join(', ')));
+  return said.join(' ') || tt('cancelEvent.nothing', 'Nobody had paid, so there was nothing to refund.');
+}
+
 export default function CancelControl({
   reference,        // the event's slug
   name,
@@ -63,20 +89,13 @@ export default function CancelControl({
   const stop = () => { setAsking(false); setProblem(''); setReason(''); if (onClose) onClose(); };
 
   if (done) {
-    const failed = (done.failed || []).length;
     return (
       <div className={styles.ask} role="status">
         <p className={styles.question}>
           {tt('cancelEvent.done', '{name} is cancelled.').replace('{name}', name || '')}
         </p>
         <p className={styles.reassure}>
-          {plural(tt, done.refunded || 0,
-            'cancelEvent.refundedOne', '{n} paid ticket refunded: {vc} VC back to wallets, card payments back to the card that paid.',
-            'cancelEvent.refunded', '{n} paid tickets refunded: {vc} VC back to wallets, card payments back to the card that paid.')
-            .replace('{vc}', String(done.coins || 0))}
-          {failed > 0 && ' ' + plural(tt, failed,
-            'cancelEvent.failedOne', '{n} card refund was refused by the gateway; V-ENT will retry it.',
-            'cancelEvent.failed', '{n} card refunds were refused by the gateway; V-ENT will retry them.')}
+          {refundText(tt, done)}
         </p>
       </div>
     );
@@ -97,7 +116,7 @@ export default function CancelControl({
         {tt('cancelEvent.ask', 'Cancel {name} and refund everybody?').replace('{name}', name || '')}
       </p>
       <p className={styles.reassure}>
-        {tt('cancelEvent.reassure', 'It stops selling and leaves the listing; its page keeps answering with the notice. Every paid ticket is refunded: coins to the wallet that paid, card payments to the card that paid. Everybody holding a ticket is told, with your reason.')}
+        {tt('cancelEvent.reassure', 'It stops selling and leaves the listing; its page keeps answering with the notice. Every paid ticket is refunded: to the V-ENT wallet of whoever paid, or to the card when it was bought without an account. Orders waiting at a stall and stall pitches are refunded too; pitches come out of your wallet. Everybody holding a ticket is told, with your reason.')}
       </p>
       <label className={styles.reassure}>
         {tt('cancelEvent.why', 'Why is it being cancelled?')}

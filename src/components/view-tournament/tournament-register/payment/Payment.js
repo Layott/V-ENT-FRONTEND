@@ -19,6 +19,8 @@ import Link from 'next/link';
 import styles from './payment.module.css';
 import { API, entryFeeVc, tokenFrom, ventFetch } from '@/components/tournament-lib/tournamentApi';
 import PayShortfall from '@/components/pay/PayShortfall';
+import { Promises } from '@/components/ladder/Ladder';
+import { tournamentPromises } from '@/lib/promises';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { formatDateTime, formatNumber } from '@/lib/datetime';
@@ -574,6 +576,9 @@ const PaymentModal = ({
         <div className={styles.modalBody}>
           {(phase === 'review' || phase === 'insufficient') && <p className={styles.subtitle}>{tt("ui.entry.fee.paid.from.e3c6", "Entry fee is paid from your V-ENT wallet (VENT COINS).")}</p>}
           {body}
+          {/* The worries, beside the press that takes the money (723). */}
+          {fee > 0 && ['review', 'pin', 'insufficient'].includes(phase)
+            && <Promises list={tournamentPromises(tournament)} />}
         </div>
 
         <div className={styles.modalFooter}>

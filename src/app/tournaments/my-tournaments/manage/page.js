@@ -85,6 +85,9 @@ const ManageContent = ({
   drawn = false,
   battleRoyale = false,
   cancelRefusal = null,
+  // Cancel and decline give money back: the organiser's alone. False until
+  // the console says otherwise.
+  mayOwn = false,
   children
 }) => {
   const tx = useTx();
@@ -200,7 +203,7 @@ const ManageContent = ({
   const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
   const over = status === 'completed' || status === 'cancelled';
   // Cancel is there only while it can be done.
-  const canCancel = !over && status !== 'draft' && !cancelRefusal;
+  const canCancel = mayOwn && !over && status !== 'draft' && !cancelRefusal;
   // As the console's Actions tab this is one panel inside a page that already
   // has a header, a sidebar and a bottom menu. Drawing its own put a second
   // sidebar beside the first and pushed the content off the screen; the tab

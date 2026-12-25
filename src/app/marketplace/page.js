@@ -29,7 +29,8 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CiSearch } from 'react-icons/ci';
 import { HiPlus } from 'react-icons/hi';
-import { FaStar, FaEye } from 'react-icons/fa';
+import { FaEye } from 'react-icons/fa';
+import RatingLine from '@/components/reviews/RatingLine';
 import { BsChevronLeft, BsChevronRight } from 'react-icons/bs';
 import { TiArrowSortedDown } from 'react-icons/ti';
 import { useSession } from 'next-auth/react';
@@ -379,11 +380,8 @@ const MarketplaceInner = () => {
                               from the listing. */}
                           <UserChip user={l.seller} size={24} link={false}
                                     nameClassName={styles.sellerHandle} />
-                          {l.seller_record?.rating && (
-                            <span className={styles.sellerRating}>
-                              <FaStar aria-hidden="true" /> {l.seller_record.rating}
-                            </span>
-                          )}
+                          <RatingLine rating={{ average: l.seller_record?.rating,
+                            count: l.seller_record?.reviews }} />
                           <span className={styles.cardMetaRow}>
                             <FaEye aria-hidden="true" /> {l.views || 0}
                           </span>

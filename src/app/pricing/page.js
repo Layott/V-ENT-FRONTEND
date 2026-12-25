@@ -110,6 +110,27 @@ export default function Pricing() {
             </p>
           </header>
 
+          <section className={styles.section}>
+            <div className={styles.sectionHead}>
+              <h2 className={styles.h2}>{tt('pricing.freeTitle', 'Free now, and staying free')}</h2>
+            </div>
+            <div className={styles.freeRow}>
+              {STAYS_FREE.map((line, i) => (
+                <span key={line} className={styles.freeChip}>
+                  {tt(`pricing.free.${i}`, line)}
+                </span>
+              ))}
+            </div>
+          </section>
+
+          {/* A different kind of statement, on its own ground. */}
+          <section className={styles.promise}>
+            <h2 className={styles.promiseH}>{tt('pricing.promiseTitle', 'What we will not do')}</h2>
+            <p className={styles.promiseBody}>
+              {tt('pricing.promiseBody', 'We will not put a price on something you already use. A charge can only ever be for a new capability, or for going past what free accounts do today. Anything you are running when pricing starts keeps working the way it works now.')}
+            </p>
+          </section>
+
           {/* A list of facts, read downwards. Not six cards in a grid. */}
           <section className={styles.section}>
             <div className={styles.sectionHead}>
@@ -130,27 +151,6 @@ export default function Pricing() {
                     {tt(`pricing.coming.${item.key}.line`, item.line)}
                   </p>
                 </div>
-              ))}
-            </div>
-          </section>
-
-          {/* A different kind of statement, on its own ground. */}
-          <section className={styles.promise}>
-            <h2 className={styles.promiseH}>{tt('pricing.promiseTitle', 'What we will not do')}</h2>
-            <p className={styles.promiseBody}>
-              {tt('pricing.promiseBody', 'We will not put a price on something you already use. A charge can only ever be for a new capability, or for going past what free accounts do today. Anything you are running when pricing starts keeps working the way it works now.')}
-            </p>
-          </section>
-
-          <section className={styles.section}>
-            <div className={styles.sectionHead}>
-              <h2 className={styles.h2}>{tt('pricing.freeTitle', 'Free now, and staying free')}</h2>
-            </div>
-            <div className={styles.freeRow}>
-              {STAYS_FREE.map((line, i) => (
-                <span key={line} className={styles.freeChip}>
-                  {tt(`pricing.free.${i}`, line)}
-                </span>
               ))}
             </div>
           </section>

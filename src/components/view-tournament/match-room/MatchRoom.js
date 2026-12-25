@@ -36,6 +36,8 @@ import { PREVIEW_SHOWN, matchLine, undoSentence } from '@/lib/undoPreview';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 import { currentMatch, formatOf, matchesOf, nextMatch, playerState, reportFrom } from '@/lib/playerState';
 import PublicFixture from './PublicFixture';
+import HalfTime, { useHalfBoxes } from './HalfTime';
+import { halfTimeLine } from '@/lib/halfTime';
 import InfoTip from '@/components/info-tip/InfoTip';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -139,6 +141,8 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
   // What the boxes were last filled from, and what that put in them.
   const filledFrom = useRef(null);
   const filledWith = useRef(null);
+  // The staff's half-time boxes (inbox 653), sent with the result when changed.
+  const halfBoxes = useHalfBoxes(match);
   const wasOpen = useRef(null);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
@@ -215,7 +219,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
     const inBoxes = [s1, s2, p1, p2, ...legs.flat()].join('|');
     if (inBoxes.replace(/\|/g, '') !== '' && inBoxes !== filledWith.current) return;
     const recorder = canRecord || match.can_record;
-    const sent = (match.score_submissions || []).find(s => !s.confirmed);
+    const sent = (match.score_submissions || []).find(s => !s.confirmed && s.period !== 'half');
     const live = match.status === 'in_progress' && (match.score_p1 || match.score_p2);
     const from = sent && (recorder || sent.mine) ? sent : recorder && live ? match : null;
     if (!from) return;
@@ -310,7 +314,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
   // only thing this needs to know: the side that sent it waits, the other
   // side confirms.
   const waiting = useMemo(() => (match?.score_submissions || [])
-    .find(s => !s.confirmed) || null, [match]);
+    .find(s => !s.confirmed && s.period !== 'half') || null, [match]);
   // Who sent it, from the record (never from what this viewer may press).
   const from = reportFrom(match);
   const mineWaiting = from === 'you' || from === 'your_side';
@@ -475,8 +479,33 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
 
   const record = (replace = false) => sent('recorded', run(
     () => call(`/tournament/update-bracket/${tournamentRef}/`, {
-      method: 'POST', token, body: { match_id: matchId, ...resultBody(), ...(replace ? { replace: true } : {}) },
-    }), undefined, null, 'form', setStanding));
+      method: 'POST', token,
+      body: {
+        match_id: matchId, ...resultBody(), ...(replace ? { replace: true } : {}),
+        ...(halfBoxes.changed && halfBoxes.ready ? { half_time: halfBoxes.list() } : {}),
+      },
+    }), undefined, null, 'form', setStanding)).then(ok => { if (ok) halfBoxes.reset(); return ok; });
+
+  // Half time (inbox 653): each of these leaves the match as it is, so none
+  // of them moves on to "what is next".
+  const halfPost = (path, body, okText) => run(
+    () => call(path, { method: 'POST', token, body }), okText, null, 'half');
+  const saveHalf = async () => {
+    const ok = await halfPost(`/tournament/match/${matchId}/half-time/`, { half_time: halfBoxes.list() },
+      tt('match.htSaved', 'Half time saved.'));
+    if (ok) halfBoxes.reset();
+  };
+  const sendHalf = (game, a, b) => halfPost(`/tournament/match/${matchId}/report-score/`,
+    { period: 'half', game, score_p1: a, score_p2: b }, tt('match.htSent', 'Sent. The other side confirms it.'));
+  const confirmHalf = game => halfPost(`/tournament/match/${matchId}/confirm-score/`,
+    { period: 'half', game, agree: true }, tt('match.htSaved', 'Half time saved.'));
+  const rejectHalf = (game, why) => halfPost(`/tournament/match/${matchId}/confirm-score/`,
+    { period: 'half', game, agree: false, dispute_description: why },
+    tt('match.htSentOrganiser', 'Sent to the organiser. The match goes on.'));
+  const ruleHalf = (d, decision) => halfPost(
+    `/tournament/${tournamentRef}/matches/${matchId}/disputes/${d.dispute_id}/rule/`,
+    { ruling: decision, note: ruling.trim() },
+    tt('match.ruled', 'Ruling saved. Both sides have been told.'));
   const keepStanding = () => {
     setStanding(null); setTouched(false); setLeft({}); setProblem('');
     setS1(''); setS2(''); setP1(''); setP2(''); setLegs(NO_LEGS());
@@ -616,7 +645,8 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
     && (!twoLegs || legs.every(pair => pair.every(whole)))
     && (!needsPens || (whole(p1) && whole(p2) && Number(p1) !== Number(p2)));
   const venue = info?.tournament_type === 'physical';
-  const disputes = match?.disputes || [];
+  // Half-time disputes are ruled in the half-time block (inbox 653).
+  const disputes = (match?.disputes || []).filter(d => d.period !== 'half');
   const openDisputes = disputes.filter(d => ['open', 'under_review'].includes(d.status));
   const windowMinutes = info?.options?.dispute_window_minutes ?? 24 * 60;
   const windowOver = Boolean(match?.completed_at)
@@ -700,11 +730,17 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
     );
   };
   // What a press that replaces would write.
-  const typedLine = () => scoreLine({ score_p1: s1, score_p2: s2, penalties_p1: needsPens ? p1 : null, penalties_p2: p2 });
-  const standingLine = () => scoreLine({
+  // With the half time where there is one: two recordings can differ in that alone.
+  const withHalf = (line, half_time) => [line, halfTimeLine(tt, { half_time })].filter(Boolean).join(', ');
+  const typedLine = () => withHalf(
+    scoreLine({ score_p1: s1, score_p2: s2, penalties_p1: needsPens ? p1 : null, penalties_p2: p2 }),
+    halfBoxes.changed && halfBoxes.ready ? halfBoxes.list() : []);
+  const standingLine = () => withHalf(scoreLine({
     score_p1: standing.score?.[0], score_p2: standing.score?.[1],
     penalties_p1: standing.penalties?.[0], penalties_p2: standing.penalties?.[1],
-  });
+  }), standing.half_time);
+  // Recording with one half-time box empty would drop what was typed.
+  const halfWait = Boolean(staff) && !halfBoxes.ready;
 
   const resultForm = showForm && (
     <section className={styles.block} key="form">
@@ -814,10 +850,15 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
           </p>
         </div>
       )}
+      {halfWait && (
+        <p className={styles.muted} role="status">
+          {tt('match.htFillBoth', 'Fill in both half-time boxes, or clear both, before recording the result.')}
+        </p>
+      )}
       <div className={styles.row}>
         {standing ? (
           <>
-            <button type="button" className={styles.danger} disabled={busy || !scoreReady} onClick={() => record(true)}>
+            <button type="button" className={styles.danger} disabled={busy || !scoreReady || halfWait} onClick={() => record(true)}>
               {tt('match.replaceYes', 'Yes, replace it')}
             </button>
             <button type="button" className={styles.quiet} disabled={busy} onClick={keepStanding}>
@@ -826,7 +867,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
           </>
         ) : (
         <button type="button" className={styles.primary}
-                disabled={busy || !scoreReady || (needsShot && !shot)}
+                disabled={busy || !scoreReady || (needsShot && !shot) || (asRecorder && halfWait)}
                 onClick={asRecorder ? () => record() : report}>
           {busy ? tt('match.sending', 'Sending…')
             : asRecorder ? tt('match.recordNow', 'Record this result')
@@ -834,7 +875,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
         </button>
         )}
         {staff && !asRecorder && !standing && (
-          <button type="button" className={styles.quiet} disabled={busy || !scoreReady} onClick={() => record()}>
+          <button type="button" className={styles.quiet} disabled={busy || !scoreReady || halfWait} onClick={() => record()}>
             {tt('match.recordFinal', 'Record it as final, without confirmation')}
           </button>
         )}
@@ -854,7 +895,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
   const disputeBlock = staff && disputes.length > 0 && (
     <section className={styles.block} key="disputes">
       <p className={styles.blockTitle}>{tt('match.disputesTitle', 'Disputes')}</p>
-      {(match.score_submissions || []).map(sub => (
+      {(match.score_submissions || []).filter(sub => sub.period !== 'half').map(sub => (
         <div key={sub.id} className={styles.quote}>
           <p>{tt('match.reportedAs', 'Reported: {line}').replace('{line}', () => scoreLine(sub))}</p>
           {picture(sub.evidence_url)}
@@ -1386,10 +1427,17 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
     reopen: reopenBlock, confirm: pendingBlock, dispute: disputing,
   };
 
+  const halfBlock = match && (
+    <HalfTime key="half" tt={tt} match={match} one={one} two={two} slot={slot} staff={staff}
+              playersReport={playersReport} open={open} pending={pending} twoLegs={twoLegs}
+              boxes={halfBoxes} busy={busy} onSave={saveHalf} onSend={sendHalf} onConfirm={confirmHalf}
+              onReject={rejectHalf} onRule={ruleHalf} said={said('half')} />
+  );
+
   // Who records sees the result first; who plays sees what to do in the order
   // they do it: check in, the room, then the score.
   const body = staff
-    ? [resultForm, disputeBlock, pendingBlock, checkInBlock, ...folds, reopenBlock, playerNotes, disputeForm]
+    ? [halfBlock, resultForm, disputeBlock, pendingBlock, checkInBlock, ...folds, reopenBlock, playerNotes, disputeForm]
     : [pendingBlock, disputeForm, checkInBlock,
       roomBody && (
         <section className={styles.block} key="room">
@@ -1397,7 +1445,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
           {roomBody}
         </section>
       ),
-      resultForm, playerNotes];
+      halfBlock, resultForm, playerNotes];
 
   if (outsider) return <PublicFixture matchId={matchId} tournamentRef={tournamentRef} onClose={onClose} />;
 
@@ -1452,6 +1500,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
                     .replace('{n}', i + 1).replace('{a}', g.p1).replace('{b}', g.p2)).join(', ')}
                 </span>
               )}
+              {halfTimeLine(tt, match) && <span className={styles.pens}>{halfTimeLine(tt, match)}</span>}
               {match.penalties_p1 != null && match.penalties_p2 != null && (
                 <span className={styles.pens}>
                   {tt('match.onPens', '{a} - {b} on penalties')

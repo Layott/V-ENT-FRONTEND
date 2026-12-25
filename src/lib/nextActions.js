@@ -58,6 +58,10 @@ export function todoText(tt, item) {
   const detail = item.detail || {};
   switch (item.kind) {
     case 'dispute':
+      if (detail.period === 'half') {
+        return tt('todo.disputeHalf', '{sides}: the half-time score is disputed. Open the match and decide who is right.')
+          .replace('{sides}', matchSides);
+      }
       return tt('todo.dispute', '{sides}: the result is disputed. Open the match and decide who is right.')
         .replace('{sides}', matchSides);
     case 'no_show':

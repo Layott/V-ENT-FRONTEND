@@ -16,7 +16,14 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { track } from '@/lib/track';
 import { useSession } from 'next-auth/react';
-import { FaStore, FaCheckCircle, FaShoppingCart, FaStar, FaMapPin } from 'react-icons/fa';
+import { FaStore, FaCheckCircle, FaShoppingCart, FaMapPin } from 'react-icons/fa';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
+import { keepRating } from '@/lib/reviews';
+import { Lead, Promises } from '@/components/ladder/Ladder';
+import ladder from '@/components/ladder/ladder.module.css';
+import { stallPromises } from '@/lib/promises';
+import { stallGets } from '@/lib/whatYouGet';
 import { IoArrowBack, IoLocationOutline, IoChatbubblesOutline } from 'react-icons/io5';
 import { MdOutlineClose } from 'react-icons/md';
 import Header from '@/components/header/Header';
@@ -347,6 +354,9 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
       </main>
       <BottomMenu />
     </div>;
+  // A closed stall, or any stall at an event that was called off, sells nothing.
+  const selling = ['approved', 'live'].includes(vendor?.status) && !vendor?.event_cancelled;
+
   if (loading) return renderShell(<p className={styles.stateText}>{tt("ui.loading.vendor.stall.0650", "Loading the stall…")}</p>);
   if (error || !vendor) return renderShell(<div className={styles.errorState}>
         <h1 className={styles.errorTitle}>{tt('stall.couldNotOpen', 'That stall could not be opened')}</h1>
@@ -394,22 +404,21 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
                       landing on a closed stall's link should be told. An
                       open one wore "APPROVED", the organiser's word, until
                       18 September 2026. */}
-                  {vendor.status !== 'approved' && vendor.status !== 'live' && (
+                  {!selling && (
                     <span className={`${styles.statusPill} ${styles['status_' + vendor.status]}`}>
-                      {vendor.status === 'pending'
-                        ? tt('stall.notOpenYet', 'Not open yet')
+                      {vendor.event_cancelled ? tt('stall.eventCancelled', 'Event cancelled')
+                        : vendor.status === 'pending' ? tt('stall.notOpenYet', 'Not open yet')
                         : tt('stall.closed', 'Closed')}
                     </span>
                   )}
                 </div>
+                {selling && <Lead gets={stallGets(vendor)} />}
                 <div className={styles.metaRow}>
-                  <span className={styles.metaItem}>
+                  {(vendor.booth_number || vendor.booth) && <span className={styles.metaItem}>
                     <IoLocationOutline /> {tt('stall.boothAtVenue', 'Stall {n} at the venue').replace('{n}', vendor.booth_number || vendor.booth)}
-                  </span>
+                  </span>}
                   {vendor.category && <span className={styles.category}>{vendor.category}</span>}
-                  {typeof vendor.rating === 'number' && <span className={styles.metaItem}>
-                      <FaStar className={styles.starIcon} /> {vendor.rating.toFixed(1)}
-                    </span>}
+                  <RatingLine rating={vendor.rating} href="#reviews" />
                 </div>
               </div>
             </div>
@@ -418,13 +427,18 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
               <button className={styles.contactBtn} onClick={() => setContactOpen(true)} type="button">
                 <IoChatbubblesOutline /> {tt("ui.contact.b374", "Contact")}
               </button>
-              <Link href={`/events/${eventId}?tab=map`} className={`${styles.mapBtn} quietBTN`}>
+              {!vendor.event_cancelled && <Link href={`/events/${eventId}?tab=map`} className={`${styles.mapBtn} quietBTN`}>
                 <FaMapPin /> {tt("ui.visit.booth.venue.68db", "Visit the stall at the venue")}
-              </Link>
+              </Link>}
             </div>
           </div>
 
           {vendor.description && <p className={styles.description}>{tx(vendor.description)}</p>}
+
+          {/* What happens to the money, before anything goes in a cart (723). */}
+          {selling && <div className={ladder.under}>
+            <Promises list={stallPromises(vendor)} />
+          </div>}
 
           <h2 className={styles.sectionTitle}>{tt("ui.products.fe0a", "Products")}</h2>
 
@@ -452,11 +466,15 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
                     </p>
                     {(p.variants || []).length > 0 && <p className={styles.productOptions}>{p.variants.join(' · ')}</p>}
                     <span className={styles.addBtn}>
-                      {!p.in_stock ? tt('stall.unavailable', 'Unavailable') : viewer.signedIn ? tx("Add to cart") : tt('stall.signInToBuy', 'Sign in to buy')}
+                      {!p.in_stock || !selling ? tt('stall.unavailable', 'Unavailable') : viewer.signedIn ? tx("Add to cart") : tt('stall.signInToBuy', 'Sign in to buy')}
                     </span>
                   </div>
                 </button>)}
             </div>}
+
+          <ReviewsSection kind="stall" refId={vendor.slug || vendor.id}
+            title={tt('reviews.stallTitle', 'Reviews of this stall')}
+            onSummary={keepRating(setVendor)} />
         </div>
       </main>
 
@@ -482,6 +500,7 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
                 {onSale(activeProduct) && <s className={styles.priceWas}>{formatNumber(Number(activeProduct.price || 0))} VC</s>}{' '}
                 {formatNumber(Number(onSale(activeProduct) ? activeProduct.sale_price_vc : activeProduct.price || 0))} VC
               </p>
+              <RatingLine rating={activeProduct.rating} />
               {activeProduct.description && <p className={styles.productModalDesc}>{activeProduct.description}</p>}
               <p className={styles.stockHint}>
                 {activeProduct.in_stock
@@ -502,9 +521,11 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
               {!viewer.loading && !viewer.signedIn && activeProduct.in_stock ? <button type="button" className={`${styles.addToCartBtn} redBTN`}
                   onClick={() => window.location.assign(`/login?next=${encodeURIComponent(window.location.pathname)}`)}>
                   {tt('stall.signInToBuy', 'Sign in to buy')}
-                </button> : <button className={`${styles.addToCartBtn} ${activeProduct.in_stock ? 'goldBTN' : ''}`} onClick={() => addToCart(activeProduct, pickedVariant)} disabled={!activeProduct.in_stock || ((activeProduct.variants || []).length > 0 && !pickedVariant)} type="button">
-                {!activeProduct.in_stock ? tx("Sold out") : ((activeProduct.variants || []).length > 0 && !pickedVariant) ? tt('stall.pickOptionFirst', 'Pick an option first') : tx("Add to cart")}
+                </button> : <button className={`${styles.addToCartBtn} ${activeProduct.in_stock ? 'goldBTN' : ''}`} onClick={() => addToCart(activeProduct, pickedVariant)} disabled={!selling || !activeProduct.in_stock || ((activeProduct.variants || []).length > 0 && !pickedVariant)} type="button">
+                {!selling ? tt('stall.unavailable', 'Unavailable') : !activeProduct.in_stock ? tx("Sold out") : ((activeProduct.variants || []).length > 0 && !pickedVariant) ? tt('stall.pickOptionFirst', 'Pick an option first') : tx("Add to cart")}
               </button>}
+              <ReviewsSection key={activeProduct.id} kind="product" refId={activeProduct.id} anchor={null}
+                onSummary={keepRating(setActiveProduct)} />
             </div>
           </div>
         </div>}

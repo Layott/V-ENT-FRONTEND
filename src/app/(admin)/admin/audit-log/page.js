@@ -10,6 +10,7 @@ import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast
 import shared from '@/components/admin/admin.module.css';
 import styles from './audit-log.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { downloadCsv } from '@/lib/csv';
 import { useTx } from '@/i18n/LanguageProvider';
 import { adminTargetLabel, adminActivityText } from '@/lib/adminTarget';
 import DateField from '@/components/date-field/DateField';
@@ -152,17 +153,7 @@ function AuditLogInner() {
       return;
     }
     const cols = ['id', 'action', 'description', 'admin_username', 'target_type', 'target_id', 'ip', 'result', 'created_at'];
-    const rows = logs.map(l => cols.map(c => JSON.stringify(l[c] ?? '')).join(','));
-    const csv = [cols.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], {
-      type: 'text/csv'
-    });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadCsv('audit-log', [cols, ...logs.map(l => cols.map(c => l[c]))]);
     toast.push(tt('admin.exported', 'Exported {n} entries.').replace('{n}', logs.length), 'success');
   }
   const totalPages = Math.ceil(total / PAGE_SIZE) || 1;

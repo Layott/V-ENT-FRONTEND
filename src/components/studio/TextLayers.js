@@ -29,6 +29,7 @@
 
 import { useEffect, useState } from 'react';
 import { readFeed } from '@/components/studio/elements/lib';
+import { cappedWidth } from '@/lib/pictureSize';
 import frame from '@/app/studio/[...parts]/studio.module.css';
 import styles from './text-layers.module.css';
 
@@ -86,7 +87,7 @@ function MediaLayer({ row }) {
   if (broken) return null;
 
   const asked = Math.max(0, Math.min(1920, Number(row.width_px) || 0));
-  const drawn = asked && natural ? Math.min(asked, natural) : asked;
+  const drawn = cappedWidth(asked, natural);
   const width = drawn ? `${drawn}px` : undefined;
 
   if (row.asset_kind === 'video') {

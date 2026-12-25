@@ -28,6 +28,16 @@ function statusBadgeClass(s) {
 }
 // Which match, said so two "R1·M1" in different groups or stages can be told
 // apart (second bracket walk, 28 September 2026).
+// Which score is disputed and what was reported. Upholding a half-time one
+// throws that report out and leaves the match as it is.
+function disputeAbout(d, tt) {
+  return [
+    d.period === 'half' ? tt('admin.disputeHalfTime', 'Half-time score') : null,
+    d.reported ? tt('admin.disputeReported', 'Reported {a}-{b}')
+      .replace('{a}', d.reported.p1).replace('{b}', d.reported.p2) : null,
+  ].filter(Boolean).join(': ');
+}
+
 function matchLabel(d, tt) {
   if (d?.round_number == null || d?.match_number == null) return '-';
   return [
@@ -212,6 +222,9 @@ function DisputesInner() {
                             <span className={styles.descCell} title={d.description || ''}>
                               {d.description || '-'}
                             </span>
+                            {(d.period === 'half' || d.reported) && (
+                              <span className={styles.aboutCell}>{disputeAbout(d, tt)}</span>
+                            )}
                           </td>
                           <td>
                             <span className={`${shared.badge} ${statusBadgeClass(d.status)}`}>

@@ -62,7 +62,7 @@ export function pickupSummary(pickup, tt) {
 // The refund rule in words, so a buyer knows what cancelling would get them
 // before they press anything. Null for a policy this screen does not know.
 export function refundSummary(policy, tt) {
-  if (policy === 'none') return tt('orders.refundNone', 'Stall orders cannot be refunded once paid.');
+  if (policy === 'none') return tt('orders.refundNone', 'You cannot cancel a paid order here for a refund.');
   if (policy === 'until_event_start') {
     return tt('orders.refundUntilStart', 'You can cancel for a refund until the event starts.');
   }

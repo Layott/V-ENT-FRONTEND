@@ -29,6 +29,7 @@ import { slotLabel, slotOf } from '@/lib/slotLabel';
 import { titleOf } from '@/lib/formatDecision';
 import { roundTitle } from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
 import styles from './match-diagram.module.css';
+import { halfTimeLine } from '@/lib/halfTime';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -106,6 +107,8 @@ const Node = ({ match, tt, format, onPress, style }) => {
         : match.status === 'pending_opponent_confirm' ? tt('bracket.pending', 'Waiting to be confirmed')
           : match.status === 'bye' ? tt('bracket.bye', 'Through without playing')
             : decided ? tt('diagram.done', 'Done') : null,
+    // The card is a fixed height, so half time shares its one small line.
+    halfTimeLine(tt, match) || null,
     match.scheduled_at && !decided
       ? `${formatDayShort(match.scheduled_at)}, ${formatTime(match.scheduled_at)}` : null,
     match.station || null,

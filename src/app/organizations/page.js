@@ -11,7 +11,7 @@ import Image from '@/components/media-image/MediaImage';
 import { CiSearch } from 'react-icons/ci';
 import { TiArrowSortedDown } from 'react-icons/ti';
 import { FiPlus } from 'react-icons/fi';
-import { FaCheckCircle, FaUsers, FaTrophy, FaRegStar } from 'react-icons/fa';
+import { FaCheckCircle, FaUsers, FaTrophy } from 'react-icons/fa';
 import { LuMapPin } from 'react-icons/lu';
 import { MdBusiness } from 'react-icons/md';
 import Header from '@/components/header/Header';
@@ -452,7 +452,7 @@ const OrganizationsContent = () => {
 
       <BottomMenu />
 
-      {toast && <div className={styles.toast}><FaRegStar /> {toast}</div>}
+      {toast && <div className={styles.toast}><FaCheckCircle /> {toast}</div>}
     </div>;
 };
 const Organizations = () => {

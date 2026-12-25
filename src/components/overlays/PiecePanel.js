@@ -7,6 +7,7 @@
 
 import { useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
+import { softPictureText } from '@/lib/pictureSize';
 import FieldChooser from './FieldChooser';
 import PartsEditor from './PartsEditor';
 import PicturePick from './PicturePick';
@@ -98,11 +99,8 @@ export default function PiecePanel({
           {tt('look.lostGroup', 'It followed a piece this file no longer has, so it is not shown. Choose what it goes with again, or nothing.')}
         </p>
       )}
-      {added && piece.stretch > 1.2 && (
-        <p className={styles.note} role="status">
-          {tt('look.stretched', 'This picture is drawn at {n} times its own size, so it will look soft. Make the box smaller or use a bigger picture.')
-            .replace('{n}', piece.stretch)}
-        </p>
+      {softPictureText(tt, piece) && (
+        <p className={styles.note} role="status">{softPictureText(tt, piece)}</p>
       )}
 
       {/* A new piece opens on what it shows. */}

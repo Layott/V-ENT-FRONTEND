@@ -1,0 +1,32 @@
+.line {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: var(--fs-p-size-sm-desktop);
+  font-weight: var(--fw-semi-bold);
+  color: var(--ink-80);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.press {
+  min-height: 44px;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.press:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}
+
+.spoken {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

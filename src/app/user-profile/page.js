@@ -12,6 +12,7 @@ import MobileHeader from '@/components/mobile-header/MobileHeader';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import OverviewPanel from '@/components/profile-panels/OverviewPanel';
 import ActivityPanel from '@/components/profile-panels/ActivityPanel';
+import WaitingReviews from '@/components/reviews/WaitingReviews';
 import ChallengesPanel from '@/components/profile-panels/ChallengesPanel';
 import GalleryPanel from '@/components/profile-panels/GalleryPanel';
 import SocialLinksPanel from '@/components/profile-panels/SocialLinksPanel';
@@ -296,7 +297,9 @@ const UserProfileContent = ({
       const [teams, organizerTournaments, rankings] = await Promise.all([get('/team/my-teams/'), get('/tournament/get-organizer-tournaments/'), get('/ranking/')]);
       if (cancelled) return;
       setMyTeams(Array.isArray(teams) ? teams : teams?.teams || []);
-      setMyTournaments(Array.isArray(organizerTournaments) ? organizerTournaments : []);
+      // A profile lists what this person organised, not what their
+      // organisation did.
+      setMyTournaments(Array.isArray(organizerTournaments) ? organizerTournaments.filter(t => t?.role !== 'org') : []);
       const me = (rankings?.players || []).find(p => p.is_session_user) || null;
       setRankStats(me);
     })();
@@ -719,6 +722,7 @@ const UserProfileContent = ({
 
           {/* PANELS */}
           <div className={styles.panelArea}>
+            {tab === 'activity' && isOwner ? <WaitingReviews /> : null}
             {isEmpty && isOwner ? <EmptyStatePanel achievementsTotal={achievements.length} /> : tab === 'overview' ? <OverviewPanel interests={interests} gamingAccounts={gamingAccounts} socialLinks={socialLinks} walletBalance={profileData.wallet_balance ?? 0} penaltyPoints={profileData.penalty_point ?? profileData.penalty_points ?? 0} rank={rankStats?.rank ?? profileData.rank ?? null} tournamentsPlayed={tournaments.filter(t => !t.role || /player/.test(t.role)).length} wins={rankStats?.wins ?? profileData.wins ?? 0} losses={rankStats?.losses ?? profileData.losses ?? 0} favoriteGames={favoriteGames} achievements={achievements} isOwner={isOwner} onAddGame={() => router.push('/edit-user-profile?panel=games')} onSeeAll={() => setActiveTab('games')} /> : tab === 'activity' ? <ActivityPanel tournaments={tournaments} events={events} /> : tab === 'gallery' ? <GalleryPanel images={galleryImages} isOwner={isOwner} sessionToken={session?.user?.sessionToken || null} onUploaded={added => setGalleryImages(prev => [...added.map(normaliseGalleryImage).filter(Boolean), ...prev])} /> : tab === 'social' ? <SocialLinksPanel socialLinks={socialLinks} /> : tab === 'games' ? <FavoriteGamesPanel games={favoriteGames} /> : tab === 'challenges' ? <ChallengesPanel username={username} /> : null}
           </div>
         </div>

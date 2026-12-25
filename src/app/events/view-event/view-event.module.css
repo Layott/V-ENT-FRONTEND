@@ -20,7 +20,9 @@
 .hero {
   position: relative;
   width: 100%;
-  height: 360px;
+  /* Grows with the sentence under the name, so nothing is cut off. */
+  display: flex;
+  flex-direction: column;
   border-radius: 14px;
   overflow: hidden;
   background-color: #303136;
@@ -35,8 +37,8 @@
 }
 
 .heroContent {
-  position: absolute;
-  inset: 0;
+  position: relative;
+  min-height: 360px;
   z-index: 2;
   display: flex;
   flex-direction: column;
@@ -1259,7 +1261,7 @@ a.sponsorLink:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     margin-left: var(--shell-offset);
     padding: 1.75rem 1.5rem 5rem;
   }
-  .hero { height: 420px; }
+  .heroContent { min-height: 420px; }
   .heroTitle { font-size: var(--desktop-h3-size); }
   .heroContent { padding: 2rem; }
   .countdownNum { font-size: 1.7rem; }
@@ -1272,7 +1274,7 @@ a.sponsorLink:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
     margin-left: 250px;
     padding: 2rem;
   }
-  .hero { height: 480px; }
+  .heroContent { min-height: 480px; }
   .heroTitle { font-size: var(--desktop-h2-size); }
   .overviewGrid {
     grid-template-columns: 1fr 320px;
@@ -1302,7 +1304,7 @@ a.sponsorLink:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
   .rightPaneContainer {
     padding: 2.5rem;
   }
-  .hero { height: 540px; }
+  .heroContent { min-height: 540px; }
 }
 
 /* Wallet PIN for ticket purchase - same authorisation as any wallet debit. */

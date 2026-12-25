@@ -259,12 +259,13 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
                           <LuCheck aria-hidden="true" />
                           {tt('access.accept', 'Accept')}
                         </button>
-                        <button type="button" className={styles.decline} disabled={busy}
+                        {/* Declining a paid entry pays it back: the organiser's. */}
+                        {row.can_decline && <button type="button" className={styles.decline} disabled={busy}
                                 aria-expanded={declining === row.id}
                                 onClick={() => setDeclining(declining === row.id ? null : row.id)}>
                           <LuX aria-hidden="true" />
                           {tt('access.decline', 'Decline')}
-                        </button>
+                        </button>}
                       </span>
                       {declining === row.id && (
                         <div className={styles.ask}>

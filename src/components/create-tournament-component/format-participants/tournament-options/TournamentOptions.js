@@ -106,6 +106,8 @@ export const DEFAULT_OPTIONS = {
   require_verified_email: true,
   require_kyc: false,
   require_screenshot: false,
+  // Football only: half-time scores are recorded too (inbox 653).
+  half_time_scores: false,
   dispute_window_minutes: 1440
 };
 // One line per group of settings: the closed groups on the edit screen say it,
@@ -136,7 +138,8 @@ export const sayOptions = (tt, tx, options, bracketType, entry, halves = options
       halves === 1 ? tt('opts.sumAutoConfirmHalf1', 'scores confirm on their own after 1 half')
         : halves > 1 ? tt('opts.sumAutoConfirmHalves', 'scores confirm on their own after {n} halves').replace('{n}', halves)
           : Number(options.auto_confirm_minutes) > 0 ? tt('opts.sumAutoConfirm', 'scores confirm on their own after {n} minutes').replace('{n}', options.auto_confirm_minutes) : '',
-      options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : ''),
+      options.require_screenshot ? tt('opts.sumScreenshot', 'screenshot with every result') : '',
+      options.half_time_scores ? tt('opts.sumHalfTime', 'half-time scores recorded') : ''),
     who: join(options.restrict_country || tt('ui.open.everyone.4558', 'Open to everyone'),
       options.min_age > 0 ? tt('opts.sumMinAge', '{n} and over').replace('{n}', options.min_age) : '',
       options.require_kyc ? tt('opts.sumKyc', 'verified identity') : options.require_verified_email ? tt('opts.sumEmail', 'verified email') : ''),
@@ -292,8 +295,8 @@ const TournamentOptions = ({
           {/* Whether a paid entrant taken out for not checking in is refunded.
               Off keeps the fee (CEO decision D-1). Only on a paid tournament,
               and held on once somebody has paid on the promise of it. */}
-          {options.check_in_minutes > 0 && options.forfeit_without_check_in && Number(formData.entry_fee) > 0 && <Toggle id="refund_no_shows" label={tt("opts.refundNoShows", "Refund anyone taken out for not checking in")} hint={formData.refund_locked && options.refund_no_shows ? tt("opts.refundNoShowsLocked", "People have paid expecting a refund if they miss check-in, so this stays on.") : tt("opts.refundNoShowsHint", "Off: an entry fee paid by somebody who does not check in is kept. On: it goes back to their wallet when you close check-in.")} checked={Boolean(options.refund_no_shows)} held={Boolean(formData.refund_locked && options.refund_no_shows)} onChange={v => {
-            if (!v && formData.refund_locked) return;
+          {options.check_in_minutes > 0 && options.forfeit_without_check_in && Number(formData.entry_fee) > 0 && <Toggle id="refund_no_shows" label={tt("opts.refundNoShows", "Refund anyone taken out for not checking in")} hint={formData.money_locked ? tt("tEdit.moneyOrganiserOnly", "Only the organiser can change the entry fee, the prizes and whose name this runs in.") : formData.refund_locked && options.refund_no_shows ? tt("opts.refundNoShowsLocked", "People have paid expecting a refund if they miss check-in, so this stays on.") : tt("opts.refundNoShowsHint", "Off: an entry fee paid by somebody who does not check in is kept. On: it goes back to their wallet when you close check-in.")} checked={Boolean(options.refund_no_shows)} held={Boolean(formData.money_locked || formData.refund_locked && options.refund_no_shows)} onChange={v => {
+            if (formData.money_locked || !v && formData.refund_locked) return;
             set('refund_no_shows', v);
           }} />}
         </Group>
@@ -425,6 +428,9 @@ const TournamentOptions = ({
 
           <Toggle id="require_screenshot" tip="requireScreenshot" label={tt("ui.require.screenshot.every.result.bf3a", "Require a screenshot with every result")} hint={tt("opts.screenshotHint", "Disputes are far easier to settle when there is a picture attached.")} checked={options.require_screenshot} onChange={v => set('require_screenshot', v)} />
           </>}
+          {/* Half-time scores (inbox 653): football only, and entered by
+              staff even where players report nothing. */}
+          {football && <Toggle id="half_time_scores" label={tt('opts.halfTimeScores', 'Record the half-time score')} hint={tt('opts.halfTimeHint', 'The sides, or whoever records results, can send the half-time score as well as the full-time one. It shows on the bracket and the stream, and never ends a match.')} checked={Boolean(options.half_time_scores)} onChange={v => set('half_time_scores', v)} />}
         </Group>
 
         {/* --------------------------------------------------- who enters */}

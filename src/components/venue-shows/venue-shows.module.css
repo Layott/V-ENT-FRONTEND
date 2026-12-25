@@ -1,0 +1,158 @@
+/* "Venues that may show this". A panel one step up from the edit form, rows one
+   step up from the panel, filled chips. */
+
+.card {
+  background-color: var(--overlay-gray);
+  border-radius: 14px;
+  padding: 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  min-width: 0;
+}
+
+.heading {
+  margin: 0;
+  color: var(--white);
+  font-size: 1.05rem;
+  font-weight: var(--fw-semi-bold);
+}
+
+.hint,
+.empty,
+.label {
+  margin: 0;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+.empty {
+  text-align: center;
+  padding: 0.8rem 0;
+}
+
+.error {
+  margin: 0;
+  color: var(--v-ent-light-red);
+  font-size: 0.88rem;
+}
+
+.list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  background-color: rgba(255, 255, 255, 0.05);
+  border-radius: 10px;
+  padding: 0.8rem 0.9rem;
+}
+
+.who {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.name {
+  margin: 0;
+  color: var(--white);
+  font-weight: var(--fw-semi-bold);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.give {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.8rem;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+  min-width: 0;
+}
+
+.input {
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  padding: 0.6rem 0.75rem;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--white);
+  font-family: inherit;
+  font-size: 0.9rem;
+}
+
+.input option {
+  background-color: var(--overlay-gray);
+}
+
+.chip,
+.primary {
+  min-height: 44px;
+  border: 0;
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.chip {
+  align-self: flex-start;
+  border-radius: 8px;
+  padding: 0.45rem 0.9rem;
+  background-color: rgba(255, 255, 255, 0.08);
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+}
+
+.chipOn {
+  background-color: var(--white);
+  color: var(--black);
+  font-weight: var(--fw-semi-bold);
+}
+
+.danger {
+  background-color: var(--v-ent-red);
+  color: var(--white);
+}
+
+.primary {
+  border-radius: 10px;
+  padding: 0.6rem 1.1rem;
+  background-color: var(--v-ent-success);
+  color: var(--black);
+  font-weight: var(--fw-semi-bold);
+}
+
+.chip:disabled,
+.primary:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.chip:focus-visible,
+.primary:focus-visible,
+.input:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 2px;
+}

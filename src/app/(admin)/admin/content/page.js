@@ -24,6 +24,8 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { useAdminAuth } from '@/components/admin/useAdminAuth';
 import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast';
 import { apiMessage } from '@/lib/apiMessage';
+import Stars from '@/components/reviews/Stars';
+import { moderateUrl, reviewsCall } from '@/lib/reviews';
 import { formatDateTime, formatNumber } from '@/lib/datetime';
 import { useT } from '@/i18n/LanguageProvider';
 import shared from '@/components/admin/admin.module.css';
@@ -76,6 +78,8 @@ function ContentInner() {
   const [withdrawing, setWithdrawing] = useState(null);
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
+  // A reported review about to be hidden or put back.
+  const [moderating, setModerating] = useState(null);
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!token()) { setLoading(false); return; }
@@ -128,7 +132,7 @@ function ContentInner() {
   useAutoRefresh(
     () => load({ quiet: true }),
     [],
-    { interval: 30000, enabled: !deciding && !removing },
+    { interval: 30000, enabled: !deciding && !removing && !moderating },
   );
 
   const decide = async (action) => {
@@ -184,6 +188,25 @@ function ContentInner() {
     const ok = await act(removing.kind, removing.ref, 'delete', reason.trim());
     setBusy(false);
     if (ok) { setRemoving(null); setReason(''); }
+  };
+
+  const moderate = async () => {
+    if (!moderating || !reason.trim()) return;
+    setBusy(true);
+    const got = await reviewsCall(moderateUrl(moderating.token), {
+      token: token(), method: 'POST',
+      body: { action: moderating.hidden ? 'restore' : 'hide', reason: reason.trim() },
+    });
+    setBusy(false);
+    if (!got.ok) {
+      toast.error(apiMessage(tt, got.body, 'api.couldNotSave', 'That did not save.'));
+      return;
+    }
+    toast.success(moderating.hidden
+      ? tt('reviews.adminBack', 'The review is back.')
+      : tt('reviews.adminHidden', 'The review is hidden.'));
+    setModerating(null); setReason('');
+    setTick((t) => t + 1);
   };
 
   if (authLoading) return null;
@@ -285,6 +308,16 @@ function ContentInner() {
                             <td>
                               <span className={`${shared.badge} ${shared.sPending}`}>{tt(`reportReason.${row.reason}`, row.reason_label)}</span>
                               {row.detail ? <p className={styles.detail}>{row.detail}</p> : null}
+                              {row.review ? <div className={styles.detail}>
+                                <Stars value={row.review.stars} />
+                                {row.review.words ? <p className={styles.reviewWords}>{row.review.words}</p> : null}
+                                <button type="button" className={`${shared.actBtn} ${row.review.hidden ? shared.actApprove : shared.actReject}`}
+                                        onClick={() => { setModerating(row.review); setReason(''); }}>
+                                  {row.review.hidden
+                                    ? tt('reviews.adminPutBack', 'Put back')
+                                    : tt('reviews.adminHide', 'Hide')}
+                                </button>
+                              </div> : null}
                             </td>
                             <td className={shared.hideMobile}>{row.context || '-'}</td>
                             <td className={shared.hideMobile}>{formatDateTime(row.created_at)}</td>
@@ -440,6 +473,36 @@ function ContentInner() {
                     }}>
               {busy ? tt('adminContent.withdrawing', 'Withdrawing...')
                     : tt('adminContent.revoke', 'Withdraw the licence')}
+            </button>
+          </div>
+        </div>
+      </div> : null}
+
+      {moderating ? <div className={shared.modalOverlay}
+                         onPointerDown={markScrimDown} data-scrim="" onClick={(e) => { if (isScrimClick(e)) setModerating(null); }}>
+        <div className={shared.modal}>
+          <h3 className={shared.modalTitle}>
+            {moderating.hidden
+              ? tt('reviews.adminBackTitle', 'Put this review back?')
+              : tt('reviews.adminHideTitle', 'Hide this review?')}
+          </h3>
+          <p className={shared.modalSub}>
+            {tt('reviews.adminReasonSub', 'The reason is written to the audit log with your name on it.')}
+          </p>
+          <input className={shared.modalInput} value={reason} maxLength={300}
+                 aria-label={tt('reviews.adminReason', 'Reason')}
+                 placeholder={tt('reviews.adminReason', 'Reason')}
+                 onChange={(e) => setReason(e.target.value)} />
+          <div className={shared.modalActions}>
+            <button type="button" className={`${shared.actBtn} ${shared.actView}`}
+                    onClick={() => setModerating(null)}>
+              {tt('ui.cancel', 'Cancel')}
+            </button>
+            <button type="button" className={`${shared.actBtn} ${moderating.hidden ? shared.actApprove : shared.actReject}`}
+                    disabled={busy || !reason.trim()} onClick={moderate}>
+              {moderating.hidden
+                ? tt('reviews.adminPutBack', 'Put back')
+                : tt('reviews.adminHide', 'Hide')}
             </button>
           </div>
         </div>

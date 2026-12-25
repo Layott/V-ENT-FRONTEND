@@ -1,5 +1,6 @@
 'use client';
 
+import Stars from '@/components/reviews/Stars';
 // One order, and what either side can do about it.
 //
 // The address carries an opaque token rather than a number, because a
@@ -230,15 +231,7 @@ const PurchasePage = props => {
                       <p className={styles.statusBody}>
                         {tt('mk.howWasIt', 'How was it?')}
                       </p>
-                      {[1, 2, 3, 4, 5].map(n => (
-                        <button key={n} type="button"
-                                className={n <= rating ? styles.btnPrimary : styles.btnGhost}
-                                aria-pressed={n <= rating}
-                                aria-label={fill(tt('mk.stars', '{n} stars'), { n })}
-                                onClick={() => setRating(n)}>
-                          {n}
-                        </button>
-                      ))}
+                      <Stars value={rating} onChange={setRating} disabled={busy} />
                       <button type="button" className={styles.btnPrimary}
                               disabled={busy || !rating} onClick={leaveReview}>
                         {tt('mk.leaveReview', 'Leave the review')}

@@ -9,7 +9,7 @@
 
 import { useCallback, useEffect, useState, use } from 'react';
 import Link from 'next/link';
-import { FaStar } from 'react-icons/fa';
+import RatingLine from '@/components/reviews/RatingLine';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
@@ -98,7 +98,9 @@ const SellerPage = props => {
                       </span>
                       <span className={styles.heroStat}>
                         <span className={styles.heroStarValue}>
-                          {seller.rating ? <><FaStar aria-hidden="true" /> {seller.rating}</> : '-'}
+                          {seller.reviews > 0
+                            ? <RatingLine rating={{ average: seller.rating, count: seller.reviews }} />
+                            : '-'}
                         </span>
                         <span className={styles.heroStatLabel}>{tt('mk.statRating', 'Rating')}</span>
                       </span>
@@ -132,6 +134,7 @@ const SellerPage = props => {
                       )}
                       <div className={styles.lcardBody}>
                         <span className={styles.lcardTitle}>{l.title}</span>
+                        <RatingLine rating={l.rating} />
                         <span className={styles.lcardPrice}>
                           {(l.price || 0).toLocaleString()} VC
                         </span>

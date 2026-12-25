@@ -37,7 +37,12 @@ export const eventStatusLabel = (tt, value) => lookup(tt, 'estatus', value);
  *  showing several kinds of code imports one place. */
 export { tournamentStatusLabel } from './tournamentStatus';
 
-/** Somebody's entry in a tournament: pending, confirmed, disqualified, withdrawn. */
+/** No longer in the tournament, whoever ended it. The server's own list is
+ *  TournamentRegistration.GONE. */
+export const ENTRY_ENDED = ['withdrawn', 'disqualified', 'declined'];
+
+/** Somebody's entry in a tournament. Give it `status_said`, which tells an entry
+ *  the organiser declined ('not_accepted') from one the player took back. */
 export const entryStatusLabel = (tt, value) => lookup(tt, 'regstatus', value);
 
 /** A request to join a team, or an invitation: pending, accepted, rejected, declined, cancelled. */

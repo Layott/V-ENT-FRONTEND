@@ -45,7 +45,7 @@ export default function OrganizationPicker({ value, onChange, kind = 'tournament
     let alive = true;
     (async () => {
       try {
-        const res = await fetch(`${API}/organization/mine/`, {
+        const res = await fetch(`${API}/organization/mine/${kind === 'tournament' ? '?for=tournaments' : ''}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
         const body = await res.json().catch(() => null);

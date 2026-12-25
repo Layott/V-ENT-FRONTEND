@@ -18,6 +18,14 @@ import Link from 'next/link';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
+import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
+import { Lead, MainButton, Promises } from '@/components/ladder/Ladder';
+import BuyBar from '@/components/ladder/BuyBar';
+import ladder from '@/components/ladder/ladder.module.css';
+import { premiumPromises } from '@/lib/promises';
+import { premiumGets, yearAgainstMonths } from '@/lib/whatYouGet';
+import { coinsAsNgn } from '@/lib/currency';
 import Sidebar from '@/components/sidebar/Sidebar';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -49,6 +57,7 @@ const PremiumClient = () => {
   const [pinOpen, setPinOpen] = useState(false);
   const [pinError, setPinError] = useState('');
   const [holder, setHolder] = useState('');   // '' = me, otherwise an org slug
+  const [rating, setRating] = useState(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -154,11 +163,11 @@ const PremiumClient = () => {
             <h1 className={styles.pageTitle}>
               {tt('premium.title', 'V-ENT premium')}
             </h1>
-            <p className={styles.pageSubtitle}>
-              {tt('premium.subtitle',
-                'Eight things that are switched off on a free account, and what '
-                + 'it takes to switch them on.')}
-            </p>
+            {/* In the served page too, before the offer has loaded. */}
+            {offer ? <Lead gets={premiumGets(offer)} className={styles.pageSubtitle} />
+              : <p className={styles.pageSubtitle}>
+                {tt('premium.subtitle', 'What premium switches on that is off on a free account, and what it costs.')}
+              </p>}
           </div>
           {inner}
         </div>
@@ -196,6 +205,15 @@ const PremiumClient = () => {
     : offer?.me;
   const alreadyGranted = Boolean(chosen?.granted);
   const canAfford = balance >= cost;
+
+  // The one button, its repeat and the phone bar (inbox 723). Short of coins,
+  // the repeats take somebody to the card at the price rather than failing.
+  const canBuy = viewer.signedIn && onSale && !alreadyGranted;
+  const buyLabel = tt('premium.buy', 'Turn premium on');
+  const pressAgain = () => (canAfford
+    ? buy()
+    : document.getElementById('premium-price')?.scrollIntoView({ block: 'start' }));
+  const versus = yearAgainstMonths(monthly, yearly);
 
   return shell(
     <>
@@ -239,7 +257,7 @@ const PremiumClient = () => {
         </section>
       ) : null}
 
-      <section className={styles.card}>
+      <section className={styles.card} id="premium-price">
         <h2 className={styles.cardTitle}>
           {onSale
             ? tt('premium.priceTitle', 'What it costs')
@@ -283,12 +301,24 @@ const PremiumClient = () => {
                 {tt('premium.perMonth', 'VENT COINS a month')}
               </span>
             </p>
+            <p className={ladder.against}>
+              {tt('ladder.monthInNaira', 'A month is {naira}.').replace('{naira}', coinsAsNgn(monthly))}
+            </p>
             {yearly > 0 ? (
               <p className={styles.priceBody}>
                 {tt('premium.yearlyLine', 'Or {coins} VENT COINS for a year.')
                   .replace('{coins}', formatNumber(yearly))}
               </p>
             ) : null}
+            {versus ? (
+              <p className={ladder.against}>
+                {tt('ladder.yearAgainstMonths', 'Twelve single months would be {coins} VENT COINS.')
+                  .replace('{coins}', formatNumber(versus.months))}
+              </p>
+            ) : null}
+            <RatingLine rating={rating}
+              onPress={() => document.getElementById('reviews')?.scrollIntoView()} />
+            <Promises list={premiumPromises(offer)} />
 
             {!viewer.signedIn ? (
               <>
@@ -365,10 +395,9 @@ const PremiumClient = () => {
                       onPaid={() => { setError(null); load(); }} />
 
                     <div className={styles.actions}>
-                      <button type="button" className={styles.action}
-                              disabled={busy || !canAfford || !viewer.signedIn} onClick={() => buy()}>
-                        {tt('premium.buy', 'Turn premium on')}
-                      </button>
+                      <MainButton label={buyLabel}
+                                  disabled={busy || !canAfford || !viewer.signedIn}
+                                  onPress={() => buy()} />
                       {!canAfford ? (
                         <Link href="/wallets"
                               className={`${styles.action} ${styles.actionQuiet}`}>
@@ -383,6 +412,10 @@ const PremiumClient = () => {
           </>
         )}
       </section>
+
+      {canBuy ? <div className={ladder.again}><MainButton label={buyLabel} disabled={busy} onPress={pressAgain} /></div> : null}
+      <ReviewsSection kind="plan" refId="premium" onSummary={setRating} />
+      {canBuy ? <BuyBar watch={months} label={buyLabel} disabled={busy} onPress={pressAgain} /> : null}
     </>,
   );
 };

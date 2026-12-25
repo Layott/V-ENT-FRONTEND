@@ -19,6 +19,7 @@ import { IoClose } from 'react-icons/io5';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatWithZone } from '@/lib/datetime';
+import { halfTimeLine } from '@/lib/halfTime';
 import styles from './fixture-detail.module.css';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useAutoRefresh } from '@/lib/useLiveData';
@@ -115,6 +116,7 @@ export default function FixtureDetail({ match, onClose, format }) {
                     : tt('bracket.toPlay', 'to play')}
           </span>
           <span className={styles.scoreName}>{two}</span>
+          {halfTimeLine(tt, match) && <span className={styles.halfTime}>{halfTimeLine(tt, match)}</span>}
         </div>
 
         {loading && <p className={styles.state}>{tt('ui.loading', 'Loading…')}</p>}

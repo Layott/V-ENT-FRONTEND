@@ -5,6 +5,7 @@ import {
 } from '@/lib/seo';
 import PremiumClient from './PremiumClient';
 import { recordCopy } from '@/lib/seoRecordCopy';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 
 // `/premium` - what V-ENT premium is, what it costs, and how to switch it on.
 //
@@ -92,9 +93,10 @@ const premiumLd = (offer) => {
 
 const PremiumPage = async () => {
   const offer = await load();
+  const reviews = await fetchForMetadata(reviewsPath('plan', 'premium'));
   return (
     <>
-      <JsonLd data={premiumLd(offer)} />
+      <JsonLd data={withReviews(premiumLd(offer), reviews)} />
       <JsonLd data={breadcrumbLd([
         { name: 'V-ENT', path: '/' },
         { name: 'Premium', path: '/premium' },

@@ -113,7 +113,6 @@ export default function EditorRow({ row, index, open, onToggle, info, edit, prob
   const { draft, draftLines, catalogue, busy, setField, br } = edit;
   const { field, matches, teams } = info;
   const s = row.settings || {};
-  const last = index === draft.length - 1;
   const locked = Boolean(row.drawn);
   // A custom bracket with nothing written is not finished: its box opens itself.
   const unwritten = row.format === 'custom_bracket' && !s.preset && !String(s.schema_text || '').trim();

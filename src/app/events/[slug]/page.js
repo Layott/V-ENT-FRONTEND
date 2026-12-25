@@ -3,10 +3,12 @@ import { redirect } from 'next/navigation';
 import ServedSummary from '@/components/seo/ServedSummary';
 import JsonLd from '@/components/seo/JsonLd';
 import {
-  breadcrumbLd, buildMetadata, clamp, eventLd, eventMetadata, fetchRecordForMetadata,
+  breadcrumbLd, buildMetadata, clamp, eventLd, eventMetadata, fetchForMetadata,
+  fetchRecordForMetadata,
 } from '@/lib/seo';
 import EventBySlugClient from './EventBySlugClient';
 import { toSlugAddress } from '@/lib/slugAddress';
+import { reviewsPath, withReviews } from '@/lib/reviews';
 import gameWords from '@/lib/partyGames/words/en';
 
 // `/events/lagos-anime-con`. Server component so the event is described in the
@@ -48,11 +50,14 @@ const EventBySlug = async props => {
   // words the route gives a search result, under the record's own h1.
   const described = await generateMetadata(props);
 
+  const reviews = e && !e.__moved
+    ? await fetchForMetadata(reviewsPath('event', e.slug || slug)) : null;
+
   return (
     <>
       <JsonLd
         data={[
-          eventLd(e, path, games?.games, gameNames),
+          withReviews(eventLd(e, path, games?.games, gameNames), reviews),
           breadcrumbLd([
             { name: 'Home', path: '/' },
             { name: 'Events', path: '/events' },

@@ -71,3 +71,8 @@
 }
 .resolveMain { background: var(--v-ent-red); }
 .resolveMain:hover { background: var(--v-ent-light-red); }
+
+.aboutCell {
+  display: block;
+  margin-top: 4px;
+}

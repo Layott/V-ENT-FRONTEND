@@ -405,6 +405,19 @@
   overflow-y: auto;
 }
 
+/* The product window scrolls with its reviews in it, so its close button
+   stays where a thumb can reach it. */
+.productModal > .modalCloseAbs {
+  position: sticky;
+  top: 0.6rem;
+  right: auto;
+  display: flex;
+  width: 44px;
+  height: 44px;
+  margin: 0.6rem 0.6rem calc(-44px - 0.6rem) auto;
+  z-index: 3;
+}
+
 .productModalImgWrap {
   position: relative;
   width: 100%;

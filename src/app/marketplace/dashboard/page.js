@@ -10,7 +10,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSession } from 'next-auth/react';
-import { FaStar } from 'react-icons/fa';
 import { HiPlus } from 'react-icons/hi';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';

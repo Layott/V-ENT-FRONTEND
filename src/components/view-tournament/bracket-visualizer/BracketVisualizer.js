@@ -41,6 +41,7 @@ import { pathWithFeeds, stageState } from '@/lib/stageGraph';
 import { formatDayShort, formatTime } from '@/lib/datetime';
 import { formatLabel, stageName } from '@/lib/formatLabel';
 import { matchName } from '@/lib/matchName';
+import { halfTimeLine } from '@/lib/halfTime';
 import { slotLabel, slotOf } from '@/lib/slotLabel';
 import { bracketLayout, lastRoundKind } from '@/lib/bracketTree';
 import InfoTip from '@/components/info-tip/InfoTip';
@@ -96,6 +97,7 @@ const Fixture = ({ match, tt, onOpen, mine, format }) => {
             aria-label={`${one || '?'} v ${two || '?'}`}>
       {side(one, match.score_p1, match.penalties_p1, match.participant_1?.registration_id, handleOf(match.participant_1), 1)}
       {side(two, match.score_p2, match.penalties_p2, match.participant_2?.registration_id, handleOf(match.participant_2), 2)}
+      {halfTimeLine(tt, match) && <span className={styles.fixtureNote}>{halfTimeLine(tt, match)}</span>}
       {match.loser_place && !match.winner_place && (
         <span className={styles.fixtureNote}>
           {tt('bracket.loserPlace', 'The loser finishes in place {n}').replace('{n}', match.loser_place)}

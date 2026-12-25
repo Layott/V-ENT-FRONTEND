@@ -192,7 +192,7 @@ const CheckInStrip = ({
               // The time has passed but nobody has been taken out yet; the
               // organiser still has to close it. "Closed" beside a "Close"
               // button read as a contradiction.
-              : isOrganizer
+              : state.can_close
                 ? tt('checkin.timeUp2', 'Check-in time ended at {time}. Close check-in to remove anyone who has not checked in.')
                 : tt('checkin.closedAt', 'Check-in closed at {time}')
             ).replace('{time}', formatClock(state.closes_at))}
@@ -242,7 +242,7 @@ const CheckInStrip = ({
             {tt("ui.add.minutes.f939", "Add 15 minutes")}
           </button>}
 
-        {isOrganizer && !state.closed_by_organiser && (state.open_now || state.closed) && !confirmingClose && <button type="button" className={styles.primaryBtn} onClick={() => setConfirmingClose(true)} disabled={busy}>
+        {state.can_close && !state.closed_by_organiser && (state.open_now || state.closed) && !confirmingClose && <button type="button" className={styles.primaryBtn} onClick={() => setConfirmingClose(true)} disabled={busy}>
             {busy ? tt('checkin.closing', 'Closing...') : tt('checkin.close', 'Close check-in')}
           </button>}
         {confirmingClose && <>

@@ -27,6 +27,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DateField from '@/components/date-field/DateField';
 import SponsorEditor from '@/components/sponsor-editor/SponsorEditor';
+import VenueShows from '@/components/venue-shows/VenueShows';
 import styles from './edit-event.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import EventConsoleTabs from '@/components/event-console-tabs/EventConsoleTabs';
@@ -35,7 +36,8 @@ import DoorScannerLink from '@/components/door-scanner-link/DoorScannerLink';
 import BackLink from '@/components/back-link/BackLink';
 import useGames from '@/hooks/useGames';
 import { eventAsks } from '@/lib/eventAsks';
-import { useCurrency } from '@/lib/money';
+import usePriceCurrencies from '@/hooks/usePriceCurrencies';
+import { isForeign } from '@/lib/eventMoney';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -97,7 +99,9 @@ export const EditEventContent = ({ slug: slugFromPath }) => {
   const token = session?.user?.sessionToken;
   const ref = slugFromPath || searchParams.get('id');
   const { games: gameRows, gameTitles } = useGames();
-  const { rates } = useCurrency();
+  // What the ticket prices may be set in: the currencies the payment
+  // account can charge (inbox 642), naira first.
+  const { currencies: priceCurrencies } = usePriceCurrencies();
 
   const [original, setOriginal] = useState(null);
   const [form, setForm] = useState(null);
@@ -498,20 +502,24 @@ export const EditEventContent = ({ slug: slugFromPath }) => {
                          e.target.value.replace(/[^0-9]/g, ''))} />
               </label>}
 
-              {/* The currency the ticket prices are shown in. Prices are
-                  settled in naira either way; changing it changes how they are
-                  shown, not what anybody pays (inbox 591). */}
-              {rates && rates.length > 0 && <label className={styles.field}>
-                <span className={styles.label}>{tt('createEvent.currency', 'Currency')}</span>
+              {/* The currency the ticket prices are IN and charged in (inbox
+                  642). Changing it moves every price to the new currency at
+                  today's rate, on the server; tickets already bought keep the
+                  price they were bought at. Editable after creation (591). */}
+              {priceCurrencies.length > 1 && <label className={styles.field}>
+                <span className={styles.label}>{tt('createEvent.priceCurrency', 'Ticket prices in')}</span>
                 <select className={styles.input} value={form.currency}
                         onChange={e => set('currency', e.target.value)}>
-                  {!rates.some(c => c.code === form.currency) && <option value={form.currency}>{form.currency}</option>}
-                  {rates.map(c => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+                  {!priceCurrencies.some(c => c.code === form.currency) && <option value={form.currency}>{form.currency}</option>}
+                  {priceCurrencies.map(c => <option key={c.code} value={c.code}>{c.code} · {c.label}</option>)}
                 </select>
                 <span className={styles.hint}>
                   {original && form.currency !== original.currency
-                    ? tt('eventEdit.currencyChangeNote2', 'Ticket prices stay as they are, in naira, so nobody pays a different amount, and tickets already bought are not changed. The currency records which money the event is priced for.')
-                    : tt('createEvent.currencyNote', 'Prices are settled in naira. Another currency is shown to buyers as a guide, at the rate the platform holds.')}
+                    ? tt('eventEdit.currencyConvertNote', 'Saving moves every ticket price from {from} to {to} at today\'s rate, rounded up. Check the prices on the Tickets tab after. Tickets already bought keep their price.')
+                      .replace('{from}', original.currency || 'NGN').replace('{to}', form.currency)
+                    : isForeign(form.currency)
+                      ? tt('createEvent.currencyForeignNote', 'Buyers pay exactly these prices in {code}, by card. VENT COINS cannot pay for tickets priced in another currency.').replace('{code}', form.currency)
+                      : tt('createEvent.currencyNairaNote', 'Buyers pay in naira, by card or with VENT COINS. Selling to people abroad? Price the tickets in their currency instead.')}
                 </span>
               </label>}
 
@@ -536,6 +544,12 @@ export const EditEventContent = ({ slug: slugFromPath }) => {
                   </span>
                 </span>
               </label>
+
+              {/* Off the listing is an event's private: which venues may still
+                  show it (inbox 651). On the saved value. */}
+              {original && !original.is_listed && ref && token && (
+                <VenueShows kind="event" recordRef={ref} token={token} />
+              )}
 
               <label className={styles.checkRow}>
                 <input type="checkbox" checked={form.min_age >= 18}

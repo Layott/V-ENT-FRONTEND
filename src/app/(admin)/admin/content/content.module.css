@@ -84,3 +84,9 @@
   margin-top: 1.25rem;
   max-width: 44rem;
 }
+
+.reviewWords {
+  margin: 0.35rem 0;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}

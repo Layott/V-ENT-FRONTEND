@@ -1,6 +1,7 @@
 'use client';
 
 import { appLocale } from '@/lib/appLocale';
+import { formatPrice, isForeign } from '@/lib/eventMoney';
 import { formatDate as libFormatDate } from '@/lib/datetime';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
@@ -21,6 +22,7 @@ import UserChip from '@/components/user-chip/UserChip';
 import VendorOrders from '@/components/vendor-orders/VendorOrders';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import BackLink from '@/components/back-link/BackLink';
+import WaitingReviews from '@/components/reviews/WaitingReviews';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const STATUS_FILTERS = [{
   id: 'all'
@@ -324,6 +326,8 @@ const MyTickets = () => {
             </Link>
           </div>
 
+          <WaitingReviews />
+
           <div className={styles.controlsRow}>
             <div className={styles.filterRow}>
               {STATUS_FILTERS.map(f => <button key={f.id} className={`${styles.filterBtn} ${statusFilter === f.id ? styles.filterBtnActive : ''}`} aria-pressed={statusFilter === f.id} onClick={() => setStatusFilter(f.id)} type="button">
@@ -472,7 +476,11 @@ const MyTickets = () => {
                 <div className={styles.qrFact}>
                   <span className={styles.qrFactLabel}>{tt("ui.price.3e82", "Price")}</span>
                   <span className={styles.qrFactValue}>
-                    ₦{Number(activeTicket.price_ngn || activeTicket.price || 0).toLocaleString()}
+                    {/* In the currency it was bought in (inbox 642): a GBP ticket
+                        cost GBP, and its naira value is not what anybody paid. */}
+                    {isForeign(activeTicket.price_currency)
+                      ? formatPrice(activeTicket.price_local, activeTicket.price_currency, appLocale())
+                      : `₦${Number(activeTicket.price_ngn || activeTicket.price || 0).toLocaleString()}`}
                   </span>
                 </div>
               </div>

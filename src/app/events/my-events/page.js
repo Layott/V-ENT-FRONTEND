@@ -25,10 +25,9 @@ import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import DeleteControl from '@/components/delete-control/DeleteControl';
-import CancelControl from '@/components/cancel-control/CancelControl';
+import CancelControl, { refundText } from '@/components/cancel-control/CancelControl';
 import styles from './my-events.module.css';
 import { useT } from '@/i18n/LanguageProvider';
-import { plural } from '@/lib/plural';
 import BackLink from '@/components/back-link/BackLink';
 import RowMenu from '@/components/admin/RowMenu';
 const MyEventsPage = () => {
@@ -138,16 +137,14 @@ const MyEventsPage = () => {
                         <div className={styles.cardHead}>
                           <Link href={`/events/${ref}`} className={styles.name}>{row.name}</Link>
                           {!row.is_active && <span className={styles.badge}>{tt('event.cancelledTitle', 'Cancelled')}</span>}
-                          {cancelled[row.id] && <span className={styles.org}>
-                            {plural(tt, cancelled[row.id].refunded || 0,
-                              'cancelEvent.refundedOne', '{n} paid ticket refunded: {vc} VC back to wallets, card payments back to the card that paid.',
-                              'cancelEvent.refunded', '{n} paid tickets refunded: {vc} VC back to wallets, card payments back to the card that paid.')
-                              .replace('{vc}', String(cancelled[row.id].coins || 0))}
-                          </span>}
                           {(row.role === 'manager' || row.role === 'org') && <span className={styles.badge}>{tt('myEvents.youHelpRun', 'You help run this')}</span>}
                           {row.role === 'door' && <span className={styles.badge}>{tt('myEvents.youWorkTheDoor', 'You work the door')}</span>}
                           {row.organization && <span className={styles.org}>{row.organization}</span>}
                         </div>
+
+                        {cancelled[row.id] && <p className={styles.muted} role="status">
+                          {refundText(tt, cancelled[row.id])}
+                        </p>}
 
                         <div className={styles.meta}>
                           {when(row) && <span><LuCalendar /> {when(row)}</span>}

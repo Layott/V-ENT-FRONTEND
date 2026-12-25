@@ -54,9 +54,14 @@ function linter() {
 
 const RULES = new Set(['no-undef', 'react/jsx-no-undef']);
 
-export async function findUndefined(eslint, text, filePath = 'x.js') {
-  const [res] = await eslint.lintText(text, { filePath: path.join(ROOT, 'src', filePath) });
-  return res.messages.filter((m) => RULES.has(m.ruleId));
+/** The run's own path, self-test included: lint the files, keep what both rules
+ *  said. The self-test once went round this and passed while the run threw the
+ *  JSX rule away, so a component drawn and never imported read as 0 (inbox 721). */
+export async function scan(eslint, targets) {
+  const results = await eslint.lintFiles(targets);
+  return results.flatMap((r) => r.messages
+    .filter((m) => RULES.has(m.ruleId))
+    .map((m) => ({ file: r.filePath, line: m.line, message: m.message })));
 }
 
 function walk(dir, acc = []) {
@@ -83,8 +88,21 @@ async function selfTest() {
     ['a state value read and never declared', 'export default function P(){ return paying ? 1 : 0; }', 1],
   ];
   let failed = 0;
-  for (const [name, text, want] of cases) {
-    const got = (await findUndefined(eslint, text)).length;
+  const dir = fs.mkdtempSync(path.join(ROOT, 'src', 'zz-undefined-selftest-'));
+  const found = [];
+  try {
+    const written = cases.map(([, text], i) => {
+      const file = path.join(dir, `case${i}.js`);
+      fs.writeFileSync(file, text);
+      return file;
+    });
+    const all = await scan(eslint, written);
+    written.forEach((file) => found.push(all.filter((m) => path.resolve(m.file) === path.resolve(file)).length));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+  for (const [i, [name, , want]] of cases.entries()) {
+    const got = found[i];
     const ok = got === want;
     if (!ok) failed++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}: ${got} (want ${want})`);
@@ -98,14 +116,11 @@ async function main() {
   const files = walk(path.join(ROOT, 'src'));
   const reachable = reachableFrom(files);
   const targets = files.filter((f) => reachable.has(path.resolve(f)));
-  const results = await linter().lintFiles(targets);
-  let count = 0;
-  for (const r of results) {
-    for (const m of r.messages.filter((x) => x.ruleId === 'no-undef')) {
-      count++;
-      console.log(`${path.relative(ROOT, r.filePath).split(path.sep).join('/')}:${m.line}  ${m.message}`);
-    }
+  const found = await scan(linter(), targets);
+  for (const m of found) {
+    console.log(`${path.relative(ROOT, m.file).split(path.sep).join('/')}:${m.line}  ${m.message}`);
   }
+  const count = found.length;
   console.log(`${targets.length} reachable file(s) read, ${count} undefined name(s)`);
   process.exit(count ? 1 : 0);
 }

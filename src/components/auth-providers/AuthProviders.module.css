@@ -6,13 +6,7 @@
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  /* The form above carries 12px of its own padding, so its inputs and its Log
-     in button stop 12px short of the card. Matching that puts every control on
-     the page on one vertical line; without it the provider buttons were 24px
-     wider than the button they sit under, which reads as a mistake even when
-     nobody can say why. */
-  padding: 0 12px;
+  gap: 0.6rem;
 }
 
 /* One shape for every provider. Before this Google was a pill sized to its own
@@ -24,14 +18,14 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-  min-height: 46px;
-  padding: 0 0.9rem;
+  min-height: 52px;
+  padding: 0 1rem;
   border: none;
   border-radius: 10px;
   background-color: #303136;
   color: #ffffff;
   font-family: inherit;
-  font-size: 0.88rem;
+  font-size: 0.98rem;
   font-weight: 500;
   text-align: left;
   cursor: pointer;
@@ -54,8 +48,25 @@
   overflow: hidden;
 }
 
-/* Google's mark is drawn for a light ground. */
-.markLight { background-color: #ffffff; }
+/* Google is the one most people here press, so it is the light one. Its mark is
+   drawn for a light ground. */
+.first,
+.first:hover { background-color: #f1f1f3; color: #141316; }
+.first:hover { background-color: #dcdce0; }
+
+/* Which way this device came in last time. */
+.lastUsed {
+  flex: none;
+  padding: 0.2rem 0.55rem;
+  border-radius: 8px;
+  background-color: rgba(212, 175, 55, 0.18);
+  color: var(--v-ent-gold);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
+.first .label { color: #141316; }
+.first .lastUsed { background-color: #141316; color: #ffffff; }
 
 .markMuted { background-color: rgba(255, 255, 255, 0.09); }
 

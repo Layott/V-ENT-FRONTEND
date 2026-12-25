@@ -11,6 +11,7 @@ import { entryFeeVc, tournamentStatus } from '@/components/tournament-lib/tourna
 import styles from '@/app/tournaments/tournament.module.css';
 import { useT, useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
+import RatingLine from '@/components/reviews/RatingLine';
 import { slotsText } from '@/lib/slots';
 import { bannerStyle } from '@/lib/mediaUrl';
 import { prizeOf, prizeText } from '@/lib/prize';
@@ -66,6 +67,7 @@ const TournamentCard = ({
       <div className={styles.tCardBody}>
         {t?.game && <Tag on="card">{t.game}</Tag>}
         <h2 className={styles.tCardTitle}>{t?.name || tx("Untitled Tournament")}</h2>
+        <RatingLine rating={t?.rating} />
         <div className={styles.tCardMeta}>
           <div className={styles.metaRow}>
             <LuTrophy className={styles.metaIcon} />
