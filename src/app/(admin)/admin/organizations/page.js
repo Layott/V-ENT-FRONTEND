@@ -22,11 +22,12 @@ import AdminNav from '@/components/admin/AdminNav';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { useAdminAuth } from '@/components/admin/useAdminAuth';
 import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast';
+import { useOrgTypes } from '@/lib/orgTypes';
 import { useVerification } from '@/lib/platformModules';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatNumber } from '@/lib/datetime';
-import { useT } from '@/i18n/LanguageProvider';
+import { useT, useTx } from '@/i18n/LanguageProvider';
 import shared from '@/components/admin/admin.module.css';
 import { adminToken } from '@/lib/adminToken'
 import NamePicker from '@/components/name-picker/NamePicker';
@@ -35,8 +36,10 @@ import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const API = process.env.NEXT_PUBLIC_API_URL;
 
 function OrganizationsInner() {
+  const tx = useTx();
   const tt = useT();
   const verification = useVerification();
+  const orgTypes = useOrgTypes();
   const { admin, loading: authLoading, logout } = useAdminAuth();
   const toast = useAdminToast();
 
@@ -222,7 +225,7 @@ function OrganizationsInner() {
                             <LuChevronRight className={shared.rowChevron} aria-hidden="true" />
                           </Link>
                         </td>
-                        <td className={shared.hideMobile}>{org.type}</td>
+                        <td className={shared.hideMobile}>{tx(org.type_label)}</td>
                         <td className={shared.hideMobile}>{formatNumber(org.members)}</td>
                         <td className={shared.hideMobile}>{org.owner || '-'}</td>
                         <td>{formatNumber(org.balance_vc)} VC</td>
@@ -261,12 +264,7 @@ function OrganizationsInner() {
                  onChange={(e) => setNewName(e.target.value)} />
           <select className={shared.modalInput} value={newType}
                   onChange={(e) => setNewType(e.target.value)}>
-            <option value="team">{tt('adminOrgs.typeTeam', 'Team or club')}</option>
-            <option value="esports">{tt('adminOrgs.typeEsports', 'Esports organisation')}</option>
-            <option value="events">{tt('adminOrgs.typeEvents', 'Event organiser')}</option>
-            <option value="brand">{tt('adminOrgs.typeBrand', 'Brand or sponsor')}</option>
-            <option value="community">{tt('adminOrgs.typeCommunity', 'Community or fan group')}</option>
-            <option value="mixed">{tt('adminOrgs.typeMixed', 'A bit of everything')}</option>
+            {(orgTypes || []).map(o => <option key={o.value} value={o.value}>{tx(o.label)}</option>)}
           </select>
           <div className={shared.modalPicker}>
             <NamePicker kind="user" value={newOwner} onChange={setNewOwner} token={adminToken()} allowEmail

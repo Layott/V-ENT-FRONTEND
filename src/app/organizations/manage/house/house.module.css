@@ -1,0 +1,98 @@
+/* The house's branches and forms. The panel, rows and fields come from
+   manage-organization.module.css; surfaces and space, no strokes. */
+
+.branch {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  margin-top: 0.6rem;
+  min-width: 0;
+}
+
+.branchHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.branchName {
+  margin: 0;
+  color: var(--primary-bg);
+  font-size: var(--fs-p-size-desktop);
+  font-weight: var(--fw-semi-bold);
+  overflow-wrap: anywhere;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 0.9rem;
+  border-radius: 12px;
+  background-color: #2a2b30;
+  min-width: 0;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.tap {
+  min-height: 44px;
+}
+
+.start {
+  align-self: flex-start;
+}
+
+.choice {
+  min-height: 44px;
+  padding: 0 0.9rem;
+  border: 0;
+  border-radius: 8px;
+  background-color: #33343a;
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+  font-family: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.choiceOn {
+  background-color: rgba(76, 175, 80, 0.22);
+  color: var(--v-ent-success);
+  font-weight: var(--fw-semi-bold);
+}
+
+.choice:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.choice:focus-visible {
+  outline: 2px solid var(--primary-bg);
+  outline-offset: 2px;
+}
+
+.wrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.broken {
+  color: var(--v-ent-light-red);
+}
+
+.link {
+  color: var(--primary-bg);
+  text-decoration: underline;
+}
+
+.error {
+  margin: 0;
+  color: var(--v-ent-light-red);
+  font-size: var(--fs-p-size-mobile);
+}

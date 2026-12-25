@@ -101,6 +101,7 @@ export default function OnAirPicker({ tournamentRef, sessionId, token, setting, 
                       className={station === s.slug ? styles.chipOn : styles.chip}
                       onClick={() => put({ station: s.slug }, { station: s.slug, matchId: null })}>
                 {s.name}{s.streamed ? ` · ${tt('stations.streamed', 'On stream')}` : ''}
+                {s.working === false ? ` · ${tt('stations.outOfOrder', 'Out of order')}` : ''}
               </button>
             ))}
           </div>

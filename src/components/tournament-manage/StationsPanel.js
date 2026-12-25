@@ -14,6 +14,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useUnsaved } from '@/components/overlays/leaveGuard';
+import GameHouses from '@/components/venue-shows/GameHouses';
 import StationVenues from '@/components/venue-shows/StationVenues';
 import base from './staff-panel.module.css';
 import styles from './stations-panel.module.css';
@@ -93,8 +94,8 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
         method: 'POST',
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          name: form.name.trim(),
-          consoles: form.consoles,
+          // A house's station keeps the house's name and consoles, which may have changed since this opened.
+          ...(was?.from_house ? {} : { name: form.name.trim(), consoles: form.consoles }),
           streamed: form.streamed,
           note: form.note.trim(),
           moderators: form.moderators.split(/[\s,]+/).map(s => s.replace(/^@/, '')).filter(Boolean),
@@ -154,7 +155,8 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
       <div className={base.addRow}>
         <label className={styles.field}>
           <span className={styles.fieldLabel}>{tt('stations.name', 'Name')}</span>
-          <input className={styles.input} value={form.name} maxLength={40}
+          <input className={styles.input} value={was?.from_house ? was.name : form.name} maxLength={40}
+                 disabled={!!was?.from_house}
                  placeholder={tt('stations.namePlaceholder', 'Station 1')}
                  onChange={e => setForm({ ...form, name: e.target.value })} />
         </label>
@@ -173,14 +175,18 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
         <span className={styles.fieldLabel}>{tt('stations.consoles', 'Consoles')}</span>
         <div className={base.chips}>
           {[1, 2].map(n => (
-            <button key={n} type="button" aria-pressed={form.consoles === n}
-                    className={`${base.chip} ${form.consoles === n ? base.chipOn : ''}`}
+            <button key={n} type="button" aria-pressed={(was?.from_house ? was.consoles : form.consoles) === n}
+                    disabled={!!was?.from_house}
+                    className={`${base.chip} ${(was?.from_house ? was.consoles : form.consoles) === n ? base.chipOn : ''}`}
                     onClick={() => setForm({ ...form, consoles: n })}>
               {consolesWord(n)}
             </button>
           ))}
         </div>
       </div>
+      {was?.from_house && <p className={base.muted}>
+          {tt('stations.houseKeeps', '{house} keeps the name and the consoles of this station.').replace('{house}', () => was.from_house)}
+        </p>}
       <label className={styles.check}>
         <input type="checkbox" checked={form.streamed}
                onChange={e => setForm({ ...form, streamed: e.target.checked })} />
@@ -194,7 +200,7 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
       </label>
       {problem && <p className={base.error} role="alert">{problem}</p>}
       <div className={styles.actions}>
-        <button type="button" className={base.primary} disabled={busy || !form.name.trim()} onClick={save}>
+        <button type="button" className={base.primary} disabled={busy || !(was?.from_house || form.name.trim())} onClick={save}>
           {busy ? tt('stations.saving', 'Saving...') : tt('stations.save', 'Save station')}
         </button>
         <button type="button" className={base.ghost} disabled={busy} onClick={() => setEditing(null)}>
@@ -238,6 +244,8 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
               <div className={base.rowHead}>
                 <div className={base.rowMain}>
                   <span className={base.rowName}>{row.name}</span>
+                  {row.working === false && <span className={styles.broken}>{tt('stations.outOfOrder', 'Out of order')}</span>}
+                  {row.from_house && <span className={base.rowMeta}>{tt('stations.fromHouse', 'Kept by {house}').replace('{house}', () => row.from_house)}</span>}
                   <span className={base.rowMeta}>
                     {consolesWord(row.consoles)}
                     {row.streamed ? ` · ${tt('stations.streamed', 'On stream')}` : ''}
@@ -281,13 +289,21 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
 
       {problem && editing === null && <p className={base.error} role="alert">{problem}</p>}
 
-      {mayEdit && (editing === 'new' ? formBox : editing === null && (
-        <button type="button" className={base.primary} onClick={() => open(null)}>
-          {tt('stations.add', 'Add a station')}
-        </button>
-      ))}
+      {mayEdit && editing === 'new' && formBox}
+      {editing === null && <div className={styles.actions}>
+          {mayEdit && <button type="button" className={base.primary} onClick={() => open(null)}>
+              {tt('stations.add', 'Add a station')}
+            </button>}
+          {/* Every open match and its station in one list: the same screen a
+              game house works from. */}
+          {canRecord && rows.length > 0 && <Link className={base.ghost} href={`/tournaments/${tournamentSlug}/floor`}>
+              {tt('stations.openFloor', 'Put matches on stations')}
+            </Link>}
+        </div>}
 
-      {/* Draws nothing for somebody who does not manage the tournament. */}
+      {/* Both draw nothing for somebody who does not manage the tournament. */}
+      {mayEdit && canManage && <GameHouses tournamentRef={tournamentRef} token={token}
+        version={rows.map(r => r.slug).join(',')} onChanged={() => load({ quiet: true })} />}
       {mayEdit && canManage && <StationVenues tournamentRef={tournamentRef} token={token} />}
     </section>
   );

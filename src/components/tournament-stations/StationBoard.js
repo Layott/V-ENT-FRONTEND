@@ -239,6 +239,10 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
                 {board.streamed ? ` · ${tt('stations.streamed', 'On stream')}` : ''}
                 {board.moderators?.length ? ` · ${board.moderators.map(m => '@' + m.username).join(', ')}` : ''}
               </p>
+              {board.from_house && <p className={styles.facts}>
+                  {tt('stations.fromHouse', 'Kept by {house}').replace('{house}', () => board.from_house)}
+                </p>}
+              {board.working === false && <p className={styles.broken}>{tt('stations.outOfOrder', 'Out of order')}</p>}
               {board.note && <p className={styles.note}>{board.note}</p>}
             </div>
 

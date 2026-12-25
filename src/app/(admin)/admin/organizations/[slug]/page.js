@@ -26,7 +26,7 @@ import { useAdminAuth } from '@/components/admin/useAdminAuth';
 import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatDateTime, formatNumber } from '@/lib/datetime';
-import { useT } from '@/i18n/LanguageProvider';
+import { useT, useTx } from '@/i18n/LanguageProvider';
 import { statementLine } from '@/lib/statementLine';
 import { useGameNames } from '@/lib/partyGames/useGameWords';
 import Avatar from '@/components/avatar/Avatar';
@@ -45,6 +45,7 @@ function token() {
 }
 
 function OrgDetailInner() {
+  const tx = useTx();
   const tt = useT();
   const verification = useVerification();
   const params = useParams();
@@ -280,7 +281,7 @@ function OrgDetailInner() {
                 </div>
                 <div className={shared.card}>
                   <p className={shared.metricLabel}>{tt('adminOrg.type', 'Type')}</p>
-                  <p className={styles.typeValue}>{org.type}</p>
+                  <p className={styles.typeValue}>{tx(org.type_label)}</p>
                 </div>
               </div>
 

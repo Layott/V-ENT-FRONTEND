@@ -176,6 +176,15 @@ export const GUIDES = {
     ],
     note: 'A scheduled reminder is measured from the tournament, so moving the date moves the reminder with it.',
   },
+  '/tournaments/:slug/floor': {
+    title: 'Setting stations',
+    what: 'Which station each open match is played on, in one list. For the people running the tournament and the game house it is played at.',
+    does: [
+      'Pick a station for a match, or take it off one',
+      'Show only the matches without a station',
+    ],
+    note: 'If a station or a player is already in another match at that time, you are asked before it is kept. A station marked out of order takes no new match.',
+  },
   '/tournaments/create-tournament': {
     title: 'Creating a tournament',
     what: 'Five steps from an idea to something people can enter.',

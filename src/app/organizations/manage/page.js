@@ -1,5 +1,6 @@
 'use client';
 
+import { useOrgTypes } from '@/lib/orgTypes';
 import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import ErrorState from '@/components/error-state/ErrorState';
@@ -25,6 +26,8 @@ import { appLocale } from '@/lib/appLocale';
 import SharedWallet from '@/components/shared-wallet/SharedWallet';
 import DiscordServerPanel from '@/components/discord/DiscordServerPanel';
 import OrgMembershipsPanel from '@/components/memberships/OrgMembershipsPanel';
+import OrgHostsPanel from './OrgHostsPanel';
+import OrgHousePanel from './house/OrgHousePanel';
 import OrgRunsPanel from './OrgRunsPanel';
 import UserChip from '@/components/user-chip/UserChip';
 import Avatar from '@/components/avatar/Avatar';
@@ -50,6 +53,13 @@ const TABS = [{
   id: 'tournaments',
   label: 'Tournaments',
   area: 'tournaments'
+}, {
+  // What is played at a game house, and where its people set the stations
+  // (inbox 753). Only an organisation that is one has it.
+  id: 'stations',
+  label: 'Played here',
+  area: 'tournaments',
+  needs: 'hosting'
 }, {
   id: 'events',
   label: 'Events',
@@ -91,7 +101,8 @@ const SCOPES = ['teams', 'events', 'tournaments', 'clubs', 'finance'];
 // organisation does it at all (the profile's rule: `mixed`, the default,
 // turns everything on). The strip and the address fallback both ask this.
 const tabOffered = (tab, me, org) => !tab?.area
-  || ((me?.areas || []).includes(tab.area) && org?.capabilities?.[tab.area] !== false);
+  || ((me?.areas || []).includes(tab.area) && org?.capabilities?.[tab.area] !== false
+    && (!tab.needs || org?.capabilities?.[tab.needs] === true));
 const ROLES = ['member', 'manager', 'admin'];
 const formatDate = iso => {
   if (!iso) return '-';
@@ -111,6 +122,7 @@ const ManageOrgContent = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const orgTypes = useOrgTypes();
   const verification = useVerification();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -245,7 +257,8 @@ const ManageOrgContent = ({
         location: o.location || '',
         region: o.region || '',
         contact_email: o.contact_email || '',
-        mission: o.mission || ''
+        mission: o.mission || '',
+        org_type: o.org_type || ''
       });
     } catch (err) {
       setError(apiMessage(tt, err, 'api.somethingWentWrong', 'Something went wrong. Try again in a moment.'));
@@ -1053,6 +1066,19 @@ const ManageOrgContent = ({
                                    onChange={e => setProfileDraft(d => ({ ...d, [key]: e.target.value }))} />
                           </label>)}
                       </div>
+                      {orgTypes && <label className={styles.formField}>
+                        <span className={styles.formLabel}>{tt('org.whatItIs', 'What it is')}</span>
+                        <select className={styles.formInput} value={profileDraft?.org_type || ''}
+                                onChange={e => setProfileDraft(d => ({ ...d, org_type: e.target.value }))}>
+                          {orgTypes.map(o => <option key={o.value} value={o.value}>{tx(o.label)}</option>)}
+                        </select>
+                        {org?.org_type === 'game_house' && profileDraft?.org_type !== 'game_house' && <span className={styles.bioText}>
+                            {tt('org.stopsHosting', 'It stops being a game house: tournaments played here are let go, and your people can no longer set their stations.')}
+                          </span>}
+                        {org?.org_type !== 'game_house' && profileDraft?.org_type === 'game_house' && <span className={styles.bioText}>
+                            {tt('org.startsHosting', 'Organisers can then say a tournament is played at your place, and your people set which station each match is on.')}
+                          </span>}
+                      </label>}
                       <label className={styles.formField}>
                         <span className={styles.formLabel}>{tt("ui.bio.8e42", "Bio")}</span>
                         <textarea className={styles.formTextarea} rows={3} maxLength={280}
@@ -1118,6 +1144,13 @@ const ManageOrgContent = ({
                 </section>
               </div>}
 
+            {activeTab === 'stations' && showsTab('stations') && <div className={styles.teamsWrap}>
+                <OrgHostsPanel orgRef={org?.slug || orgId}
+                  orgName={org?.name || org?.org_name}
+                  token={session?.user?.sessionToken} />
+                <OrgHousePanel orgRef={org?.slug || orgId}
+                  token={session?.user?.sessionToken} />
+              </div>}
             {(activeTab === 'tournaments' || activeTab === 'events') && showsTab(activeTab) && <div className={styles.teamsWrap}>
                 <OrgRunsPanel key={activeTab} kind={activeTab}
                   orgRef={org?.slug || orgId}

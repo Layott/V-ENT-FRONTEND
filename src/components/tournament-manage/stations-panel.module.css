@@ -60,6 +60,11 @@
   accent-color: var(--v-ent-grn, #4caf50);
 }
 
+.broken {
+  font-size: 0.88rem;
+  color: var(--v-ent-light-red);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;

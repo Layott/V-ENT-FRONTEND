@@ -17,6 +17,7 @@ import styles from './create-organization.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { ORG_REGIONS } from '@/constants/countries';
+import { useOrgTypes } from '@/lib/orgTypes';
 import BackLink from '@/components/back-link/BackLink';
 const STEPS = [{
   id: 1,
@@ -56,6 +57,7 @@ const emptyForm = () => ({
   bio: '',
   region: '',
   focus: '',
+  org_type: 'mixed',
   contact_email: '',
   location: '',
   social_links: [{
@@ -75,6 +77,7 @@ const CreateOrganizationContent = () => {
   const [errorMsg, setErrorMsg] = useState(null);
   const [toast, setToast] = useState('');
   const [formData, setFormData] = useState(emptyForm());
+  const orgTypes = useOrgTypes();
   const [logoPreview, setLogoPreview] = useState(null);
   const [bannerPreview, setBannerPreview] = useState(null);
   // The File, kept beside the preview. An object URL is something a browser can
@@ -363,6 +366,18 @@ const CreateOrganizationContent = () => {
                   </div>
                 </div>
 
+                {orgTypes && <div className={styles.field}>
+                    <label className={styles.fieldLabel}>{tt('org.whatItIs', 'What it is')}</label>
+                    <div className={styles.chipRow}>
+                      {orgTypes.map(o => <button key={o.value} type="button" aria-pressed={formData.org_type === o.value} className={`${styles.chip} ${formData.org_type === o.value ? styles.chipActive : ''}`} onClick={() => update('org_type', o.value)}>
+                          {tx(o.label)}
+                        </button>)}
+                    </div>
+                    {formData.org_type === 'game_house' && <p className={styles.chipNote}>
+                        {tt('org.startsHosting', 'Organisers can then say a tournament is played at your place, and your people set which station each match is on.')}
+                      </p>}
+                  </div>}
+
                 <div className={styles.field}>
                   <label className={styles.fieldLabel}>{tt("ui.focus.fe7f", "Focus")}</label>
                   <div className={styles.chipRow}>
@@ -429,6 +444,10 @@ const CreateOrganizationContent = () => {
                     <span className={styles.reviewLabel}>{tt("ui.region.0f21", "Region")}</span>
                     <span className={styles.reviewValue}>{formData.region || '-'}</span>
                   </div>
+                  {orgTypes && <div className={styles.reviewRow}>
+                      <span className={styles.reviewLabel}>{tt('org.whatItIs', 'What it is')}</span>
+                      <span className={styles.reviewValue}>{tx(orgTypes.find(o => o.value === formData.org_type)?.label || '')}</span>
+                    </div>}
                   <div className={styles.reviewRow}>
                     <span className={styles.reviewLabel}>{tt("ui.focus.fe7f", "Focus")}</span>
                     <span className={styles.reviewValue} style={{

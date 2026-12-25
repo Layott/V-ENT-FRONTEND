@@ -4,6 +4,19 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.9.0 - 2026-12-25
+
+### Changed
+- The withdraw page offers a bank transfer only: V-ENT does not pay out in cryptocurrency for now, as the terms say.
+
+### Added
+- Game houses: an organisation says it is one, an organiser says a tournament is played there, and the house's people set which station each match is on from "Played here" on their organisation.
+- One list of a tournament's open matches and their stations, `/tournaments/<name>/floor`, for the organiser, helpers who enter results, and the game house.
+- What an organisation is (team, organiser, game house and the rest) is chosen when it is made and changed on its profile.
+- A game house is asked before a tournament is played there, and accepts or declines on "Played here".
+- A game house lists its branches and stations on V-ENT, or connects its own system to keep the list and set stations.
+- Once a house accepts, the organiser picks its stations with one press. A station marked out of order takes no new match.
+
 ## v1.8.0 - 2026-12-25
 
 ### Changed

@@ -75,6 +75,14 @@ export function usePlatformFlags() {
   return useContext(ModulesContext);
 }
 
+/** Whether a payout can be asked for in USDT. The server decides
+ *  (`vent_auth/payouts.py`); false until it says yes, so it is never offered
+ *  and then taken away. */
+export function useUsdtPayouts() {
+  const flags = useContext(ModulesContext);
+  return Boolean(flags?.usdt_payouts_enabled);
+}
+
 /** Whether V-ENT verifies people and organisations at the moment.
  *
  *  The server decides (`vent_auth/kyc.py`, `VERIFICATION_ENABLED`) and this is

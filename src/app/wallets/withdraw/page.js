@@ -14,6 +14,7 @@ import Sidebar from '@/components/sidebar/Sidebar';
 import { formatNumber, ngnFromVc, NIGERIAN_BANKS } from '@/components/wallet/walletHelpers';
 import PinPrompt from '@/components/wallet/PinPrompt';
 import UsdtDestination from '@/components/wallet/UsdtDestination';
+import { useUsdtPayouts } from '@/lib/platformModules';
 import styles from '../wallets.module.css';
 import segment from './withdraw.module.css';
 import { useT } from '@/i18n/LanguageProvider';
@@ -71,6 +72,7 @@ const WithdrawPage = () => {
   // the balance, the approval and the return on a denial are identical either
   // way, and only where it goes differs.
   const [rail, setRail] = useState('bank');
+  const usdtOffered = useUsdtPayouts();
   const [usdtAddress, setUsdtAddress] = useState(null);
   const [usdtOpen, setUsdtOpen] = useState(null);
   const [tab, setTab] = useState('saved');
@@ -366,7 +368,9 @@ const WithdrawPage = () => {
           <div className={styles.pageHeader}>
             <div className={styles.pageHeaderLeft}>
               <h1 className={styles.pageTitle}>{tt('wallet.withdrawTitle', 'Withdraw')}</h1>
-              <p className={styles.pageSubtitle}>{tt('wallet.withdrawSubtitle', 'Turn VENT COINS into naira in your bank, or USDT in your own crypto wallet.')}</p>
+              <p className={styles.pageSubtitle}>{usdtOffered
+                ? tt('wallet.withdrawSubtitle', 'Turn VENT COINS into naira in your bank, or USDT in your own crypto wallet.')
+                : tt('wallet.withdrawSubtitleBank', 'Turn VENT COINS into naira in your bank.')}</p>
             </div>
           </div>
 
@@ -421,9 +425,9 @@ const WithdrawPage = () => {
                     </div>
                   </div>}
 
-                {/* Where it goes. Filled chips, the same shape as the bank
+                {/* Where it goes, when there is a choice. Filled chips, the same shape as the bank
                     tabs below, because they are the same kind of choice. */}
-                <div className={styles.modalTabs}>
+                {usdtOffered && <div className={styles.modalTabs}>
                   <button type="button" className={`${segment.segment} ${rail === 'bank' ? segment.segmentOn : ''}`}
                           aria-pressed={rail === 'bank'}
                           onClick={() => { setRail('bank'); setError(''); }}>
@@ -434,7 +438,7 @@ const WithdrawPage = () => {
                           onClick={() => { setRail('usdt'); setError(''); }}>
                     {tt('wallet.railUsdt', 'USDT, to a crypto wallet')}
                   </button>
-                </div>
+                </div>}
 
                 {rail === 'usdt' && <UsdtDestination
                   styles={styles}
