@@ -62,7 +62,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
 import LegacyIdRoute from '@/components/legacy-id-route/LegacyIdRoute';
 import { formatDateTime } from '@/lib/datetime';
-import { entryStatusLabel } from '@/lib/labels';
+import { ENTRY_ENDED, entryStatusLabel } from '@/lib/labels';
 import UserPicker from '@/components/user-picker/UserPicker';
 import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
@@ -1426,7 +1426,7 @@ const ParticipantsPanel = ({
       </div>;
   }
   return <div>
-      <h2 className={styles.panelTitle}>{tt("ui.participants.1fd9", "Participants (")}{participants.length})</h2>
+      <h2 className={styles.panelTitle}>{tt("ui.participants.1fd9", "Participants (")}{participants.filter((p) => !ENTRY_ENDED.includes(p.status)).length})</h2>
       {/* The list says who is waiting, so it opens the place that lets them in. */}
       {onDecide && participants.some((p) => p.status === 'pending') && (
         <button type="button" className={`${styles.btn} ${styles.decideBtn} grnBTN`} onClick={onDecide}>
@@ -1445,7 +1445,7 @@ const ParticipantsPanel = ({
             <span className={styles.seedCell}>#{i + 1}</span>
             <span className={styles.partTeamName}>{p.participant?.name || '-'}</span>
             <span className={styles.partCaptain}>{p.type}</span>
-            <span className={`${styles.partStatusBadge} ${styles[`partStatus_${p.status}`] || ''}`}>{entryStatusLabel(tt, p.status)}</span>
+            <span className={`${styles.partStatusBadge} ${styles[`partStatus_${p.status}`] || ''}`}>{entryStatusLabel(tt, p.status_said || p.status)}</span>
             <span className={styles.partCaptain}>{p.entry_fee_paid ? 'Paid' : tx("Not paid")}</span>
           </div>)}
       </div>

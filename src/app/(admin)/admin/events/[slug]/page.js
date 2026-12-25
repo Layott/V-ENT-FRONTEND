@@ -37,6 +37,7 @@ import PagerArrow from '@/components/pager-arrow/PagerArrow';
 import { formatNgn } from '@/lib/currency';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 import RowMenu from '@/components/admin/RowMenu';
+import { formatPrice, isForeign } from '@/lib/eventMoney';
 
 const TABS = ['overview', 'tickets', 'sent'];
 const PAGE_SIZE = 25;
@@ -464,7 +465,9 @@ const Overview = ({ tt, numbers, detail }) => (
               {detail.tiers.map(t => <tr key={t.id}>
                 <td>{t.name}</td>
                 {/* Naira, said so: a bare 2000.00 sat beside a revenue tile in VC (audit 557). */}
-                <td>{Number(t.price_ngn) === 0 ? tt('tickets.free', 'Free') : formatNgn(t.price_ngn)}</td>
+                {/* In the event's own currency (inbox 642); naira says so with its sign. */}
+                <td>{Number(t.price_local ?? t.price_ngn) === 0 ? tt('tickets.free', 'Free')
+                  : isForeign(t.currency) ? formatPrice(t.price_local, t.currency, appLocale()) : formatNgn(t.price_ngn)}</td>
                 <td>{t.sold}</td>
                 <td>{t.remaining === null ? tt('admin.unlimited', 'No limit') : t.remaining}</td>
               </tr>)}

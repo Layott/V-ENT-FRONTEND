@@ -2,6 +2,7 @@
 
 import { withLocalDatesAsISO, formatNumber } from '@/lib/datetime';
 import { usePrice } from '@/lib/money';
+import { eventCurrency, formatPrice, isForeign, tierIsFree } from '@/lib/eventMoney';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import ErrorState from '@/components/error-state/ErrorState';
@@ -158,6 +159,13 @@ const normaliseTier = t => {
     // then the standard price. The checkout quotes the same function.
     price: Number(t.price_now_vc ?? t.price_vc ?? t.price ?? 0),
     list_price: Number(t.price_vc ?? t.price ?? 0),
+    // In the currency the event is priced in (inbox 642): what a buyer of a
+    // GBP event pays, exactly. For a naira event it is the naira price.
+    currency: t.currency || 'NGN',
+    price_local: Number(t.price_now_local ?? t.price_local ?? 0),
+    is_free: tierIsFree(t),
+    group_price_local: t.group_price == null ? null : Number(t.group_price),
+    early_bird_price_local: t.early_bird_price == null ? null : Number(t.early_bird_price),
     early_bird_ended: !!t.early_bird_ended,
     // VENT COINS
     price_ngn: Number(t.price_ngn ?? 0),
@@ -824,6 +832,51 @@ export const ViewEventContent = ({
     return String(event.organizer.user_id ?? event.organizer.id ?? '') === String(me.id ?? '') || event.organizer.username && event.organizer.username === me.username;
   }, [session?.user, event?.organizer]);
 
+  // What the server says this viewer may do here (inbox 692, 11 December 2026,
+  // the event twin of 685): a named manager, the organisation's events people
+  // and door staff never matched the creator check above, so the page offered
+  // them no way in but a pasted link. Asked once signed in; nothing is decided
+  // while the session is loading or for a stranger.
+  const [eventAccess, setEventAccess] = useState(null);
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated' || !id) { setEventAccess(null); return undefined; }
+    let gone = false;
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/event/${id}/access/`, { headers: authHeaders() })
+      .then(r => r.json())
+      .then(body => { if (!gone) setEventAccess(body?.status === 'success' ? body.data : null); })
+      .catch(() => { if (!gone) setEventAccess(null); });
+    return () => { gone = true; };
+  }, [sessionStatus, id, authHeaders]);
+  // Runs the event: the creator, a named manager, the organisation's events
+  // people, or an admin through the override. Every organiser control on this
+  // page asks this, because the API behind each one asks may_run_event.
+  const mayRun = isOrganizer || eventAccess?.may_run === true;
+  // A helper's part, named the way My events names it. Door staff check
+  // tickets in and nothing else, so they get the door and the scanner only.
+  const helperRole = !isOrganizer && mayRun && (eventAccess?.role === 'manager' || eventAccess?.role === 'org');
+  const doorOnly = !mayRun && eventAccess?.may_work_the_door === true;
+  // Three separate places to go, so they are three rows rather than three
+  // inline links running into each other on one line, which is what they were.
+  // One list for the organiser and for everybody who runs the event with them.
+  const ownerLinkList = <div className={styles.ownerLinks}>
+      {/* Editing your own event. The endpoint existed with nothing calling it,
+          so the only route to a mistyped venue was to create the event again. */}
+      <Link href={`/events/${id}/edit`} className={styles.ownerLink}>
+        <span>{tt("manage.editThisEventPlain", "Edit this event")}</span>
+        <span className={styles.ownerArrow} aria-hidden="true">→</span>
+      </Link>
+      <Link href={`/events/${id}/attendees`} className={styles.ownerLink}>
+        <span>{tt("manage.doorListPlain", "Door list and check-in")}</span>
+        <span className={styles.ownerArrow} aria-hidden="true">→</span>
+      </Link>
+      {/* The commercial side: influencer links, promo codes, and who else may
+          help run this. */}
+      <Link href={`/events/${id}/manage`} className={styles.ownerLink}>
+        <span>{tt("manage.runThisEventPlain", "Influencers, promos and team")}</span>
+        <span className={styles.ownerArrow} aria-hidden="true">→</span>
+      </Link>
+    </div>;
+
   // The span this event runs over, as real dates rather than a count.
   const eventSpan = useMemo(() => {
     const from = event?.start_date ? new Date(event.start_date) : null;
@@ -1418,35 +1471,36 @@ export const ViewEventContent = ({
                     text={tt('share.eventText', 'Tickets and details for {name} on V-ENT.')
                       .replace('{name}', event.name || '')}
                     label={tt('share.event', 'Share this event')}
-                    shorten={isOrganizer ? shortenTicketLink : null}
+                    shorten={mayRun ? shortenTicketLink : null}
                     onShare={() => track(id, 'share')}
                     embed={event?.slug ? { kind: 'event', slug: event.slug } : null}
                   />
 
-                  <p className={styles.sideLabel}>{tt("ui.organizer.debd", "Organizer")}</p>
+                  {/* A helper's own way in sits above the organiser's name, under
+                      a label saying what they are here: below "Organizer" it
+                      read as the organiser's links. */}
+                  {!isOrganizer && mayRun && <>
+                      {helperRole && <p className={styles.sideLabel}>{tt('myEvents.youHelpRun', 'You help run this')}</p>}
+                      {ownerLinkList}
+                    </>}
+                  {/* Somebody put on the door for the day: the door list and
+                      the scanner, the two things the API lets them reach. */}
+                  {doorOnly && <>
+                      <p className={styles.sideLabel}>{tt('myEvents.youWorkTheDoor', 'You work the door')}</p>
+                      <div className={styles.ownerLinks}>
+                        <Link href={`/events/${id}/attendees`} className={styles.ownerLink}>
+                          <span>{tt("manage.doorListPlain", "Door list and check-in")}</span>
+                          <span className={styles.ownerArrow} aria-hidden="true">→</span>
+                        </Link>
+                        <Link href={`/events/scan?event=${id}`} className={styles.ownerLink}>
+                          <span>{tt('myEvents.scanner', 'Open the scanner')}</span>
+                          <span className={styles.ownerArrow} aria-hidden="true">→</span>
+                        </Link>
+                      </div>
+                    </>}
 
-                  {/* Three separate places to go, so they are three rows rather
-                      than three inline links running into each other on one
-                      line, which is what they were. */}
-                  {isOrganizer && <div className={styles.ownerLinks}>
-                      {/* Editing your own event. The endpoint existed with
-                          nothing calling it, so the only route to a mistyped
-                          venue was to create the event again. */}
-                      <Link href={`/events/${id}/edit`} className={styles.ownerLink}>
-                        <span>{tt("manage.editThisEventPlain", "Edit this event")}</span>
-                        <span className={styles.ownerArrow} aria-hidden="true">→</span>
-                      </Link>
-                      <Link href={`/events/${id}/attendees`} className={styles.ownerLink}>
-                        <span>{tt("manage.doorListPlain", "Door list and check-in")}</span>
-                        <span className={styles.ownerArrow} aria-hidden="true">→</span>
-                      </Link>
-                      {/* The commercial side: influencer links, promo codes,
-                          and who else may help run this. */}
-                      <Link href={`/events/${id}/manage`} className={styles.ownerLink}>
-                        <span>{tt("manage.runThisEventPlain", "Influencers, promos and team")}</span>
-                        <span className={styles.ownerArrow} aria-hidden="true">→</span>
-                      </Link>
-                    </div>}
+                  <p className={styles.sideLabel}>{tt("ui.organizer.debd", "Organizer")}</p>
+                  {isOrganizer && ownerLinkList}
 
                   {/* The organiser's own face and their founder badge, from
                       UserChip, which is the one place a name is written.
@@ -1576,6 +1630,8 @@ export const ViewEventContent = ({
                     <p className={styles.body}>
                       {countdown?.ended
                   ? tx("This event has ended, so tickets are no longer on sale.")
+                  : isForeign(eventCurrency(event))
+                    ? tt('eventMoney.pickForeign', 'Pick your tier. You pay by card, in {code}.').replace('{code}', eventCurrency(event))
                   : session?.user?.sessionToken
                     ? tx("Pick your tier. Payment is deducted from your V-ENT wallet.")
                     /* Somebody signed out has no wallet, so promising one is a
@@ -1583,7 +1639,7 @@ export const ViewEventContent = ({
                     : tx("Pick your tier. No account needed.")}
                     </p>
                   </div>
-                  {walletBalance !== null && <div className={styles.walletPill}>
+                  {walletBalance !== null && !isForeign(eventCurrency(event)) && <div className={styles.walletPill}>
                       {tt("ui.wallet.9ab9", "Wallet:")} <strong>{walletBalance.toLocaleString()} VC</strong>
                     </div>}
                 </div>
@@ -1627,10 +1683,13 @@ export const ViewEventContent = ({
                     it would have gained never comes back, and the sale does not
                     happen either. Signing in is offered inside the form,
                     after it, for somebody who has a wallet. */}
-                {!session?.user?.sessionToken && guestTier && <div id="guest-checkout">
+                {guestTier && (!session?.user?.sessionToken || isForeign(eventCurrency(event))) && <div id="guest-checkout">
                   <GuestCheckout
                     eventRef={id}
                     tier={guestTier}
+                    currency={eventCurrency(event)}
+                    token={session?.user?.sessionToken || ''}
+                    defaultEmail={session?.user?.email || ''}
                     code={unlockCode}
                     onDone={() => setTierRefresh(n => n + 1)}
                     onClose={() => setGuestTier(null)}
@@ -1675,7 +1734,10 @@ export const ViewEventContent = ({
                       <p className={styles.tierDay}>{ticketWhen(t)}</p>
                       {/* Free is called Free (Apple review S24): "0 VC / ticket"
                           asked the reader to work out that nothing is owed. */}
-                      {Number(t.price) === 0 ? <p className={styles.tierPrice}>{tt('tickets.free', 'Free')}</p> : <p className={styles.tierPrice}>
+                      {t.is_free ? <p className={styles.tierPrice}>{tt('tickets.free', 'Free')}</p> : isForeign(t.currency) ? <p className={styles.tierPrice}>
+                        {formatPrice(t.price_local, t.currency, language)}
+                        <span className={styles.tierUnit}>{tt("ui.ticket.de25", "/ ticket")}</span>
+                      </p> : <p className={styles.tierPrice}>
                         {formatNumber(t.price)} VC
                         <span className={styles.tierUnit}>{tt("ui.ticket.de25", "/ ticket")}</span>
                         {/* What that is worth in the reader's own money. Shown as
@@ -1703,15 +1765,23 @@ export const ViewEventContent = ({
                           sold-out type read "9 left at this price" (18
                           September 2026). */}
                       {t.available > 0 && t.group_min > 0 && t.group_price != null && <p className={styles.tierOffer}>
-                          {tt('tier.groupOffer', '{n} or more: {price} VC each')
-                            .replace('{n}', t.group_min)
-                            .replace('{price}', formatNumber(t.group_price))}
+                          {isForeign(t.currency)
+                            ? tt('tier.groupOfferMoney', '{n} or more: {price} each')
+                              .replace('{n}', t.group_min)
+                              .replace('{price}', formatPrice(t.group_price_local, t.currency, language))
+                            : tt('tier.groupOffer', '{n} or more: {price} VC each')
+                              .replace('{n}', t.group_min)
+                              .replace('{price}', formatNumber(t.group_price))}
                         </p>}
                       {t.available > 0 && t.early_bird_quantity > 0 && t.early_bird_price != null
                         && t.sold < t.early_bird_quantity && <p className={styles.tierOffer}>
-                          {tt('tier.earlyBird', '{n} left at this price, then {price} VC')
-                            .replace('{n}', Math.max(0, t.early_bird_quantity - t.sold))
-                            .replace('{price}', formatNumber(t.early_bird_price))}
+                          {isForeign(t.currency)
+                            ? tt('tier.earlyBirdMoney', '{n} left at this price, then {price}')
+                              .replace('{n}', Math.max(0, t.early_bird_quantity - t.sold))
+                              .replace('{price}', formatPrice(t.early_bird_price_local, t.currency, language))
+                            : tt('tier.earlyBird', '{n} left at this price, then {price} VC')
+                              .replace('{n}', Math.max(0, t.early_bird_quantity - t.sold))
+                              .replace('{price}', formatNumber(t.early_bird_price))}
                         </p>}
                       <p className={styles.tierStock}>
                         {t.available > 0
@@ -1726,10 +1796,13 @@ export const ViewEventContent = ({
                   // handed a ticket detached from the account they were logged
                   // into. Wait for the answer instead.
                   if (sessionStatus === 'loading') return;
-                  if (session?.user?.sessionToken) openBuy(t);
+                  // Priced in another currency (inbox 642): coins cannot pay it,
+                  // so everybody buys at the card checkout, which keeps the
+                  // ticket on the account of whoever is signed in.
+                  if (session?.user?.sessionToken && !isForeign(t.currency)) openBuy(t);
                   else setGuestTier(t);
                 }} type="button">
-                        {countdown?.ended ? tx("Event over") : t.available === 0 ? tx("Sold out") : Number(t.price) === 0 ? tt('buy.getFreeTicket', 'Get a free ticket') : tx("Buy ticket")}
+                        {countdown?.ended ? tx("Event over") : t.available === 0 ? tx("Sold out") : t.is_free ? tt('buy.getFreeTicket', 'Get a free ticket') : tx("Buy ticket")}
                       </button>
                     </div>)}
                 </div>}
@@ -1780,10 +1853,10 @@ export const ViewEventContent = ({
                   <div>
                     <h2 className={styles.sectionTitle}>{tt("ui.tournaments.event.9a0c", "Tournaments at this event")}</h2>
                     <p className={styles.body}>
-                      {isOrganizer ? tx("Attach tournaments you run. Turn on shared ticketing and a ticket to this event pays the entry fee.") : tx("Brackets running inside the event. Entry is separate unless the organizer covers it with your ticket.")}
+                      {mayRun ? tx("Attach tournaments you run. Turn on shared ticketing and a ticket to this event pays the entry fee.") : tx("Brackets running inside the event. Entry is separate unless the organizer covers it with your ticket.")}
                     </p>
                   </div>
-                  {isOrganizer && !linkPanelOpen && <button type="button" className={styles.linkOpenBtn} onClick={openLinkPanel}>
+                  {mayRun && !linkPanelOpen && <button type="button" className={styles.linkOpenBtn} onClick={openLinkPanel}>
                       {tt("ui.link.tournament.4020", "Link a tournament")}
                     </button>}
                 </div>
@@ -1791,7 +1864,7 @@ export const ViewEventContent = ({
                 {myDrafts.filter(d => linkedTournaments.some(t => t.slug === d.tournament?.slug))
                   .map(d => <ResumeCard key={d.tournament.slug} draft={d} token={session?.user?.sessionToken} onGone={forgetDraft} />)}
 
-                {isOrganizer && linkPanelOpen && <div className={styles.linkPanel}>
+                {mayRun && linkPanelOpen && <div className={styles.linkPanel}>
                     <div className={styles.linkPanelHead}>
                       <p className={styles.linkPanelTitle}>{tt("ui.tournaments.6ffe", "Your tournaments")}</p>
                       <button type="button" className={styles.linkPanelClose} onClick={() => setLinkPanelOpen(false)} aria-label={tt("ui.close.tournament.picker.66b4", "Close the tournament picker")}>
@@ -1822,7 +1895,7 @@ export const ViewEventContent = ({
                     <FaTrophy className={styles.emptyInnerIcon} />
                     <p className={styles.emptyInnerTitle}>{tt("ui.no.tournaments.linked.091e", "No tournaments linked.")}</p>
                     <p className={styles.emptyInnerSub}>
-                      {isOrganizer ? tx("Link one above and it shows up here for attendees.") : tx("This event is a showcase, panel or concert.")}
+                      {mayRun ? tx("Link one above and it shows up here for attendees.") : tx("This event is a showcase, panel or concert.")}
                     </p>
                   </div> : <div className={styles.tournamentGrid}>
                     {linkedTournaments.map(t => <div key={t.id} className={styles.tournamentCard}>
@@ -1850,7 +1923,7 @@ export const ViewEventContent = ({
                               </p> : null}
                           </div>
                         </Link>
-                        {isOrganizer && <div className={styles.tournamentAdminRow}>
+                        {mayRun && <div className={styles.tournamentAdminRow}>
                             <button type="button" className={t.shared_ticketing ? styles.sharedToggleOn : styles.sharedToggleOff} disabled={linkBusyId === t.id} onClick={() => setSharedTicketing(t.id, !t.shared_ticketing)}>
                               {t.shared_ticketing ? tx("Shared ticketing on") : tx("Shared ticketing off")}
                             </button>

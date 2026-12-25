@@ -15,6 +15,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { formatDate, formatNumber } from '@/lib/datetime';
 import { formatMoney } from '@/lib/money';
+import { formatPrice, isForeign, tierIsFree, tierLocalPrice } from '@/lib/eventMoney';
 import { checkoutPath } from '@/lib/embed';
 import styles from './event-tickets.module.css';
 
@@ -78,7 +79,8 @@ export default function EventTickets({ slug, ended = false, newTab = false, orig
     const da = a.day || '';
     const db = b.day || '';
     if (da !== db) return da < db ? -1 : 1;
-    return Number(a.price_ngn ?? a.price ?? 0) - Number(b.price_ngn ?? b.price ?? 0);
+    // In the tier's own currency: every tier of an event shares one (inbox 642).
+    return tierLocalPrice(a) - tierLocalPrice(b);
   });
 
   return (
@@ -89,6 +91,9 @@ export default function EventTickets({ slug, ended = false, newTab = false, orig
       {ordered.map((tier, index) => {
         const vc = Number(tier.price_now_vc ?? tier.price_vc ?? tier.price ?? 0);
         const ngn = Number(tier.price_ngn ?? 0);
+        const free = tierIsFree(tier);
+        // Priced in pounds (inbox 642): said in pounds, what the card is charged.
+        const foreign = isForeign(tier.currency);
         const soldOut = !!tier.sold_out || Number(tier.remaining ?? 0) <= 0;
         const when = tier.day
           ? (tier.day_label ? `${formatDate(tier.day)} · ${tier.day_label}` : formatDate(tier.day))
@@ -100,7 +105,9 @@ export default function EventTickets({ slug, ended = false, newTab = false, orig
               <p className={styles.name}>{tier.name}</p>
               {when && <p className={styles.meta}>{when}</p>}
               <p className={styles.price}>
-                {vc > 0
+                {free ? tt('embed.free', 'Free')
+                  : foreign ? formatPrice(tierLocalPrice(tier), tier.currency, language)
+                  : vc > 0
                   ? tt('embed.price', '{vc} VC, which is {naira}')
                     .replace('{vc}', formatNumber(vc))
                     .replace('{naira}', formatMoney(ngn, 'NGN', '₦', language))
@@ -114,7 +121,7 @@ export default function EventTickets({ slug, ended = false, newTab = false, orig
             ) : (
               <a className={index === 0 ? styles.buy : styles.buyQuiet} href={href}
                  {...(newTab ? { target: '_blank', rel: 'noopener' } : {})}>
-                {vc > 0 ? tt('embed.buy', 'Buy') : tt('embed.get', 'Get ticket')}
+                {!free ? tt('embed.buy', 'Buy') : tt('embed.get', 'Get ticket')}
               </a>
             )}
           </li>

@@ -49,7 +49,7 @@ import LegacyIdRoute from '@/components/legacy-id-route/LegacyIdRoute';
 import { capacityOf, slotsText } from '@/lib/slots';
 import { plural } from '@/lib/plural';
 import { bannerStyle, mediaUrl } from '@/lib/mediaUrl';
-import { entryStatusLabel } from '@/lib/labels';
+import { ENTRY_ENDED, entryStatusLabel } from '@/lib/labels';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { prizeText, prizeRowText, prizeOf, coinText, formatPrizeMoney } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
@@ -1029,7 +1029,7 @@ const ParticipantsPanel = ({
   // The API nests the entrant under `participant` and does not send `team` or
   // `user` at the top level. Reading those made every row render as "Unknown".
   // Somebody who left or was taken out is not a participant (K140).
-  const normalized = useMemo(() => rows.filter(r => !['withdrawn', 'disqualified', 'rejected'].includes(r?.status))
+  const normalized = useMemo(() => rows.filter(r => !ENTRY_ENDED.includes(r?.status))
     .map((r, i) => {
     const entrant = r?.participant || {};
     const played = Number(r?.matches_played ?? 0);

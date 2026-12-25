@@ -30,14 +30,21 @@ import { formatNumber } from '@/lib/datetime';
 import CurrencyChoice from '@/components/pay/CurrencyChoice';
 import CheckoutGames, { GamesJoinedNote, recallPicks, rememberPicks } from '@/components/party-games/CheckoutGames';
 import { QUOTE_CODES, useCurrencyQuotes } from '@/lib/payCurrency';
+import { formatPrice, isForeign, tierIsFree } from '@/lib/eventMoney';
+import { appLocale } from '@/lib/appLocale';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, onOpenGames }) {
+// `currency` is what the event's prices are in (inbox 642). An event priced in
+// pounds is bought here by everybody, signed in or not, because coins cannot
+// pay it: `token` attaches the tickets to the account of whoever is signed
+// in, and `defaultEmail` saves them typing the address they already gave.
+export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, onOpenGames,
+                                        currency = 'NGN', token = '', defaultEmail = '' }) {
   const tt = useT();
 
   const { perOrder, perTicket, maxPerEmail } = useCheckoutFields(eventRef);
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(defaultEmail || '');
   const [quantity, setQuantity] = useState(1);
   const [orderAnswers, setOrderAnswers] = useState({});
   const [people, setPeople] = useState([{ name: '', answers: {} }]);
@@ -67,7 +74,7 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
     const keys = providerKeys ? providerKeys.split('|') : [];
     if (!keys.includes(provider)) setProvider(onlyOption(keys));
   }, [payProviders.status, providerKeys, provider]);
-  const paid = (tier?.price_vc ?? tier?.price ?? 0) > 0;
+  const paid = !tierIsFree(tier);
 
 
   // One answer set per ticket, so the size on ticket two is not the size on
@@ -110,10 +117,20 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
 
   const priced = (quote && quote.tier_id === tier?.id
                   && quote.quantity === quantity) ? quote : null;
+  // Priced in another currency (inbox 642): the card is charged that exact
+  // price in that currency, always through Flutterwave, so there is nothing
+  // to choose: no gateway chips, no currency picker.
+  const code3 = String(priced?.currency || currency || 'NGN').toUpperCase();
+  const foreign = isForeign(code3);
+  const payWith = foreign ? 'flutterwave' : provider;
+  const cardTakesIt = !foreign || providers.some(p => p.key === 'flutterwave');
+  const money = (ngn, local) => (foreign
+    ? formatPrice(local, code3, appLocale())
+    : `₦${formatNumber(ngn)}`);
   // A guest paying in their own currency (inbox 361): quoted for the total
   // the server priced, shown before paying, charged exactly.
   const quotes = useCurrencyQuotes(priced?.total_ngn || 0, {
-    active: paid && provider === 'flutterwave' && Number(priced?.total_ngn) > 0,
+    active: !foreign && paid && provider === 'flutterwave' && Number(priced?.total_ngn) > 0,
   });
 
   const setPerson = (index, patch) => setPeople(prev => prev.map(
@@ -128,7 +145,10 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
     try {
       const res = await fetch(`${API}/event/${eventRef}/guest-buy/`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
         body: JSON.stringify({
           tier_id: tier.id,
           quantity,
@@ -146,8 +166,8 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
           // common case for a link posted publicly, so this is the path that
           // matters most for crediting one.
           ref: refFor(eventRef),
-          provider,
-          ...(provider === 'flutterwave' ? quotes.choice : {}),
+          provider: payWith,
+          ...(!foreign && provider === 'flutterwave' ? quotes.choice : {}),
         }),
       });
       const body = await res.json().catch(() => ({}));
@@ -164,8 +184,10 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
         if (onDone) onDone(body.data);
         return;
       }
-      setError(apiMessage(tt, body, 'api.failed', 'Failed.'));
-      if (QUOTE_CODES.includes(body?.code)) quotes.refresh();
+      setError(foreign && body?.code === 'RATE_UNAVAILABLE'
+        ? tt('eventMoney.rateDown', 'Card payments in {code} cannot be taken just now. Nothing was charged; try again in a few minutes.').replace('{code}', code3)
+        : apiMessage(tt, body, 'api.failed', 'Failed.'));
+      if (!foreign && QUOTE_CODES.includes(body?.code)) quotes.refresh();
     } catch {
       setError(tt('api.NETWORK_UNREACHABLE',
         'Could not reach the server. Check the connection and try again.'));
@@ -253,7 +275,9 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
   return (
     <div className={styles.wrap}>
       <p className={styles.intro}>
-        {tt('guest.intro', 'No account needed. We only need an email address to send the ticket to.')}
+        {token
+          ? tt('guest.introSignedIn', 'The ticket is kept in My tickets on your account and sent to this email.')
+          : tt('guest.intro', 'No account needed. We only need an email address to send the ticket to.')}
       </p>
 
       <label className={styles.field}>
@@ -331,7 +355,7 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
       </label>
       {priced?.promo?.applied && <div className={styles.totalRow}>
         <span className={styles.label}>{priced.promo.code}</span>
-        <span className={styles.totalValue}>-₦{formatNumber(priced.promo.saving_ngn)}</span>
+        <span className={styles.totalValue}>-{money(priced.promo.saving_ngn, priced.promo.saving_local)}</span>
       </div>}
       {/* Which ticket, how many, and what they come to, before the fee and
           the total. The form showed a fee and a total and never named the
@@ -347,7 +371,7 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
         </span>
         <span className={styles.totalValue}>
           {priced.tickets_ngn > 0
-            ? `₦${formatNumber(priced.tickets_ngn)}`
+            ? money(priced.tickets_ngn, priced.tickets_local)
             : tt('guest.free', 'Free')}
         </span>
       </div>}
@@ -356,24 +380,31 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
           line of its own and the total is what the card is charged. */}
       {priced && priced.buyer_pays_fee && priced.fee_ngn > 0 && <div className={styles.totalRow}>
         <span className={styles.label}>
-          {tt('checkout.serviceFee', 'Service fee ({pct}% + {flat} naira a ticket)')
-            .replace('{pct}', String(priced.fee_pct))
-            .replace('{flat}', formatNumber(priced.fee_flat_ngn))}
+          {foreign
+            ? tt('checkout.serviceFeeForeign', 'Service fee ({pct}% and a small amount per ticket)')
+              .replace('{pct}', String(priced.fee_pct))
+            : tt('checkout.serviceFee', 'Service fee ({pct}% + {flat} naira a ticket)')
+              .replace('{pct}', String(priced.fee_pct))
+              .replace('{flat}', formatNumber(priced.fee_flat_ngn))}
         </span>
-        <span className={styles.totalValue}>₦{formatNumber(priced.fee_ngn)}</span>
+        <span className={styles.totalValue}>{money(priced.fee_ngn, priced.buyer_fee_local)}</span>
       </div>}
       {priced && <div className={styles.totalRow}>
         <span className={styles.label}>{tt('ui.total.b259', 'Total')}</span>
         <strong className={styles.totalValue}>
           {priced.total_ngn > 0
-            ? `₦${formatNumber(priced.total_ngn)}`
-            : `${formatNumber(priced.total_vc)} VC`}
+            ? money(priced.total_ngn, priced.total_local)
+            : foreign ? tt('guest.free', 'Free') : `${formatNumber(priced.total_vc)} VC`}
         </strong>
       </div>}
       {priced?.price_reason === 'group' && <p className={styles.help}>
-        {tt('buy.groupSaving', 'Saves {amount} VC')
-          .replace('{amount}', formatNumber(
-            Math.max(0, (priced.list_unit_vc - priced.unit_vc) * quantity)))}
+        {foreign
+          ? tt('buy.groupSavingMoney', 'Saves {amount}')
+            .replace('{amount}', formatPrice(
+              Math.max(0, (priced.list_unit_local - priced.unit_local) * quantity), code3, appLocale()))
+          : tt('buy.groupSaving', 'Saves {amount} VC')
+            .replace('{amount}', formatNumber(
+              Math.max(0, (priced.list_unit_vc - priced.unit_vc) * quantity)))}
       </p>}
 
       {error && <p className={styles.error}>{error}</p>}
@@ -388,10 +419,16 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
           {tt('ui.retry.9f5c', 'Retry')}
         </button>
       </p>}
-      {paid && payProviders.status === 'ready' && providers.length === 0 && <p className={styles.error}>
+      {paid && foreign && payProviders.status === 'ready' && !cardTakesIt && <p className={styles.error}>
+        {tt('eventMoney.noCard', 'Card payments in {code} are not available right now. Please try again later.').replace('{code}', code3)}
+      </p>}
+      {paid && foreign && cardTakesIt && payProviders.status === 'ready' && <p className={styles.help}>
+        {tt('eventMoney.payIn', 'Paid by card in {code}, the currency this event is priced in. V-ENT charges no fee beyond what is shown; your bank may add its own.').replace('{code}', code3)}
+      </p>}
+      {paid && !foreign && payProviders.status === 'ready' && providers.length === 0 && <p className={styles.error}>
         {tt('pay.noneAvailable', 'Online payment is not available right now. Please try again later.')}
       </p>}
-      {paid && providers.length === 1 && <p className={styles.help}>
+      {paid && !foreign && providers.length === 1 && <p className={styles.help}>
         {tt('pay.onlyOne', '{name} is the way to pay right now, so it is already chosen for you.')
           .replace('{name}', providerName(tt, providers[0].key))}
         {' '}
@@ -399,7 +436,7 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
           .replace('{name}', providerName(tt, providers[0].key))}
       </p>}
 
-      {paid && providers.length > 1 && <div className={styles.providers}
+      {paid && !foreign && providers.length > 1 && <div className={styles.providers}
         role="group" aria-label={tt('pay.chooseProvider', 'Pay with')}>
         <span className={styles.label}>{tt('pay.chooseProvider', 'Pay with')}</span>
         <p className={styles.help}>{tt('pay.pickOne', 'Pick one of the options below, then press Pay.')}</p>
@@ -417,29 +454,31 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
         </div>
       </div>}
 
-      {paid && provider === 'flutterwave' && <CurrencyChoice quotes={quotes} />}
+      {paid && !foreign && provider === 'flutterwave' && <CurrencyChoice quotes={quotes} />}
 
-      <button type="button" className={styles.buy} disabled={busy || !email.trim() || (paid && !provider)}
+      <button type="button" className={styles.buy} disabled={busy || !email.trim() || (paid && (!payWith || !cardTakesIt))}
               onClick={submit}>
         {busy ? tt('ui.saving.8f2a', 'Saving…')
-          : paid && !provider ? tt('pay.chooseToPay', 'Choose how to pay')
+          : paid && !payWith ? tt('pay.chooseToPay', 'Choose how to pay')
           /* The card mapper on the event page renames price_vc to price, so
              reading only one of them told somebody paying 3 VC that they were
              about to "get the ticket". Whichever the caller passes. */
-          : (tier?.price_vc ?? tier?.price ?? 0) > 0
+          : paid
             ? tt('guest.payNow', 'Pay and get the ticket')
             : tt('guest.getFree', 'Get the ticket')}
       </button>
 
       {/* Offered, not required, and after the form rather than in front of it.
           A sign-in wall at the top of a checkout is the thing this removes. */}
-      <p className={styles.help}>
-        {tt('guest.haveAccount', 'Have a V-ENT account? Sign in to pay with your wallet and keep all your tickets in one place.')}
+      {!token && <p className={styles.help}>
+        {foreign
+          ? tt('guest.haveAccountForeign', 'Have a V-ENT account? Log in first and this ticket is kept with your others.')
+          : tt('guest.haveAccount', 'Have a V-ENT account? Sign in to pay with your wallet and keep all your tickets in one place.')}
         {' '}
         <Link href="/login" className={styles.link}>
           {tt('ui.login.7b3c', 'Log in')}
         </Link>
-      </p>
+      </p>}
     </div>
   );
 }

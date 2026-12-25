@@ -2,6 +2,16 @@
 
 Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one product.
 
+## Unreleased
+
+### Added
+- Event tickets can be priced in pounds and other currencies: create, edit, event page, checkout, tickets and console.
+- A helper finds the way into the console, the door list and the scanner from the event page.
+
+### Fixed
+- The organiser's list says "Declined" for an entry they declined, and its count leaves out who is no longer in.
+- The disqualify list no longer offers people who have already left.
+
 ## v1.5.0 - 2026-12-25
 
 ### Added

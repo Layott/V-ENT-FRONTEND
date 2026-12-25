@@ -22,6 +22,7 @@ import { adminToken } from '@/lib/adminToken'
 import { prizeText } from '@/lib/prize';
 import PagerArrow from '@/components/pager-arrow/PagerArrow';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import { ENTRY_ENDED } from '@/lib/labels';
 const PAGE_SIZE = 20;
 function statusBadgeClass(s) {
   if (s === 'active') return shared.sActive;
@@ -1044,7 +1045,7 @@ function DisqualifyModal({
     return () => { cancelled = true; };
   }, [tournament.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const live = (participants || []).filter(p => p.status !== 'disqualified');
+  const live = (participants || []).filter(p => !ENTRY_ENDED.includes(p.status));
 
   return <div className={styles.modalOverlay} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && onCancel(e)}>
       <div className={styles.modal} onClick={e => e.stopPropagation()}>

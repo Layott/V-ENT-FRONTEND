@@ -1,6 +1,7 @@
 'use client';
 
 import { appLocale } from '@/lib/appLocale';
+import { formatPrice, isForeign } from '@/lib/eventMoney';
 import { formatDate as libFormatDate } from '@/lib/datetime';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSession } from 'next-auth/react';
@@ -472,7 +473,11 @@ const MyTickets = () => {
                 <div className={styles.qrFact}>
                   <span className={styles.qrFactLabel}>{tt("ui.price.3e82", "Price")}</span>
                   <span className={styles.qrFactValue}>
-                    ₦{Number(activeTicket.price_ngn || activeTicket.price || 0).toLocaleString()}
+                    {/* In the currency it was bought in (inbox 642): a GBP ticket
+                        cost GBP, and its naira value is not what anybody paid. */}
+                    {isForeign(activeTicket.price_currency)
+                      ? formatPrice(activeTicket.price_local, activeTicket.price_currency, appLocale())
+                      : `₦${Number(activeTicket.price_ngn || activeTicket.price || 0).toLocaleString()}`}
                   </span>
                 </div>
               </div>
