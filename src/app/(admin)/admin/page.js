@@ -14,6 +14,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { adminTargetLabel, adminActivityText } from '@/lib/adminTarget';
 import { adminToken } from '@/lib/adminToken'
+import { downloadCsv } from '@/lib/csv';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const KPI_DEFS = [
 // Icons come from the set the admin nav already uses, not emoji: emoji render
@@ -123,9 +124,11 @@ function OverviewInner() {
         setError(k.message
           || tt('msg.failedToLoadDashboardData', 'Failed to load dashboard data.'));
       }
+      return k.status === 'success';
     } catch {
       setError(tt('api.NETWORK_UNREACHABLE',
         'Could not reach the server. Check the connection and try again.'));
+      return false;
     } finally {
       setDataLoading(false);
     }
@@ -138,6 +141,21 @@ function OverviewInner() {
   useEffect(() => {
     if (!authLoading && admin) fetchAll();
   }, [authLoading, admin, fetchAll]);
+  // Said once the answer is in, and only when there was one.
+  async function refresh() {
+    if (await fetchAll()) toast.push(tt("msg.refreshed", "Refreshed."), 'info', 1800);
+  }
+  // What the page shows: the tiles, then the thirty days under the charts.
+  function exportReport() {
+    downloadCsv('admin-dashboard', [
+      ...KPI_DEFS.map(k => [tx(k.label), kpis[k.key]]),
+      [],
+      [tt('admin.csv.day', 'Day'), tt('admin.csv.signups', 'Sign-ups'),
+        tt('admin.csv.coins', 'VC issued'), tt('admin.csv.joins', 'Tournament joins')],
+      ...charts.map(c => [c.label, c.signups, c.vc_issued, c.tournament_joins])
+    ]);
+    toast.push(tt("msg.reportExportedAsCsv", "Report exported as CSV."), 'success');
+  }
   if (authLoading) return null;
   return <div className={shared.pageContainer}>
       <div className={`${shared.sidebarOverlay} ${sidebarOpen ? shared.open : ''}`} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && (setSidebarOpen(false))} />
@@ -157,10 +175,10 @@ function OverviewInner() {
               </p>
             </div>
             <div className={shared.pageActions}>
-              <button className={`${shared.actBtn} ${shared.actView}`} onClick={() => toast.push(tt("msg.reportExportedAsCsv", "Report exported as CSV."), 'success')}>
+              <button className={`${shared.actBtn} ${shared.actView}`} disabled={dataLoading} onClick={exportReport}>
                 {tt("ui.export.report.95a4", "Export Report")}
               </button>
-              <button className={`${shared.actBtn} ${shared.actApprove}`} onClick={() => toast.push(tt("msg.refreshed", "Refreshed."), 'info', 1800) || fetchAll()}>
+              <button className={`${shared.actBtn} ${shared.actApprove}`} disabled={dataLoading} onClick={refresh}>
                 {tt("ui.refresh.56e3", "Refresh")}
               </button>
             </div>

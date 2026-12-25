@@ -58,6 +58,8 @@ const PlanCard = ({
   // here: a list of six plans asking six times is six round trips, and
   // `/billing/entitlements/` answers the whole question once.
   mine = null,
+  // The one sentence under the name, on the plan's own page (inbox 723).
+  lead = null,
 }) => {
   const tt = useT();
   if (!plan) return null;
@@ -78,6 +80,7 @@ const PlanCard = ({
           {href ? <Link href={href} className={styles.sellerLink}>{plan.name}</Link>
             : plan.name}
         </Heading>
+        {lead}
         {plan.tagline ? <p className={styles.tagline}>{plan.tagline}</p> : null}
         {showSeller && plan.seller ? (
           <span className={styles.seller}>

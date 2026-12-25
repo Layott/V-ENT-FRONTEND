@@ -74,6 +74,12 @@ import BackLink from '@/components/back-link/BackLink';
 import ReviewsSection from '@/components/reviews/ReviewsSection';
 import RatingLine from '@/components/reviews/RatingLine';
 import { keepRating } from '@/lib/reviews';
+import BuyBox, { Lead, MainButton, Promises } from '@/components/ladder/Ladder';
+import BuyBar from '@/components/ladder/BuyBar';
+import ladder from '@/components/ladder/ladder.module.css';
+import { eventPromises } from '@/lib/promises';
+import { cheapestTier, eventGets } from '@/lib/whatYouGet';
+import { coinsToNgn, formatNgn } from '@/lib/currency';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 const TABS = [{
   id: 'overview',
@@ -469,6 +475,7 @@ export const ViewEventContent = ({
   const [codeDraft, setCodeDraft] = useState('');
   const [unlockCode, setUnlockCode] = useState('');
   const [unlocked, setUnlocked] = useState(null);
+  const [hiddenTypes, setHiddenTypes] = useState(0);
   // What this purchase costs, answered by the server. The panel used to work
   // it out as price times quantity, which is not the question the checkout
   // answers once a group rate or an early bird price is set.
@@ -654,6 +661,24 @@ export const ViewEventContent = ({
     if (sessionStatus === 'loading') return;
     loadTournaments();
   }, [sessionStatus, loadTournaments]);
+
+  // Whether this reader already holds a ticket here (inbox 723): the page
+  // then says so, and buying another is the quiet press. Nothing is decided
+  // while the session is loading or for a stranger.
+  const [holdsTicket, setHoldsTicket] = useState(false);
+  useEffect(() => {
+    if (sessionStatus !== 'authenticated' || !event?.event_id) { setHoldsTicket(false); return undefined; }
+    let gone = false;
+    fetch(`${process.env.NEXT_PUBLIC_API_URL}/event/my-tickets/`, { headers: authHeaders() })
+      .then(r => r.json())
+      .then(body => {
+        if (gone) return;
+        setHoldsTicket((body?.data?.tickets || []).some(t => ['valid', 'checked_in'].includes(t.status)
+          && String(t.event?.event_id) === String(event.event_id)));
+      })
+      .catch(() => { if (!gone) setHoldsTicket(false); });
+    return () => { gone = true; };
+  }, [sessionStatus, event?.event_id, authHeaders, tierRefresh]);
 
   // Organizer only: the tournaments this organizer can still attach.
   const loadLinkable = useCallback(async () => {
@@ -969,6 +994,7 @@ export const ViewEventContent = ({
         // Whether the code did anything, so the screen can say so. Somebody who
         // types a code and sees no change cannot tell a wrong code from a page
         // that ignored them.
+        setHiddenTypes(body?.data?.hidden_count || 0);
         if (unlockCode) setUnlocked(body?.data?.unlocked || []);
         // Who bears the platform fee, alongside the prices rather than
         // discovered at the checkout. The panel has to say the number before
@@ -1031,6 +1057,50 @@ export const ViewEventContent = ({
       }
     };
   }, [id]);
+  // The ladder around the main button (inbox 723). Who can buy is decided
+  // once, here, and every copy of the button reads it.
+  const over = cancelled || !!countdown?.ended;
+  const soldOut = tickets.length > 0 && !tickets.some(t => t.available > 0);
+  // The server's own rule: sales stop at the closing time, and open again for
+  // people at the door once the event has started.
+  const salesClosed = !!event?.reg_end_date && !countdown?.live
+    && new Date(event.reg_end_date) < new Date();
+  const canBuy = !!event && !over && !soldOut && !salesClosed && tickets.length > 0 && !mayRun
+    && sessionStatus !== 'loading';
+  // Every ticket is behind a code: no price to show, but there is a way in.
+  const codeOnly = !over && !salesClosed && !mayRun && tickets.length === 0 && hiddenTypes > 0;
+  const buyLabel = tt("ui.get.tickets.0b90", "Get tickets");
+  const getTickets = () => openTab('tickets');
+  const low = cheapestTier(tickets);
+  const priceText = (() => {
+    if (!low) return '';
+    const { tier: t, several } = low;
+    if (t.is_free) return several ? tt('ladder.fromFree', 'From free') : tt('tickets.free', 'Free');
+    const amount = isForeign(t.currency)
+      ? formatPrice(t.price_local, t.currency, language)
+      // Coins beside naira only where they are the same money: a price
+      // under or between whole coins is said in naira alone.
+      : coinsToNgn(t.price) === t.price_local
+        ? tt('ladder.coinsAndNaira', '{vc} VC, which is {naira}')
+          .replace('{vc}', formatNumber(t.price)).replace('{naira}', formatNgn(t.price_local))
+        : formatNgn(t.price_local);
+    return several
+      ? tt('ladder.fromPrice', 'From {price}').replace('{price}', amount)
+      : tt('ladder.aTicket', '{price} a ticket').replace('{price}', amount);
+  })();
+  const againstText = low && !low.tier.is_free && fee.bearer === 'buyer' && (fee.pct > 0 || fee.flat > 0)
+    ? tt('ladder.plusFee', 'A service fee may be added at checkout. You see it before you pay.') : '';
+  const promises = eventPromises(event, tickets, { ended: !!countdown?.ended });
+  const toReviews = () => {
+    openTab('overview');
+    setTimeout(() => document.getElementById('reviews')?.scrollIntoView(), 400);
+  };
+  // Nothing sits under the box for somebody who cannot buy, runs the event or
+  // is looking at an event that is over.
+  const mainAgain = canBuy && !holdsTicket
+    ? <div className={ladder.again}><MainButton label={buyLabel} onPress={getTickets} /></div>
+    : null;
+
   const openBuy = tier => {
     // A deliberate tap, so no revisit window: somebody who opens the buy panel
     // twice really did want a ticket twice, and `people` still counts them
@@ -1285,6 +1355,7 @@ export const ViewEventContent = ({
                   {tt('createEvent.adultsOnly', '18+ event')}
                 </span>}
               <h1 className={styles.heroTitle}>{event.name}</h1>
+              <Lead gets={eventGets(event)} />
               <div className={styles.heroMeta}>
                 <span className={styles.metaItem}>
                   <IoCalendarOutline /> {formatDateTime(event.start_date)}
@@ -1329,21 +1400,43 @@ export const ViewEventContent = ({
                   holders find out here rather than at the door, and nothing
                   on it sells (walk, 18 September). */}
               {cancelled && <div className={styles.endedBadge}>
-                {tt('event.cancelledNotice', 'This event was cancelled. Tickets no longer admit anybody, and what was paid is on its way back: to the wallet that paid, or to the card that paid.')}
+                {tt('event.cancelledNotice', 'This event was cancelled. Tickets no longer admit anybody, and what was paid is on its way back: to your V-ENT wallet, or to your card if you bought without an account.')}
               </div>}
 
               <div className={styles.heroActions}>
                 {/* Nothing to buy once it has ended (Apple review P061-2, P125-3),
                     and My tickets only for somebody signed in (P061-9). */}
-                {!cancelled && !countdown?.ended && <button className={`${styles.heroPrimaryBtn} redBTN`} onClick={() => openTab('tickets')} type="button">
-                  <IoTicketOutline /> {tt("ui.get.tickets.0b90", "Get tickets")}
-                </button>}
                 {sessionStatus === 'authenticated' && <Link href="/events/my-tickets" className={styles.heroSecondaryBtn}>
                   {tt("ui.my.tickets.5394", "My tickets")}
                 </Link>}
+                {codeOnly && <button type="button" className={styles.heroSecondaryBtn} onClick={getTickets}>
+                  {tt('event.haveCode', 'I have a ticket code')}
+                </button>}
               </div>
             </div>
           </div>
+
+          {/* Price, the score, the worries and the one button (inbox 723). */}
+          {!over && tickets.length > 0 && <BuyBox
+            price={soldOut ? tx("Sold out")
+              : salesClosed ? tt('ladder.salesClosed', 'Ticket sales have closed') : priceText}
+            against={canBuy ? againstText : ''}
+            rating={event.rating}
+            onRating={toReviews}
+            promises={canBuy ? promises : []}>
+            {mayRun ? <Link href={`/events/${id}/manage`} className={ladder.quiet}>
+              {tt('ladder.manageEvent', 'Manage this event')}
+            </Link> : holdsTicket ? <>
+              <p className={ladder.against}>{tt('ladder.haveTicket', 'You have a ticket for this event.')}</p>
+              <MainButton label={tt("ui.my.tickets.5394", "My tickets")} href="/events/my-tickets" />
+              {canBuy && <button type="button" className={ladder.quiet} onClick={getTickets}>
+                {tt('ladder.anotherTicket', 'Buy another ticket')}
+              </button>}
+            </> : canBuy ? <MainButton label={buyLabel} onPress={getTickets} />
+              : soldOut ? <button type="button" className={ladder.quiet} onClick={getTickets}>
+                {tt('ladder.seeTickets', 'See the tickets and the waiting list')}
+              </button> : null}
+          </BuyBox>}
 
           {/* Tabs */}
           <div className={styles.tabRow} data-edge-fade="" suppressHydrationWarning ref={tabsRef}>
@@ -1592,8 +1685,12 @@ export const ViewEventContent = ({
                 </aside>
               </div>}
 
+            {activeTab === 'overview' && mainAgain}
+
             {activeTab === 'overview' && <ReviewsSection kind="event" refId={event.slug || id}
               onSummary={keepRating(setEvent)} />}
+
+            {activeTab === 'overview' && mainAgain}
 
             {/* SCHEDULE - real sessions, or nothing at all */}
             {activeTab === 'schedule' && <div className={styles.scheduleTab}>
@@ -1616,7 +1713,7 @@ export const ViewEventContent = ({
             {activeTab === 'tickets' && cancelled && <div className={styles.ticketTab}>
                 <h2 className={styles.sectionTitle}>{tt('event.cancelledTitle', 'Cancelled')}</h2>
                 <p className={styles.body}>
-                  {tt('event.cancelledNotice', 'This event was cancelled. Tickets no longer admit anybody, and what was paid is on its way back: to the wallet that paid, or to the card that paid.')}
+                  {tt('event.cancelledNotice', 'This event was cancelled. Tickets no longer admit anybody, and what was paid is on its way back: to your V-ENT wallet, or to your card if you bought without an account.')}
                 </p>
               </div>}
             {activeTab === 'tickets' && !cancelled && <div className={styles.ticketTab}>
@@ -1698,6 +1795,7 @@ export const ViewEventContent = ({
                     eventRef={id}
                     tier={guestTier}
                     currency={eventCurrency(event)}
+                    promises={promises}
                     token={session?.user?.sessionToken || ''}
                     defaultEmail={session?.user?.email || ''}
                     code={unlockCode}
@@ -1720,7 +1818,8 @@ export const ViewEventContent = ({
                     ? <p className={styles.body}>{tt("ui.loading.tickets.0c96", "Loading tickets…")}</p>
                     : <div className={styles.emptyInner}>
                         <IoTicketOutline className={styles.emptyInnerIcon} />
-                        <p className={styles.emptyInnerTitle}>{tt('buy.tiersEmpty', 'No tickets are on sale for this event yet.')}</p>
+                        <p className={styles.emptyInnerTitle}>{codeOnly ? tt('buy.codeOnly', 'Tickets for this event open with an access code.')
+                          : tt('buy.tiersEmpty', 'No tickets are on sale for this event yet.')}</p>
                       </div>)}
 
                 {tickets.length > 0 && <div className={styles.tierGrid}>
@@ -1998,6 +2097,9 @@ export const ViewEventContent = ({
         </div>
       </main>
 
+      {canBuy && !holdsTicket && activeTab !== 'tickets' && !buyOpen && <BuyBar
+        watch={`${activeTab}:${tickets.length}`} price={priceText}
+        label={buyLabel} onPress={getTickets} />}
       <BottomMenu />
 
       {/* Buy ticket modal */}
@@ -2214,6 +2316,7 @@ export const ViewEventContent = ({
                     before they can buy a ticket. The card covers whatever the
                     wallet is short, at the price confirmed above, and the buy
                     carries on here. */}
+                {totalCost > 0 && <Promises list={promises} />}
                 <PayShortfall needVc={totalCost} purpose="ticket"
                   token={session?.user?.sessionToken}
                   resume={{ door: 'ticket', tier: buyTier?.id, qty: buyQty }}

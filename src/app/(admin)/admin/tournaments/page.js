@@ -53,6 +53,7 @@ function TournamentsInner() {
   const [error, setError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [overrideTarget, setOverrideTarget] = useState(null);
   const [editTarget, setEditTarget] = useState(null);
   const [disqTarget, setDisqTarget] = useState(null);
@@ -136,8 +137,10 @@ function TournamentsInner() {
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/admin/tournaments/${id}/cancel/`, {
         method: 'POST',
         headers: {
-          Authorization: `Bearer ${token}`
-        }
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ reason: cancelReason.trim() })
       });
       const data = await res.json();
       if (data.status === 'success') {
@@ -308,7 +311,7 @@ function TournamentsInner() {
                       <th>{tt("ui.status.bae7", "Status")}</th>
                       <th className={shared.hideMobile}>{tt("ui.participants.cd56", "Participants")}</th>
                       <th className={shared.hideMobile}>{tt("ui.prize.pool.548a", "Prize Pool")}</th>
-                      <th className={shared.hideMobile}>{tt("ui.created.accf", "Created")}</th>
+                      <th className={shared.hideMobile}>{tt('admin.fieldStart', 'Starts')}</th>
                       <th>{tt("ui.actions.c3cd", "Actions")}</th>
                     </tr>
                   </thead>
@@ -331,7 +334,7 @@ function TournamentsInner() {
                           {t.prize_pool ? prizeText(t) : '-'}
                         </td>
                         <td className={shared.hideMobile}>
-                          {t.created_at ? formatDate(t.created_at) : '-'}
+                          {t.start_date ? formatDate(t.start_date) : '-'}
                         </td>
                         <td>
                           <div className={shared.actGroup}>
@@ -362,7 +365,7 @@ function TournamentsInner() {
                                     title={tt('admin.announceTitle', 'Tell everybody registered something')}>
                               {tt('admin.announce', 'Announce')}
                             </button>}
-                            {t.status !== 'cancelled' && t.status !== 'completed' && t.status !== 'deleted' && <button className={`${shared.actBtn} ${shared.actReject}`} onClick={() => setCancelTarget(t)} disabled={!!actionLoading[t.id]}>
+                            {!['cancelled', 'completed', 'deleted', 'draft'].includes(t.status) && <button className={`${shared.actBtn} ${shared.actReject}`} onClick={() => { setCancelReason(''); setCancelTarget(t); }} disabled={!!actionLoading[t.id]}>
                                 {tt("ui.cancel.77df", "Cancel")}
                               </button>}
                             {t.deleted_at && <button className={`${shared.actBtn} ${shared.actApprove}`}
@@ -403,9 +406,15 @@ function TournamentsInner() {
             <p className={styles.modalSub}>
               &ldquo;{cancelTarget.name}{tt("ui.will.be.cancelled.participants.e2ae", "” will be cancelled and participants notified. This cannot be undone.")}
             </p>
+            <div className={styles.formRow}>
+              <label className={styles.formLabel} htmlFor="cancel-reason">{tt("ui.reason.f219", "Reason")}</label>
+              <textarea id="cancel-reason" className={styles.formInput} rows={3} maxLength={500} value={cancelReason}
+                        onChange={e => setCancelReason(e.target.value)}
+                        placeholder={tt('admin.cancelReason', 'The organiser and the players read this')} />
+            </div>
             <div className={styles.modalBtns}>
               <button className={`${shared.actBtn} ${shared.actView}`} onClick={() => setCancelTarget(null)}>{tt("ui.back.b52b", "Back")}</button>
-              <button className={`${shared.actBtn} ${shared.actReject}`} onClick={() => cancelTournament(cancelTarget.id)} disabled={!!actionLoading[cancelTarget.id]}>
+              <button className={`${shared.actBtn} ${shared.actReject}`} onClick={() => cancelTournament(cancelTarget.id)} disabled={!!actionLoading[cancelTarget.id] || !cancelReason.trim()}>
                 {actionLoading[cancelTarget.id] ? tx("Cancelling…") : tx("Confirm Cancel")}
               </button>
             </div>

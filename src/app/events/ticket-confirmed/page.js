@@ -37,6 +37,8 @@ function Confirmed() {
   const [tickets, setTickets] = useState([]);
   const [games, setGames] = useState([]);
   const [error, setError] = useState('');
+  // Paid, but the event was called off meanwhile: the money is going back.
+  const [calledOff, setCalledOff] = useState(false);
 
   const verify = useCallback(async () => {
     if (!reference) {
@@ -60,6 +62,7 @@ function Confirmed() {
         setState('done');
         return;
       }
+      setCalledOff(body.code === 'PAID_EVENT_CANCELLED');
       setError(apiMessage(tt, body, 'api.PAYMENT_NOT_COMPLETE',
         'That payment has not gone through.'));
       setState('failed');
@@ -117,7 +120,8 @@ function Confirmed() {
         {state === 'failed' && <>
           <h1 className={styles.title}>
             <LuTriangleAlert aria-hidden="true" />
-            {tt('confirmed.failed', 'That did not go through')}
+            {calledOff ? tt('confirmed.calledOff', 'This event was cancelled')
+              : tt('confirmed.failed', 'That did not go through')}
           </h1>
           <p className={styles.sub}>{error}</p>
           {/* Said plainly, because the first fear is having been charged. With
@@ -125,7 +129,8 @@ function Confirmed() {
               the page says where the ticket can be found instead (audit 557). */}
           {reference ? <>
             <p className={styles.sub}>
-              {tt('confirmed.noCharge', 'No ticket has been issued. If money did leave your account, keep this page and contact the organiser with the reference below.')}
+              {calledOff ? tt('confirmed.calledOffRef', 'Your payment reference, if you need to ask about the refund:')
+                : tt('confirmed.noCharge', 'No ticket has been issued. If money did leave your account, keep this page and contact the organiser with the reference below.')}
             </p>
             <p className={styles.code}><strong>{reference}</strong></p>
           </> : <p className={styles.sub}>

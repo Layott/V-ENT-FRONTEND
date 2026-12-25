@@ -28,6 +28,7 @@ import AdminHeader from '@/components/admin/AdminHeader';
 import { useAdminAuth } from '@/components/admin/useAdminAuth';
 import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast';
 import shared from '@/components/admin/admin.module.css';
+import { refundText } from '@/components/cancel-control/CancelControl';
 import styles from './event-detail.module.css';
 import { apiMessage } from '@/lib/apiMessage';
 import { appLocale } from '@/lib/appLocale';
@@ -184,7 +185,7 @@ function AdminEventDetailInner() {
       }
       const r = body.data?.refunds || {};
       toast.push(tt('admin.refundsRan', 'Refunds run: {n} more refunded, {left} still owed.')
-        .replace('{n}', String(r.refunded || 0)).replace('{left}', String(body.data?.still_owed || 0)));
+        .replace('{n}', String((r.refunded || 0) + (r.orders || 0) + (r.pitches || 0))).replace('{left}', String(body.data?.still_owed || 0)));
       await loadDetail();
     } catch {
       toast.push(tt('msg.couldNotReachServer', 'Could not reach the server. Try again.'), 'error');
@@ -208,11 +209,7 @@ function AdminEventDetailInner() {
       // hid the part the CEO's rule is about.
       const r = body.data?.refunds;
       toast.push(action === 'cancel'
-        ? (r ? plural(tt, r.refunded || 0,
-            'admin.eventCancelledRefundsOne', 'Event cancelled. {n} paid ticket refunded, {vc} VC to wallets, card payments to the card that paid.',
-            'admin.eventCancelledRefunds', 'Event cancelled. {n} paid tickets refunded, {vc} VC to wallets, card payments to the card that paid.')
-            .replace('{vc}', String(r.coins || 0))
-          : tt('admin.eventCancelled', 'Event cancelled.'))
+        ? `${tt('admin.eventCancelled', 'Event cancelled.')}${r ? ` ${refundText(tt, r)}` : ''}`
         : tt('admin.eventRestored', 'Event restored.'));
       if (r && (r.failed || []).length) {
         toast.push(plural(tt, r.failed.length,
@@ -254,6 +251,9 @@ function AdminEventDetailInner() {
 
   const event = detail?.event;
   const numbers = detail?.numbers;
+  // Counted apart: each one waits on somebody else.
+  const owed = numbers?.refunds_owed || {};
+  const stillOwed = (owed.tickets || 0) + (owed.orders || 0) + (owed.pitches || 0);
   const pages = Math.max(1, Math.ceil((tickets.count || 0) / PAGE_SIZE));
 
   return (
@@ -298,11 +298,16 @@ function AdminEventDetailInner() {
 
             {!event.is_active && <p className={styles.cancelledNote}>
               {tt('admin.eventIsCancelled', 'This event is cancelled. It stops selling and stops being listed, its page keeps answering so ticket holders find out what happened, and every paid ticket is refunded.')}
-              {(detail?.numbers?.refunds_owed || 0) > 0 && <>
-                {' '}
-                {plural(tt, detail.numbers.refunds_owed,
+              {stillOwed > 0 && <>
+                {owed.tickets > 0 && ' ' + plural(tt, owed.tickets,
                   'admin.refundsStillOwedOne', '{n} paid ticket is still owed a refund (the card network refused the first time).',
                   'admin.refundsStillOwed', '{n} paid tickets are still owed a refund (the card network refused the first time).')}
+                {owed.orders > 0 && ' ' + plural(tt, owed.orders,
+                  'admin.ordersOwedOne', '{n} stall order is still owed a refund: the stall has to top up its wallet.',
+                  'admin.ordersOwed', '{n} stall orders are still owed a refund: the stalls have to top up their wallets.')}
+                {owed.pitches > 0 && ' ' + plural(tt, owed.pitches,
+                  'admin.pitchesOwedOne', '{n} stall pitch is still owed a refund: the organiser has to top up their wallet.',
+                  'admin.pitchesOwed', '{n} stall pitches are still owed a refund: the organiser has to top up their wallet.')}
                 {' '}
                 <button type="button" className={`${shared.actBtn} ${shared.actView}`} onClick={runRefunds} disabled={busy === 'refunds'}>
                   {busy === 'refunds' ? tt('admin.refundsRunning', 'Running...') : tt('admin.runRefunds', 'Run the refunds again')}

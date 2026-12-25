@@ -14,6 +14,7 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 - "Venues that may show this" on the edit page of a private tournament or an unlisted event.
 
 ### Changed
+- Pages that sell or take an entry say in one sentence what you get, what it costs in naira and what happens if it is called off, with one main button that stays in reach on a phone.
 - One sign-in screen for signing in and creating an account: Google first, email behind one button, the way you used last marked.
 - A design's page says where its video windows are, to size a camera or a game to in OBS.
 
@@ -21,6 +22,14 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 - Setting a new password lists all four rules; the number was missing, so a password could tick every line and be refused.
 - The organiser's list says "Declined" for an entry they declined, and its count leaves out who is no longer in.
 - The disqualify list no longer offers people who have already left.
+- The admin dashboard's Export Report makes a file and Refresh asks the server; both used to say so and do nothing.
+- Cancelling a tournament as an admin asks for the reason, which the players read.
+- The admin tournaments list shows when each one starts, sorts newest by when it was made, and offers no Cancel on a draft.
+- Get tickets is not offered once ticket sales have closed.
+- Cancelling an event says what came back and what still waits: tickets, stall orders and stall pitches, each in its own words.
+- A stall at an event that was called off says so and sells nothing.
+- An event whose tickets all need a code shows the way to enter it.
+- The password reset page opened with no reset under way goes to Forgot password.
 
 ## v1.5.0 - 2026-12-25
 

@@ -5,6 +5,7 @@
 // (inbox 719).
 
 import { useT } from '@/i18n/LanguageProvider';
+import { softPictureText } from '@/lib/pictureSize';
 import FieldChooser from './FieldChooser';
 import useFieldGroups from './fieldGroups';
 import { FIELD_KIND, elementHint, secondsToMs } from './bindingModel';
@@ -110,6 +111,7 @@ export default function ElementRow({
                    onChange={ev => onChange({ delayText: ev.target.value, delay: secondsToMs(ev.target.value) })}
                    onBlur={() => onChange({ delayText: undefined })} />
           </label>
+          {softPictureText(tt, e) && <p className={own.explainText} role="status">{softPictureText(tt, e)}</p>}
           {e.kind === 'src' && lookControls(w, onChange)}
           {e.kind === 'repeat' && (
             <>
@@ -176,6 +178,9 @@ export default function ElementRow({
                       <FieldChooser groups={rowGroups(r.kind)} value={chosen}
                                     label={r.heading ? `${r.heading} ${part}` : part}
                                     onChoose={key => onChooseRow(r, key)} onClose={() => onOpen(null)} />
+                    )}
+                    {chosen && softPictureText(tt, r) && (
+                      <p className={own.explainText} role="status">{softPictureText(tt, r)}</p>
                     )}
                     {r.kind === 'src' && chosen && lookControls(
                       w.rowLook?.[r.selector] || {},

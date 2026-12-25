@@ -30,6 +30,7 @@ const ALLOWED = {
   'src/lib/slots.js': 'the one place the sentence is built',
   'src/lib/formatCatalogue.js': 'a format\'s entrant limit, checked against the field, never printed as a count',
   'src/lib/seo.js': 'a description for crawlers that already says "{n} of {max} places taken" and omits it when there is no cap',
+  'src/lib/whatYouGet.js': 'how many a tournament is for, left out when there is no cap; import free, so it cannot ask slots.js',
   'src/i18n/dictionaries.js': 'words only',
 };
 

@@ -94,6 +94,11 @@ const ResetPassword = () => {
     // setSnackbarType('success');
     // setOpen(true);
   };
+  // Opened with no reset under way, the form could only be filled in to be
+  // refused, so it starts where a reset starts.
+  useEffect(() => {
+    if (!localStorage.getItem('resetTicket')) router.replace('/forgot-password');
+  }, [router]);
   useEffect(() => {
     if (open && snackbarType === 'success') {
       const timer = setTimeout(() => {

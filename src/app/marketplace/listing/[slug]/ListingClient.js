@@ -18,6 +18,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import ReviewsSection from '@/components/reviews/ReviewsSection';
 import RatingLine from '@/components/reviews/RatingLine';
+import { Lead, MainButton, Promises } from '@/components/ladder/Ladder';
+import BuyBar from '@/components/ladder/BuyBar';
+import ladder from '@/components/ladder/ladder.module.css';
+import { listingPromises } from '@/lib/promises';
+import { listingGets } from '@/lib/whatYouGet';
+import { keepRating } from '@/lib/reviews';
+import { coinsAsNgn } from '@/lib/currency';
 import { useSession } from 'next-auth/react';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
@@ -213,6 +220,7 @@ export default function ListingClient({ slug }) {
                 </div>
 
                 <h1 className={styles.listingTitle}>{listing.title}</h1>
+                <Lead gets={listingGets(listing)} />
                 <div className={styles.listingMeta}>
                   <span className={styles.metaPill}>
                     {tt(`mk.kind.${listing.kind}`, listing.kind)}
@@ -272,8 +280,21 @@ export default function ListingClient({ slug }) {
                   </section>
                 )}
 
+                {signedIn && !mine && listing.status === 'active' && (
+                  <div className={ladder.again}>
+                    <MainButton label={tt('mk.buy', 'Buy this')} disabled={busy} onPress={askQuote} />
+                  </div>
+                )}
+
                 <ReviewsSection kind="listing" refId={listing.slug || slug}
-                  title={tt('mk.reviews', 'What buyers said')} />
+                  title={tt('mk.reviews', 'What buyers said')}
+                  onSummary={keepRating(setListing)} />
+
+                {signedIn && !mine && listing.status === 'active' && (
+                  <div className={ladder.again}>
+                    <MainButton label={tt('mk.buy', 'Buy this')} disabled={busy} onPress={askQuote} />
+                  </div>
+                )}
               </div>
 
               <aside className={styles.rail}>
@@ -286,6 +307,14 @@ export default function ListingClient({ slug }) {
                       {tt(`mk.priceKind.${listing.price_kind}`, listing.price_kind)}
                     </span>
                   )}
+
+                  {Number(listing.price) > 0 && (
+                    <p className={ladder.against}>
+                      {tt('ladder.coinsAre', 'That is {naira}.').replace('{naira}', coinsAsNgn(listing.price))}
+                    </p>
+                  )}
+                  <RatingLine rating={listing.rating} href="#reviews" />
+                  <Promises list={listingPromises(listing)} />
 
                   {!signedIn ? (
                     <p className={styles.stateText}>
@@ -303,10 +332,14 @@ export default function ListingClient({ slug }) {
                     </p>
                   ) : (
                     <div className={styles.actionRow}>
-                      <button type="button" className={styles.primaryBtn} disabled={busy}
-                              onClick={askQuote}>
-                        {tt('mk.buy', 'Buy this')}
-                      </button>
+                      {listing.status === 'active' ? (
+                        <MainButton label={tt('mk.buy', 'Buy this')} disabled={busy}
+                                    onPress={askQuote} />
+                      ) : (
+                        <p className={styles.stateText}>
+                          {tt('ladder.notForSale', 'This is not for sale right now.')}
+                        </p>
+                      )}
                       <button type="button" className={styles.ghostBtn} disabled={busy}
                               onClick={ask}>
                         {tt('mk.ask', 'Ask a question')}
@@ -352,6 +385,11 @@ export default function ListingClient({ slug }) {
         </div>
       </main>
 
+      {listing && signedIn && !mine && listing.status === 'active' && !quote && (
+        <BuyBar watch={listing.listing_id}
+          price={`${(listing.price || 0).toLocaleString()} VC`}
+          label={tt('mk.buy', 'Buy this')} disabled={busy} onPress={askQuote} />
+      )}
       <BottomMenu />
 
       {/* The quote, before anything moves. Both numbers, and the total. */}

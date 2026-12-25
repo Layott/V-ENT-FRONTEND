@@ -1,6 +1,14 @@
 'use client';
 
 import ReviewsSection from '@/components/reviews/ReviewsSection';
+import RatingLine from '@/components/reviews/RatingLine';
+import { Lead, MainButton, Promises } from '@/components/ladder/Ladder';
+import BuyBar from '@/components/ladder/BuyBar';
+import ladder from '@/components/ladder/ladder.module.css';
+import { membershipPromises } from '@/lib/promises';
+import { membershipGets } from '@/lib/whatYouGet';
+import { keepRating } from '@/lib/reviews';
+import { formatNgn } from '@/lib/currency';
 // One membership, readable by anybody, joinable by somebody with an account.
 //
 // The Subscribe button is never rendered live to a stranger to be refused on
@@ -219,6 +227,19 @@ const PlanPageClient = ({ slug }) => {
   const shortOfCoins = walletVc !== null
     && !plan.is_free && !hasCard && walletVc < plan.price_vc;
 
+  // The one button and who may press it (inbox 723). The organiser of a plan
+  // is never offered their own.
+  const canJoin = viewer.signedIn && !mine?.has_access && !plan.can_manage
+    && plan.status === 'public' && !shortOfCoins;
+  const joinLabel = joining
+    ? tt('billing.joining', 'Joining...')
+    : plan.trial_days
+      ? tt('billing.startTrial', 'Start the free trial')
+      : tt('billing.join', 'Join for {price}').replace('{price}', priceLabel(tt, plan));
+  const mainAgain = canJoin
+    ? <div className={ladder.again}><MainButton label={joinLabel} disabled={joining} onPress={() => subscribe()} /></div>
+    : null;
+
   return shell(
     <div className={styles.column}>
       <PinPrompt open={pinOpen} busy={joining} error={pinError}
@@ -233,7 +254,14 @@ const PlanPageClient = ({ slug }) => {
         </Link>
       ) : null}
 
-      <PlanCard plan={plan} as="h1">
+      <PlanCard plan={plan} as="h1" lead={<Lead gets={membershipGets(plan)} />}>
+        {!plan.is_free && plan.interval === 'yearly' && plan.price_ngn > 0 ? (
+          <p className={ladder.against}>
+            {tt('ladder.yearAMonth', 'That is about {naira} a month.')
+              .replace('{naira}', formatNgn(plan.price_ngn / 12))}
+          </p>
+        ) : null}
+        <RatingLine rating={plan.rating} href="#reviews" />
         {mine?.has_access ? (
           <div className={planStyles.actions}>
             <span className={`${planStyles.chip} ${planStyles.chipMine}`}>
@@ -247,8 +275,13 @@ const PlanPageClient = ({ slug }) => {
               {tt('billing.manageMembership', 'Manage this membership')}
             </Link>
           </div>
+        ) : plan.can_manage ? (
+          <p className={ladder.against}>
+            {tt('ladder.yourPlan', 'This is your membership, so there is nothing to join.')}
+          </p>
         ) : (
           <>
+            <Promises list={membershipPromises(plan)} />
             {shortOfCoins ? (
               <div className={styles.blocker}>
                 <span>
@@ -277,17 +310,13 @@ const PlanPageClient = ({ slug }) => {
               returnTo={`/plans/${plan.slug}`}
             >
               <div className={planStyles.actions}>
-                <button type="button" className={planStyles.action}
-                        disabled={joining || shortOfCoins || !viewer.signedIn
-                          || plan.status !== 'public'}
-                        onClick={() => subscribe()}>
-                  {joining
-                    ? tt('billing.joining', 'Joining...')
-                    : plan.trial_days
-                      ? tt('billing.startTrial', 'Start the free trial')
-                      : tt('billing.join', 'Join for {price}')
-                        .replace('{price}', priceLabel(tt, plan))}
-                </button>
+                {plan.status === 'public' && viewer.signedIn ? (
+                  <MainButton label={joinLabel}
+                              disabled={joining || shortOfCoins}
+                              onPress={() => subscribe()} />
+                ) : plan.status !== 'public' ? (
+                  <p className={styles.body}>{tt('ladder.planClosed', 'Nobody new can join this membership right now.')}</p>
+                ) : null}
               </div>
             </NeedsAccount>
           </>
@@ -347,7 +376,11 @@ const PlanPageClient = ({ slug }) => {
         ) : null}
       </section>
 
-      <ReviewsSection kind="membership" refId={plan.slug} />
+      {mainAgain}
+      <ReviewsSection kind="membership" refId={plan.slug} onSummary={keepRating(setPlan)} />
+      {mainAgain}
+      {canJoin ? <BuyBar watch={memberContent.length} price={priceLabel(tt, plan)}
+        label={joinLabel} disabled={joining} onPress={() => subscribe()} /> : null}
     </div>,
   );
 };

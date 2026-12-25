@@ -55,6 +55,11 @@ import { prizeText, prizeRowText, prizeOf, coinText, formatPrizeMoney } from '@/
 import BackLink from '@/components/back-link/BackLink';
 import ReviewsSection from '@/components/reviews/ReviewsSection';
 import { keepRating } from '@/lib/reviews';
+import BuyBox, { Lead, MainButton } from '@/components/ladder/Ladder';
+import BuyBar from '@/components/ladder/BuyBar';
+import ladder from '@/components/ladder/ladder.module.css';
+import { tournamentPromises } from '@/lib/promises';
+import { tournamentGets } from '@/lib/whatYouGet';
 import ResumeCard from '@/components/registration-draft/ResumeCard';
 import { readDraft } from '@/lib/registrationDraft';
 import { authHeader } from '@/lib/authHeader';
@@ -453,6 +458,38 @@ export const ViewTournamentContent = ({
                 ? tt('tournament.opensOn', 'Entry opens {date}').replace('{date}', () => formatDateTime(opensAt))
                 : capacity > 0 && Number(tournament.current_participants) >= capacity
                   ? tt('tournament.full', 'Full') : null;
+  // The ladder around Register (inbox 723). One answer for who can enter,
+  // read by the box, its repeat and the phone bar.
+  // An organisation's tournaments people may also play, so they keep Register.
+  const runs = isOrganizer || (isHelper && !runsForOrg);
+  const canEnter = !runs && !blocked && !viewer.loading;
+  const enterLabel = tt("ui.register.d672", "Register");
+  const registerHref = `/tournaments/${id}/register`;
+  const fee = tournament.entry_fee === 'Paid' ? entryFeeVc(tournament) : 0;
+  const covered = !!tournament.entry_covered_by_ticket;
+  const priceText = covered
+    ? tt("ui.event.ticket.covers.entry.9cea", "Your event ticket covers entry")
+    : tournament.entry_needs_ticket && tournament.event
+      ? tt('ladder.entryWithTicket', 'Entry comes with a ticket to {event}')
+        .replace('{event}', () => tournament.event.name)
+      : fee > 0
+        ? tt('ladder.entryFee', 'Entry {vc} VC, which is {naira}')
+          .replace('{vc}', formatNumber(fee)).replace('{naira}', coinsAsNgn(fee))
+        : tt('ladder.freeEntry', 'Free entry');
+  const onTop = Number(tournament.entry_service_fee_vc) || 0;
+  const paysEntry = fee > 0 && !covered && !tournament.entry_needs_ticket;
+  const againstText = [
+    paysEntry && onTop > 0 && tt('ladder.entryOnTop', 'Plus a {vc} VC service fee.').replace('{vc}', formatNumber(onTop)),
+    paysEntry && tournament.shared_ticketing && tournament.event
+      && tt('ladder.freeWithTicket', 'Free with a ticket to {event}.').replace('{event}', () => tournament.event.name),
+  ].filter(Boolean).join(' ');
+  const toReviews = () => {
+    openTab('overview');
+    setTimeout(() => document.getElementById('reviews')?.scrollIntoView(), 400);
+  };
+  const mainAgain = canEnter && viewer.signedIn
+    ? <div className={ladder.again}><MainButton label={enterLabel} href={registerHref} /></div>
+    : null;
   return <div className={styles.pageContainer}>
       <Header />
       <MobileHeader />
@@ -520,6 +557,7 @@ export const ViewTournamentContent = ({
                     </span>
                   </div>
                   <h1 className={styles.heroTitle}>{tournament.name || tournament.tournament_title || tx("Untitled Tournament")}</h1>
+                  <Lead gets={tournamentGets(tournament)} />
                   <p className={styles.heroOrganizer}>{tt('tournament.byName', 'by {name}').replace('{name}', organizerDisplayName)}</p>
                 </div>
                 <div className={styles.heroActions}>
@@ -567,15 +605,27 @@ export const ViewTournamentContent = ({
                     // The API refuses, so say why instead of offering a
                     // button that always errors.
                     ? <button className={styles.primaryBtn} disabled>{blocked}</button>
-                    : <NeedsAccount compact action={tt('next.registerAction', 'enter this tournament')}>
-                      <Link href={`/tournaments/${id}/register`}>
-                        <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.register.d672", "Register")}</button>
-                      </Link>
-                    </NeedsAccount>}
+                    : null}
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Price, the score, the worries and the one button (inbox 723). */}
+          {canEnter && <div className={styles.viewerPanels}><BuyBox
+            price={priceText}
+            against={againstText}
+            rating={tournament.rating}
+            onRating={toReviews}
+            promises={tournamentPromises(tournament)}>
+            {tournament.registration_closes_at && <p className={ladder.against}>
+              {tt('ladder.entriesClose', 'Entries close {date}.')
+                .replace('{date}', () => formatDateTime(tournament.registration_closes_at))}
+            </p>}
+            <NeedsAccount action={tt('next.registerAction', 'enter this tournament')}>
+              <MainButton label={enterLabel} href={registerHref} />
+            </NeedsAccount>
+          </BuyBox></div>}
 
           {!isOrganizer && !ended && !tournament.is_registered && !registrationClosed && myDraft && <ResumeCard
             draft={myDraft} token={token} showTitle={false} onGone={() => setMyDraft(null)} />}
@@ -602,7 +652,8 @@ export const ViewTournamentContent = ({
           <NextActions tournamentRef={tournament.tournament_id || tournament.id || id}
                        slug={tournament.slug} token={token} onOpenTab={openTab}
                        onOpenMatch={setOpenMatchId}
-                       skip={removed || ended ? REMOVED_SKIP : entry ? MATCH_ACTIONS : undefined} />
+                       skip={removed || ended ? REMOVED_SKIP : entry ? MATCH_ACTIONS
+                         : canEnter ? ['register'] : undefined} />
 
           {/* Check-in. Renders only when this tournament uses one and the
               viewer is either an entrant or the organiser. */}
@@ -700,8 +751,10 @@ export const ViewTournamentContent = ({
             {tab === 'overview' && <OverviewPanel tournament={tournament} token={token}
               isOrganizer={isOrganizer} isHelper={isHelper} tournamentRef={id}
               entrant={!removed && !!(tournament.is_registered || entry)} closed={registrationClosed || !!ended} />}
+            {tab === 'overview' && mainAgain}
             {tab === 'overview' && <ReviewsSection kind="tournament" refId={tournament.slug || id}
               onSummary={keepRating(setTournament)} />}
+            {tab === 'overview' && mainAgain}
             {tab === 'rules' && <RulesPanel tournament={tournament} />}
             {tab === 'bracket' && <BracketPanel tournamentId={id}
               /* The fixtures endpoint takes the numeric id, not the slug, and
@@ -727,6 +780,8 @@ export const ViewTournamentContent = ({
       {openMatchId && !viewer.loading && <MatchRoom matchId={openMatchId} tournamentRef={tournament.slug || id}
         token={token} onClose={closeMatch} onChanged={refreshTournament} />}
 
+      {canEnter && viewer.signedIn && <BuyBar watch={tab} price={paysEntry ? priceText : ''}
+        label={enterLabel} href={registerHref} />}
       <BottomMenu />
     </div>;
 };

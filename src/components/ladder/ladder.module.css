@@ -1,0 +1,137 @@
+/* The price, the worries and the one button. Surfaces and space, no lines. */
+
+.lead {
+  margin: 0;
+  font-size: var(--fs-p-size-mobile);
+  font-weight: var(--fw-medium);
+  line-height: 1.5;
+  color: var(--ink-80, rgba(255, 255, 255, 0.8));
+  overflow-wrap: anywhere;
+}
+
+.box {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 1.25rem;
+  border-radius: 14px;
+  background-color: var(--overlay-gray);
+  margin-bottom: 1.25rem;
+  min-width: 0;
+}
+
+.price {
+  margin: 0;
+  font-size: var(--mobile-h3-size);
+  font-weight: var(--fw-bold);
+  color: #fff;
+}
+
+.against {
+  margin: 0;
+  font-size: var(--fs-p-size-mobile);
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.promises {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.promise {
+  margin: 0;
+  font-size: var(--fs-p-size-mobile);
+  line-height: 1.5;
+  color: var(--ink-70, rgba(255, 255, 255, 0.7));
+}
+
+.main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  padding: 0 1.75rem;
+  border: none;
+  border-radius: 10px;
+  font-family: inherit;
+  font-size: var(--fs-p-size-desktop);
+  font-weight: var(--fw-semi-bold);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.main:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* A second, quieter press: never a second loud button. */
+.quiet {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: none;
+  border-radius: 10px;
+  background-color: #33343a;
+  color: #fff;
+  font-family: inherit;
+  font-size: var(--fs-p-size-mobile);
+  font-weight: var(--fw-medium);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.under {
+  margin: 0 0 1.25rem;
+}
+
+.under:empty {
+  display: none;
+}
+
+.again {
+  display: flex;
+  justify-content: center;
+  margin: 1.5rem 0;
+}
+
+.bar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 70px;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.6rem 1rem;
+  background-color: #2a2b30;
+}
+
+.bar > :last-child {
+  flex: 1;
+}
+
+.barPrice {
+  font-size: var(--fs-p-size-mobile);
+  font-weight: var(--fw-semi-bold);
+  color: #fff;
+  min-width: 0;
+}
+
+@media only screen and (min-width: 1024px) {
+  .bar {
+    display: none;
+  }
+}
+
+@media only screen and (max-width: 640px) {
+  .box .main {
+    width: 100%;
+  }
+}

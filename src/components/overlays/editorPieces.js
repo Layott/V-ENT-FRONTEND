@@ -16,6 +16,7 @@ export function piecesOf(elements, shapes, looks) {
     ...elements.filter(e => !addedIdOf(e.selector)),
     ...elements.flatMap(e => (e.row_fields || []).filter(f => f.piece).map(f => ({
       selector: f.piece, kind: f.kind, part: true, heading: f.heading, sample: f.sample, look: f.look,
+      natural: f.natural, stretch: f.stretch,
     }))),
     ...(looks.added || []).map(r => {
       const e = drawn.get(addedSelector(r.id)) || {};

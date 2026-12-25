@@ -48,6 +48,7 @@
   color: var(--ink-38, rgba(255, 255, 255, 0.38));
 }
 .pageActions { display: flex; gap: 0.65rem; flex-wrap: wrap; }
+.pageActions .actBtn { min-height: 44px; padding: 0 1rem; font-size: 0.8125rem; border-radius: 10px; }
 
 /* Cards */
 .card {

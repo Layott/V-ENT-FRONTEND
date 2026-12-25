@@ -32,6 +32,7 @@ import CheckoutGames, { GamesJoinedNote, recallPicks, rememberPicks } from '@/co
 import { QUOTE_CODES, useCurrencyQuotes } from '@/lib/payCurrency';
 import { formatPrice, isForeign, tierIsFree } from '@/lib/eventMoney';
 import { appLocale } from '@/lib/appLocale';
+import { Promises } from '@/components/ladder/Ladder';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -40,7 +41,8 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 // pay it: `token` attaches the tickets to the account of whoever is signed
 // in, and `defaultEmail` saves them typing the address they already gave.
 export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, onOpenGames,
-                                        currency = 'NGN', token = '', defaultEmail = '' }) {
+                                        currency = 'NGN', token = '', defaultEmail = '',
+                                        promises = [] }) {
   const tt = useT();
 
   const { perOrder, perTicket, maxPerEmail } = useCheckoutFields(eventRef);
@@ -456,6 +458,7 @@ export default function GuestCheckout({ eventRef, tier, code, onDone, onClose, o
 
       {paid && !foreign && provider === 'flutterwave' && <CurrencyChoice quotes={quotes} />}
 
+      {paid && <Promises list={promises} />}
       <button type="button" className={styles.buy} disabled={busy || !email.trim() || (paid && (!payWith || !cardTakesIt))}
               onClick={submit}>
         {busy ? tt('ui.saving.8f2a', 'Saving…')
