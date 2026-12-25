@@ -7,6 +7,7 @@
  * seats is scored beside the list instead.
  */
 import { useEffect, useMemo, useState } from 'react';
+import MatchStart from '@/components/match-start/MatchStart';
 import MatchDiagram from '@/components/tournament-manage/MatchDiagram';
 import TieScoring from '@/components/tournament-manage/TieScoring';
 import { statusWord } from '@/components/view-tournament/match-room/matchWords';
@@ -86,7 +87,7 @@ export default function MatchControlPanel({
     };
     const where = [m.scheduled_at ? formatWithZone(m.scheduled_at) : '', m.wave, m.station].filter(Boolean).join(' · ');
     return (
-      <li key={m.id}>
+      <li key={m.id} className={m.start && !over ? styles.startable : undefined}>
         <button type="button" className={`${styles.match} ${isLeague && live?.id === m.id ? styles.picked : ''}`}
                 onClick={() => press(m.id)}>
           <span className={styles.top}>
@@ -101,6 +102,13 @@ export default function MatchControlPanel({
           {side(2)}
           {where && <span className={styles.where}>{where}</span>}
         </button>
+        {/* Several can be started, each with its own press, without opening any. */}
+        {!over && m.start && (
+          <div className={styles.starting}>
+            <MatchStart path={`/tournament/match/${m.id}/start/`} token={token} start={m.start}
+                        startedAt={m.started_at} name={m.title} onDone={onSaved} onRefused={onSaved} />
+          </div>
+        )}
       </li>
     );
   };

@@ -153,6 +153,9 @@ const flattenMatches = (rounds = []) => rounds.flatMap(r => (r.matches || []).ma
   slots: m.slots || [],
   winner: m.winner || null,
   scheduled_at: m.scheduled_at || null,
+  // What may be pressed about its start, and when it began (inbox 758).
+  start: m.start || null,
+  started_at: m.started_at || null,
   station: m.station || '',
   wave: m.wave || '',
   forfeit_reason: m.forfeit_reason || null,

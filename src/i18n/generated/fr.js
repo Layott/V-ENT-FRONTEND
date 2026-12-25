@@ -13448,7 +13448,6 @@ const table = {
  "station.shootout": "Tirs au but",
  "station.pensFor": "Tirs au but marqués par {name}",
  "station.savePens": "Enregistrer les tirs au but",
- "station.start": "Démarrer",
  "studio.pens": "{a} - {b} t.a.b.",
  "onAir.couldNotSave": "Cela n'a pas changé ce qui est à l'antenne.",
  "station.couldNotScore": "Le score n'a pas changé.",

@@ -13448,7 +13448,6 @@ const table = {
  "station.shootout": "Penáltis",
  "station.pensFor": "Penáltis marcados por {name}",
  "station.savePens": "Guardar os penáltis",
- "station.start": "Iniciar",
  "studio.pens": "{a} - {b} pen.",
  "onAir.couldNotSave": "Isso não alterou o que está no ar.",
  "station.couldNotScore": "O resultado não mudou.",

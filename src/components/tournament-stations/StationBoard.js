@@ -14,6 +14,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useSession } from 'next-auth/react';
 import AuthHeader from '@/components/auth-header/AuthHeader';
+import MatchStart from '@/components/match-start/MatchStart';
 import MatchRoom from '@/components/view-tournament/match-room/MatchRoom';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -205,11 +206,11 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
         </span>
         {signedIn && board?.may_record && kind !== 'done' &&
           <span className={styles.actions}>
-            {kind === 'next' && m.participant_1 && m.participant_2 &&
-              <button type="button" className={styles.quiet} disabled={sending}
-                      onClick={() => sendLive(m, { score_p1: 0, score_p2: 0 })}>
-                {tt('station.start', 'Start')}
-              </button>}
+            {/* A real start, never a typed 0-0 (inbox 758). */}
+            <MatchStart path={`/tournament/match/${m.match_id}/start/`} token={token} start={m.start}
+                        strong={kind === 'next' && !board.now.length && m === board.next[0]}
+                        startedAt={m.started_at} onDone={() => load({ quiet: true })}
+                        onRefused={() => load({ quiet: true })} />
             <button type="button" className={kind === 'now' ? styles.primary : styles.quiet}
                     onClick={() => setOpenMatch(m.match_id)}>
               {kind === 'now' ? tt('station.enterResult', 'Enter the result') : tt('station.open', 'Open')}
