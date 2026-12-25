@@ -9,6 +9,9 @@
   padding-bottom: 7rem;
 }
 
+/* The step's name, clear of the first card under it. */
+.createTournamentContainer h2 { margin-bottom: 1rem; }
+
 @media only screen and (min-width: 768px) {
   .createTournamentContainer {
     margin-left: var(--shell-offset);

@@ -1,5 +1,5 @@
 .outerProgressMenuContainer {
-  height: 32px;
+  height: 44px;
   width: 100%;
   overflow-x: auto;
   white-space: nowrap;
@@ -8,8 +8,12 @@
   scrollbar-width: none;
 }
 
+/* Chrome before 121 does not know scrollbar-width and drew a bar across the
+   steps on a phone. */
+.outerProgressMenuContainer::-webkit-scrollbar { display: none; }
+
 .progressMenuContainer {
-  height: 30px;
+  height: 44px;
   width: fit-content;
 
   background-color: #393A40;
@@ -73,10 +77,10 @@
 
 @media only screen and (min-width: 768px) {
   .outerProgressMenuContainer {
-    height: 42px;
+    height: 44px;
   }
   .progressMenuContainer {
-    height: 40px;
+    height: 44px;
     border-radius: 20px;
   }
   .progressBTN {
