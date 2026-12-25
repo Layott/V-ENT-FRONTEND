@@ -99,6 +99,8 @@ export default function FloorBoard({ tournamentRef }) {
   const shown = onlyWaiting ? matches.filter(m => !m.station) : matches;
   // What is on each station now: how the room looks at a glance.
   const on = (name) => matches.filter(m => m.station === name).length;
+  const isBroken = (name) => board?.stations.some(s => s.name === name && s.working === false);
+  const outOfOrder = () => tt('stations.outOfOrder', 'Out of order');
 
   return (
     <div className={styles.page}>
@@ -146,8 +148,10 @@ export default function FloorBoard({ tournamentRef }) {
                   <ul className={styles.stationList}>
                     {board.stations.map(s => <li key={s.slug} className={styles.stationChip}>
                         <span>{s.name}</span>
-                        <span className={styles.count}>{on(s.name) === 0 ? tt('floor.free', 'Free')
-                          : tt('floor.onIt', '{n} open').replace('{n}', () => on(s.name))}</span>
+                        {s.from_house && <span className={styles.count}>{s.from_house}</span>}
+                        {s.working === false && <span className={styles.broken}>{outOfOrder()}</span>}
+                        {(s.working !== false || on(s.name) > 0) && <span className={styles.count}>{on(s.name) === 0 ? tt('floor.free', 'Free')
+                          : tt('floor.onIt', '{n} open').replace('{n}', () => on(s.name))}</span>}
                       </li>)}
                   </ul>
                 </section>)}
@@ -185,9 +189,15 @@ export default function FloorBoard({ tournamentRef }) {
                           <option value="">{tt('floor.none', 'No station')}</option>
                           {m.station && !board.stations.some(s => s.name === m.station)
                             && <option value={m.station}>{m.station}</option>}
-                          {board.stations.map(s => <option key={s.slug} value={s.name}>{s.name}</option>)}
+                          {board.stations.map(s => <option key={s.slug} value={s.name}
+                            disabled={s.working === false && s.name !== m.station}>
+                            {s.working === false ? `${s.name} (${outOfOrder()})` : s.name}
+                          </option>)}
                         </select>}
                       </div>
+                      {m.station && isBroken(m.station) && <p className={styles.broken}>
+                          {tt('floor.moveOff', '{station} is out of order. Move this match to another station.').replace('{station}', () => m.station)}
+                        </p>}
                       {asked?.match === m.match_id && (asked.text
                         ? <p className={styles.problem} role="alert">{asked.text}</p>
                         : <div className={styles.problem} role="alert">

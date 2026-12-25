@@ -37,11 +37,12 @@ export default function OrgHostsPanel({ orgRef, orgName, token }) {
   useEffect(() => { load(); }, [load]);
   useAutoRefresh(() => load({ quiet: true }), [base, token], { enabled: !busy });
 
-  const leave = async (row) => {
+  // Accept, or leave/decline: both answer the whole list.
+  const answer = async (row, what) => {
     setBusy(true);
     setProblem('');
     try {
-      const { ok, data } = await call(`${base}${row.ref}/leave/`, token, {});
+      const { ok, data } = await call(`${base}${row.ref}/${what}/`, token, {});
       if (ok) {
         setRows(data.data.rows);
         setAsking('');
@@ -53,6 +54,10 @@ export default function OrgHostsPanel({ orgRef, orgName, token }) {
     }
   };
 
+  // Requests waiting for an answer sit above what is already accepted.
+  const ordered = rows && [...rows.filter(r => r.state === 'asked'), ...rows.filter(r => r.state !== 'asked')];
+  const askedBy = (row) => row.asked_by?.username || row.asked_by;
+
   return <section className={styles.panel}>
       <div className={styles.panelHeader}>
         <h2 className={styles.panelTitle}>
@@ -61,7 +66,7 @@ export default function OrgHostsPanel({ orgRef, orgName, token }) {
         </h2>
       </div>
       <p className={styles.bioText}>
-        {tt('orgHosts.intro', 'Tournaments whose organiser says they are played at {org}. Open one to set which station each match is on.')
+        {tt('orgHosts.intro', 'Organisers ask to play a tournament at {org}. Accept it, then set which station each match is on.')
           .replace('{org}', () => orgName || '')}
       </p>
       {problem && <div className={styles.runsProblem} role="alert">
@@ -78,22 +83,34 @@ export default function OrgHostsPanel({ orgRef, orgName, token }) {
               .replace('{org}', () => orgName || '')}
           </p>
         : <ul className={styles.teamList}>
-            {rows.map(row => <li key={row.ref} className={`${styles.teamRow} ${styles.runRow}`}>
+            {ordered.map(row => { const waiting = row.state === 'asked'; return <li key={row.ref} className={`${styles.teamRow} ${styles.runRow}`}>
                 <div className={styles.teamMeta}>
                   <span className={styles.teamName}>{row.tournament.title}</span>
                   <span className={`${styles.teamSub} ${styles.runSub}`}>
+                    {waiting && <span className={styles.runChip}>{tt('orgHosts.asked', 'Waiting for your answer')}</span>}
                     {row.tournament.game && <span>{row.tournament.game}</span>}
                     {row.tournament.start_date && <span>{formatDateTime(row.tournament.start_date)}</span>}
+                    {waiting && askedBy(row) && <span>{tt('orgHosts.askedBy', 'Asked by @{name}').replace('{name}', () => askedBy(row))}</span>}
                   </span>
                 </div>
                 <div className={styles.runActions}>
                   {asking === row.ref ? <>
-                      <span className={styles.runNote} role="alert">{tt('orgHosts.sure', 'Stop hosting it? You can no longer set its stations.')}</span>
-                      <button type="button" className={`${styles.miniBtn} ${styles.miniBtnDanger}`} disabled={busy} onClick={() => leave(row)}>
-                        {tt('orgHosts.sureYes', 'Yes, stop')}
+                      <span className={styles.runNote} role="alert">
+                        {waiting ? tt('orgHosts.declineSure', 'Decline it? The organiser is told.')
+                          : tt('orgHosts.sure', 'Stop hosting it? You can no longer set its stations.')}
+                      </span>
+                      <button type="button" className={`${styles.miniBtn} ${styles.miniBtnDanger}`} disabled={busy} onClick={() => answer(row, 'leave')}>
+                        {waiting ? tt('orgHosts.declineYes', 'Yes, decline') : tt('orgHosts.sureYes', 'Yes, stop')}
                       </button>
                       <button type="button" className={styles.miniBtn} disabled={busy} onClick={() => setAsking('')}>
                         {tt('venueShows.keep', 'Keep it')}
+                      </button>
+                    </> : waiting ? <>
+                      <button type="button" className={styles.miniBtn} disabled={busy} onClick={() => setAsking(row.ref)}>
+                        {tt('orgHosts.decline', 'Decline')}
+                      </button>
+                      <button type="button" className={styles.primaryBtn} disabled={busy} onClick={() => answer(row, 'accept')}>
+                        {tt('orgHosts.accept', 'Accept')}
                       </button>
                     </> : <>
                       <button type="button" className={styles.miniBtn} onClick={() => setAsking(row.ref)}>
@@ -104,7 +121,7 @@ export default function OrgHostsPanel({ orgRef, orgName, token }) {
                       </Link>
                     </>}
                 </div>
-              </li>)}
+              </li>; })}
           </ul>}
     </section>;
 }

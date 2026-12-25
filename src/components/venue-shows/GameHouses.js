@@ -4,14 +4,18 @@
  * may set which station each match of this tournament is played on, inside the
  * stations panel. The API decides who may see it and which can be picked.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatDate } from '@/lib/datetime';
+import { useAutoRefresh } from '@/lib/useLiveData';
 import { call, GrantRows } from './VenueShows';
+import HouseStationPicker from './HouseStationPicker';
 import styles from './venue-shows.module.css';
 
-export default function GameHouses({ tournamentRef, token }) {
+// `version` changes when the tournament's stations do, which changes what is
+// already added here; `onChanged` tells the panel above to read them again.
+export default function GameHouses({ tournamentRef, token, version = '', onChanged }) {
   const tt = useT();
   const [card, setCard] = useState(null);
   const [failed, setFailed] = useState(false);
@@ -20,18 +24,24 @@ export default function GameHouses({ tournamentRef, token }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const base = `/tournament/${encodeURIComponent(tournamentRef || '')}/houses/`;
+  // A refresh that left before a press must not draw over its answer.
+  const turn = useRef(0);
+  const seen = useRef(version);
 
-  const load = useCallback(async () => {
-    setFailed(false);
-    setError('');
+  const load = useCallback(async ({ quiet = false } = {}) => {
+    if (!quiet) setFailed(false);
+    if (!quiet) setError('');
+    const mine = turn.current;
     try {
       const { ok, data } = await call(base, token);
+      if (mine !== turn.current) return;
       if (ok) setCard(data.data);
-      else if (data?.code !== 'TOURNAMENT_NOT_FOUND') {
+      else if (!quiet && data?.code !== 'TOURNAMENT_NOT_FOUND') {
         setError(apiMessage(tt, data, 'gameHouses.loadFailed', 'The game houses could not be loaded.'));
         setFailed(true);
       }
     } catch {
+      if (quiet) return;
       setError(tt('gameHouses.loadFailed', 'The game houses could not be loaded.'));
       setFailed(true);
     }
@@ -40,8 +50,16 @@ export default function GameHouses({ tournamentRef, token }) {
   }, [base, token]);
 
   useEffect(() => { if (token && tournamentRef) load(); }, [load, token, tournamentRef]);
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    load({ quiet: true });
+  }, [version, load]);
+  // The house answers from its own screen or system.
+  useAutoRefresh(() => load({ quiet: true }), [base, token], { interval: 30000, enabled: !busy });
 
   const send = async (path, body, key, fallback) => {
+    turn.current += 1;
     setBusy(true);
     setError('');
     try {
@@ -53,6 +71,7 @@ export default function GameHouses({ tournamentRef, token }) {
       setCard(data.data);
       setPicked('');
       setAsking('');
+      onChanged?.();
     } catch {
       setError(tt(key, fallback));
     } finally {
@@ -74,7 +93,7 @@ export default function GameHouses({ tournamentRef, token }) {
         </>}
       {card && <>
           <p className={styles.hint}>
-            {tt('gameHouses.intro', 'Its people can set which station each match is played on, from their own account. They cannot change results, entries or anything else.')}
+            {tt('gameHouses.intro', 'Ask a game house. Once it accepts, its people and its own system can see the bracket, show it on the screens there, and set which station each match is played on. They cannot change results, entries or anything else.')}
           </p>
           <GrantRows
             grants={card.rows.map(r => ({ ...r, partner: r.house }))}
@@ -82,9 +101,16 @@ export default function GameHouses({ tournamentRef, token }) {
               ? tt('gameHouses.noneOnVent', 'No game house is on V-ENT yet. A game house makes an organisation and picks "Game house" as what it is.')
               : tt('gameHouses.none', 'Not played at a game house yet.')}
             describe={(row) => [row.house.location,
-              tt('gameHouses.since', 'Added on {date}.').replace('{date}', formatDate(row.added_at))].filter(Boolean).join(' · ')}
-            sure={(row) => tt('gameHouses.sure', 'Take it back? The people at {name} stop being able to set stations at once.')
+              row.state === 'asked' ? tt('gameHouses.waiting', 'Waiting for their answer')
+                : tt('gameHouses.accepted', 'Accepted on {date}.').replace('{date}', () => formatDate(row.accepted_at))]
+              .filter(Boolean).join(' · ')}
+            sure={(row) => (row.state === 'asked'
+              ? tt('gameHouses.sureAsked', 'Withdraw the request to {name}?')
+              : tt('gameHouses.sure', 'Take it back? The people at {name} stop being able to set stations at once.'))
               .replace('{name}', () => row.house.name)}
+            extra={(row) => row.state === 'accepted' && <HouseStationPicker row={row} busy={busy}
+              onUse={(refs) => send(`${base}${row.ref}/stations/`, { stations: refs },
+                'gameHouses.useFailed', 'Those stations could not be added.')} />}
             asking={asking}
             onAsk={setAsking}
             busy={busy}
@@ -101,7 +127,7 @@ export default function GameHouses({ tournamentRef, token }) {
               </label>
               <button type="button" className={styles.primary} disabled={busy || !picked}
                       onClick={() => send(base, { house: picked }, 'gameHouses.addFailed', 'That game house could not be added.')}>
-                {busy ? tt('venueShows.saving', 'Saving...') : tt('gameHouses.add', 'Play it there')}
+                {busy ? tt('venueShows.saving', 'Saving...') : tt('gameHouses.add', 'Ask to play it there')}
               </button>
             </div>}
           {error && <p className={styles.error} role="alert">{error}</p>}

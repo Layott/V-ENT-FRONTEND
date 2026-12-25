@@ -183,7 +183,7 @@ export const GUIDES = {
       'Pick a station for a match, or take it off one',
       'Show only the matches without a station',
     ],
-    note: 'If a station or a player is already in another match at that time, you are asked before it is kept.',
+    note: 'If a station or a player is already in another match at that time, you are asked before it is kept. A station marked out of order takes no new match.',
   },
   '/tournaments/create-tournament': {
     title: 'Creating a tournament',

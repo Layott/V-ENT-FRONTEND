@@ -27,6 +27,7 @@ import SharedWallet from '@/components/shared-wallet/SharedWallet';
 import DiscordServerPanel from '@/components/discord/DiscordServerPanel';
 import OrgMembershipsPanel from '@/components/memberships/OrgMembershipsPanel';
 import OrgHostsPanel from './OrgHostsPanel';
+import OrgHousePanel from './house/OrgHousePanel';
 import OrgRunsPanel from './OrgRunsPanel';
 import UserChip from '@/components/user-chip/UserChip';
 import Avatar from '@/components/avatar/Avatar';
@@ -1146,6 +1147,8 @@ const ManageOrgContent = ({
             {activeTab === 'stations' && showsTab('stations') && <div className={styles.teamsWrap}>
                 <OrgHostsPanel orgRef={org?.slug || orgId}
                   orgName={org?.name || org?.org_name}
+                  token={session?.user?.sessionToken} />
+                <OrgHousePanel orgRef={org?.slug || orgId}
                   token={session?.user?.sessionToken} />
               </div>}
             {(activeTab === 'tournaments' || activeTab === 'events') && showsTab(activeTab) && <div className={styles.teamsWrap}>

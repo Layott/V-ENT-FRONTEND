@@ -48,7 +48,7 @@ export async function call(path, token, body) {
 
 // The permissions already given, each with its two-step "take back". Shared with
 // the station permissions (StationVenues), which differ only in their words.
-export function GrantRows({ grants, empty, describe, sure, asking, onAsk, busy, onTakeBack }) {
+export function GrantRows({ grants, empty, describe, sure, asking, onAsk, busy, onTakeBack, extra }) {
   const tt = useT();
   if (grants.length === 0) return <p className={styles.empty}>{empty}</p>;
   return (
@@ -75,6 +75,7 @@ export function GrantRows({ grants, empty, describe, sure, asking, onAsk, busy, 
               {tt('venueShows.takeBack', 'Take back')}
             </button>
           )}
+          {extra && extra(grant)}
         </li>
       ))}
     </ul>

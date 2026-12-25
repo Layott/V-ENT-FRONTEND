@@ -101,7 +101,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
   const [wave, setWave] = useState('');
   // The tournament's stations (B6). Empty means none are set up, and the
   // box stays free text as it always was.
-  const [stationNames, setStationNames] = useState([]);
+  const [stationList, setStationList] = useState([]);
   // A save that would clash with another match waits here: the clashes the
   // server named, and the same request again with allow_clash set.
   const [clash, setClash] = useState(null);
@@ -161,7 +161,7 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
         if (!quiet) setWave(got.body.data.wave || '');
         if (!quiet && canRecord) {
           const list = await call(`/tournament/${tournamentRef}/stations/`, { token });
-          if (list.ok) setStationNames((list.body.data.stations || []).map(s => s.name));
+          if (list.ok) setStationList(list.body.data.stations || []);
         }
       } else if (!quiet && (got.status === 404 || got.status === 403)) {
         setOutsider(true);
@@ -1057,13 +1057,16 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
       <div className={styles.row}>
         <label className={styles.field}>
           <span className={styles.label}>{tt('match.stationLabel', 'Station')}</span>
-          {stationNames.length > 0
+          {stationList.length > 0
             ? <select className={styles.input} value={station}
                       onChange={e => setStation(e.target.value)} disabled={busy}>
                 <option value="">{tt('match.noStation', 'No station yet')}</option>
-                {station && !stationNames.includes(station) &&
+                {station && !stationList.some(s => s.name === station) &&
                   <option value={station}>{station}</option>}
-                {stationNames.map(name => <option key={name} value={name}>{name}</option>)}
+                {stationList.map(s => <option key={s.name} value={s.name}
+                  disabled={s.working === false && s.name !== match?.station}>
+                  {s.working === false ? `${s.name} (${tt('stations.outOfOrder', 'Out of order')})` : s.name}
+                </option>)}
               </select>
             : <input className={styles.input} value={station} maxLength={40}
                      onChange={e => setStation(e.target.value)} disabled={busy} />}
@@ -1526,7 +1529,9 @@ function Room({ matchId, tournamentRef, token, canRecord = false, onClose, onCha
                 <dd>{formatWithZone(match.scheduled_at)}</dd></div>
             )}
             {match.station && (
-              <div><dt>{tt('match.stationLabel', 'Station')}</dt><dd>{match.station}</dd></div>
+              <div><dt>{tt('match.stationLabel', 'Station')}</dt><dd>{match.station}
+                {stationList.some(s => s.name === match.station && s.working === false) &&
+                  ` (${tt('stations.outOfOrder', 'Out of order')})`}</dd></div>
             )}
             {/* The organiser's game settings (B5): what players see, and
                 for the staff the ones kept to them, marked. */}

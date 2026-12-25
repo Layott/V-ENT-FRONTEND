@@ -309,3 +309,9 @@
   color: var(--primary-bg);
   font-size: 0.9rem;
 }
+
+.broken {
+  margin: 0;
+  color: var(--v-ent-light-red);
+  font-size: 0.85rem;
+}
