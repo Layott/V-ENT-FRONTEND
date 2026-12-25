@@ -4,13 +4,14 @@
 // APIs via the shared tournamentApi helper (never re-implements fetch/token
 // handling here). Flow, in order:
 //   1. Load wallet balance + entry fee.
-//   2. KYC gate - paid tournaments (prize_pool > 0) require kyc_verified.
+//   2. KYC gate, only while V-ENT verifies people (useVerification).
 //   3. Free tournaments (fee === 0) skip straight to registration, no PIN.
 //   4. Insufficient balance → "Top up & pay" → Paystack → back here → verify
 //      → resume at the PIN step.
 //   5. Sufficient balance → inline 4-digit PIN → verify → register.
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import { useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
@@ -49,6 +50,7 @@ const PaymentModal = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const {
     data: session
   } = useSession();
@@ -203,7 +205,7 @@ const PaymentModal = ({
     afterTopup = false,
     charge = fee
   } = {}) => {
-    if (needsKyc && w.kyc_verified === false) {
+    if (verification && needsKyc && w.kyc_verified === false) {
       setPhase('kyc');
       return;
     }

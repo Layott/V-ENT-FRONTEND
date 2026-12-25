@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useCallback, useState, useMemo, useEffect } from 'react';
@@ -37,6 +38,7 @@ const AccountPanel = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const {
     data: session
   } = useSession();
@@ -273,14 +275,14 @@ const AccountPanel = ({
             <span className={styles.metaLabel}>{tt("ui.date.joined.478f", "Date joined")}</span>
             <span className={styles.metaValue}>{formatDate(account?.date_joined || user.date_joined)}</span>
           </div>
-          <div className={styles.metaItem}>
+          {verification && <div className={styles.metaItem}>
             <span className={styles.metaLabel}>{tt("ui.kyc.status.9095", "KYC status")}</span>
             {/* KYC is deliberately parked, so it says parked rather than
                 sitting on "Pending" while nobody is reviewing anything. */}
             <span className={`${shared.verifyBadge} ${account?.kyc_verified ?? user.kyc_verified ? shared.verifyBadgeOk : shared.verifyBadgeWarn}`}>
               {account?.kyc_verified ?? user.kyc_verified ? tx("Verified") : account?.kyc_status === 'parked' ? tx("Parked for now") : tx("Under review")}
             </span>
-          </div>
+          </div>}
           <div className={styles.metaItem}>
             <span className={styles.metaLabel}>{tt("ui.penalty.points.e034", "Penalty points")}</span>
             <span className={styles.metaValue}>{account?.penalty_points ?? user.penalty_point ?? 0}</span>

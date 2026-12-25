@@ -2,6 +2,7 @@
 
 import { useLanguage, useTx } from '@/i18n/LanguageProvider';
 import { formatKey } from '@/lib/formatLabel';
+import { useVerification } from '@/lib/platformModules';
 import { useFormatShape } from '@/lib/formatCatalogue';
 import { uses } from '@/lib/tournamentChoices';
 import { DEFAULT_OPTIONS, sayOptions } from '../../format-participants/tournament-options/TournamentOptions';
@@ -16,7 +17,8 @@ const ReviewFormatParticipants = ({ formData = {} }) => {
   const tx = useTx();
   const rules = String(formData.tournament_rules || '').trim();
   const { entry } = useFormatShape(formData.bracket_type, 0);
-  const said = sayOptions(t, tx, { ...DEFAULT_OPTIONS, ...(formData.options || {}) }, formData.bracket_type, entry);
+  const verification = useVerification();
+  const said = sayOptions(t, tx, { ...DEFAULT_OPTIONS, ...(formData.options || {}) }, formData.bracket_type, entry, undefined, verification);
   const helpers = (Array.isArray(formData.staff) ? formData.staff : []).map(r => (r.who || '').trim()).filter(Boolean);
   const game = (Array.isArray(formData.game_settings) ? formData.game_settings : [])
     .filter(r => (r.label || '').trim()).map(r => `${r.label.trim()}: ${(r.value || '').trim()}`);

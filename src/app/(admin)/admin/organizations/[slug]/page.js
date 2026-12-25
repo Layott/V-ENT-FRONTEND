@@ -16,6 +16,7 @@
 // and the numbers on screen cannot disagree.
 
 import { useCallback, useEffect, useState } from 'react';
+import { useVerification } from '@/lib/platformModules';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -45,6 +46,7 @@ function token() {
 
 function OrgDetailInner() {
   const tt = useT();
+  const verification = useVerification();
   const params = useParams();
   const router = useRouter();
   const slug = params?.slug;
@@ -198,14 +200,14 @@ function OrgDetailInner() {
                   <button type="button" className={`${shared.actBtn} ${shared.actView}`} onClick={download}>
                     {tt('adminOrg.download', 'Download statement')}
                   </button>
-                  <button type="button"
+                  {verification && <button type="button"
                           className={`${shared.actBtn} ${org.verified ? shared.actBan : shared.actApprove}`}
                           onClick={() => act({ action: 'verify', verified: !org.verified },
                             org.verified ? tt('adminOrgs.unverified', 'No longer verified.')
                               : tt('adminOrgs.verified', 'Verified.'))}>
                     {org.verified ? tt('adminOrgs.removeVerified', 'Remove verification')
                       : tt('adminOrgs.markVerified', 'Verify')}
-                  </button>
+                  </button>}
                   {/* A DIFFERENT permission from Verify above. Verifying an
                       organisation is administration; giving it the paid
                       features for nothing is commerce, and the console shows

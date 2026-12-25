@@ -1,6 +1,6 @@
 'use client';
 
-import { KYC_REQUIRED } from '@/lib/features';
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect } from 'react';
@@ -66,6 +66,7 @@ const WithdrawPage = () => {
   const [balance, setBalance] = useState(null);
   const [requires2fa, setRequires2fa] = useState(false);
   const [kycVerified, setKycVerified] = useState(true);
+  const verification = useVerification();
   // Which rail the money leaves by. Two destinations, one queue: the hold on
   // the balance, the approval and the return on a denial are identical either
   // way, and only where it goes differs.
@@ -318,7 +319,7 @@ const WithdrawPage = () => {
   // KYC gate. Paired with the server's own check this made withdrawing
   // impossible rather than merely discouraged, for a requirement that has been
   // dropped.
-  if (KYC_REQUIRED && kycVerified === false) {
+  if (verification && kycVerified === false) {
     return <div className={styles.pageContainer}>
         <Header />
         <MobileHeader />

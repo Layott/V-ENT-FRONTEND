@@ -4,6 +4,13 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+### Changed
+- Nobody is asked to be verified: the site shows no identity banner, badge, filter, form or console queue while the server has verification switched off, and reads that from the server instead of a constant of its own.
+- The terms, the privacy policy, the guides and the tips say what a withdrawal really asks for: the wallet PIN and a person checking it.
+
+### Fixed
+- Console: a message no longer shows the buttons behind it through its own words, and the buttons on Organisations look like buttons.
+
 ## v1.7.0 - 2026-12-25
 
 ### Added

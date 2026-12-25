@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { mediaUrl, hideBroken } from '@/lib/mediaUrl';
 import { useState, useEffect, useCallback, useRef, Suspense } from 'react';
 import { useSession } from 'next-auth/react';
@@ -88,6 +89,7 @@ const UserProfileContent = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const {
     data: session,
     status
@@ -469,7 +471,7 @@ const UserProfileContent = ({
   // "Lagos, Nigeria" when both halves are known, otherwise whichever half is.
   // Both come from the daily location refresh at sign-in.
   const country = [profileData.state, profileData.country || profileData.location].map(part => (part || '').trim()).filter(Boolean).join(', ');
-  const verified = profileData.is_verified || profileData.kyc_verified || false;
+  const verified = Boolean(verification && (profileData.is_verified || profileData.kyc_verified));
   const avatarUrl = profileData.profile_picture;
   const bannerUrl = profileData.banner;
   const interests = Array.isArray(profileData.interests) ? profileData.interests : [];

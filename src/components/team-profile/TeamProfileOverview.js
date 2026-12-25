@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { mediaUrl } from '@/lib/mediaUrl';
 import Image from '@/components/media-image/MediaImage';
 import Link from 'next/link';
@@ -31,6 +32,7 @@ const TeamProfileOverview = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const social = team.social_links || {};
   const owner = team.owner || {};
   const ownerAvatar = owner.profile_pic || owner.profile_picture || owner.avatar;
@@ -91,9 +93,9 @@ const TeamProfileOverview = ({
         {team.organizer && <section className={styles.panel}>
             <h3 className={styles.panelTitle}>{tt("ui.organizer.debd", "Organizer")}</h3>
             <p className={styles.organizerName}>{team.organizer.name || team.organizer.username}</p>
-            <p className={styles.bioText} style={{
+            {verification && <p className={styles.bioText} style={{
           fontSize: 'var(--fs-p-size-mobile)'
-        }}>{tt("ui.linked.v.ent.verified.56c1", "Linked to V-ENT verified organizer.")}</p>
+        }}>{tt("ui.linked.v.ent.verified.56c1", "Linked to V-ENT verified organizer.")}</p>}
           </section>}
 
         <section className={styles.panel}>

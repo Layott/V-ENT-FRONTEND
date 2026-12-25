@@ -74,3 +74,18 @@ export function useComingSoon() {
 export function usePlatformFlags() {
   return useContext(ModulesContext);
 }
+
+/** Whether V-ENT verifies people and organisations at the moment.
+ *
+ *  The server decides (`vent_auth/kyc.py`, `VERIFICATION_ENABLED`) and this is
+ *  its answer, so a banner here can never disagree with a refusal there. It was
+ *  a constant in features.js until 25 December 2026, and the server went on
+ *  refusing at three doors after the site had stopped mentioning it.
+ *
+ *  `undefined` until the answer arrives: show nothing about verification then,
+ *  and send nobody away.
+ */
+export function useVerification() {
+  const flags = useContext(ModulesContext);
+  return flags ? Boolean(flags.verification_enabled) : undefined;
+}

@@ -354,7 +354,7 @@ export const GUIDES = {
     title: 'Taking money out',
     what: 'Turning VENT COINS back into naira in your bank account.',
     does: ['Ask for a payout to your bank account'],
-    note: 'Your identity has to be verified first. That check is what stops somebody emptying a stolen account.',
+    note: 'Your wallet PIN is asked for, and a person checks every request before it is paid. That is what stops somebody emptying a stolen account.',
   },
   '/wallets/send': {
     title: 'Sending coins',
@@ -504,7 +504,7 @@ export const GUIDES = {
     title: 'Payouts',
     what: 'People asking to take money out, waiting for a human.',
     does: ['Approve a payout', 'Reject one with a reason'],
-    note: 'A payout cannot be approved until that person’s identity is verified.',
+    note: 'The coins left the wallet when the payout was asked for. Rejecting it puts them back.',
   },
   '/admin/kyc': {
     title: 'Identity checks',
@@ -625,7 +625,7 @@ export const GUIDES = {
     title: 'One user',
     what: 'Everything the platform knows about one account.',
     does: [
-      'See their wallet, their identity check and what they have entered',
+      'See their wallet and what they have entered',
       'Ban or unban them',
       'Change what they are allowed to do',
     ],
@@ -757,13 +757,11 @@ export const GUIDES = {
   },
   '/admin/organizations/:slug': {
     title: 'One organisation, for admins',
-    what: 'A single organisation: who runs it, what it holds, and whether it is verified.',
+    what: 'A single organisation: who runs it and what it holds.',
     does: [
       'Edit its details',
-      'Verify it, or remove verification',
       'Download its statement',
     ],
-    note: 'Verified shows on the public page as a mark beside the name. Removing it removes the mark the same moment.',
   },
   '/anime/battles': {
     title: 'Character battles',

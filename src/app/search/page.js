@@ -1,6 +1,7 @@
 'use client';
 
 import RatingLine from '@/components/reviews/RatingLine';
+import { useVerification } from '@/lib/platformModules';
 import { appLocale } from '@/lib/appLocale';
 import { formatLabel } from '@/lib/formatLabel';
 import FounderBadge from '@/components/founder-badge/FounderBadge';
@@ -156,6 +157,7 @@ const filterByQuery = (list, q, fields) => fuzzyFilter(list, q, fields);
 const SearchPageInner = () => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -378,9 +380,9 @@ const SearchPageInner = () => {
   const orgResults = useMemo(() => {
     let list = filterByQuery([], query, ['name', 'tag', 'bio', 'description', 'region']);
     if (orgRegion) list = list.filter(o => o.region === orgRegion);
-    if (orgVerified) list = list.filter(o => o.verified);
+    if (orgVerified && verification) list = list.filter(o => o.verified);
     return list;
-  }, [query, orgRegion, orgVerified]);
+  }, [query, orgRegion, orgVerified, verification]);
 
   // ── Counts (drive tab badges) ──
   const counts = useMemo(() => ({
@@ -643,12 +645,12 @@ const SearchPageInner = () => {
               {ORG_REGIONS.map(r => <option key={r} value={r}>{r}</option>)}
             </Select>
           </FilterGroup>
-          <FilterGroup label={tt("ui.verification.0312", "Verification")}>
+          {verification && <FilterGroup label={tt("ui.verification.0312", "Verification")}>
             <label className={styles.checkRow}>
               <input type="checkbox" checked={orgVerified} onChange={e => setOrgVerified(e.target.checked)} />
               <span>{tt("ui.verified.orgs.only.b2ec", "Verified orgs only")}</span>
             </label>
-          </FilterGroup>
+          </FilterGroup>}
         </>;
     }
     return null;

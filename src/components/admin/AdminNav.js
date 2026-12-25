@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 
 import Link from 'next/link';
 import Image from '@/components/media-image/MediaImage';
+import { useVerification } from '@/lib/platformModules';
 import { useRoutePath } from '@/lib/routePath';
 import { splitLocale } from '@/lib/locale';
 import { MdOutlineDashboard, MdLogout, MdOutlineSettings, MdGavel, MdArrowBack } from 'react-icons/md';
@@ -154,6 +155,8 @@ export const NAV = [{
     href: '/admin/kyc',
     icon: LuIdCard,
     perms: ['list_kyc'],
+    // Out of the menu while V-ENT verifies nobody (inbox 752).
+    needs: 'verification',
     badge: 'kyc'
   }]
 }, {
@@ -272,6 +275,7 @@ export default function AdminNav({
   sidebarOpen = false
 }) {
   const tt = useT();
+  const verification = useVerification();
   const pathname = useRoutePath();
   const role = admin?.role || 'support';
   const permissions = admin?.permissions || null;
@@ -313,7 +317,7 @@ export default function AdminNav({
           items
         }) => {
           // Show a section if the admin can see at least one of its items.
-          const visibleItems = items.filter(item => canSeeItem(item, permissions));
+          const visibleItems = items.filter(item => canSeeItem(item, permissions) && (item.needs !== 'verification' || verification));
           if (!visibleItems.length) return null;
           return <li key={section}>
                 <p className={styles.sectionLabel}>{tt(sk, section)}</p>

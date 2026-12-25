@@ -13,7 +13,7 @@
 export const POLICY_KEYS = {
   back: ['back', 'Back to V-ENT'],
   title: ['title', 'Privacy policy'],
-  updated: ['updated', 'Last updated: November 2026 · Vermillion Encore (V-ENT)'],
+  updated: ['updated', 'Last updated: 25 December 2026 · Vermillion Encore (V-ENT)'],
   authoritative: [
     'authoritative',
     'This policy is written in English. The French and Portuguese versions are '
@@ -47,7 +47,6 @@ export const SECTIONS = [
       + 'Paystack or Flutterwave, and we do not store card numbers.',
       'Tournament and event activity: registrations, results, brackets, tickets.',
       'Device and log data: IP, device, browser, login timestamps, security events.',
-      'KYC documents when you choose to verify, held in encrypted private storage.',
     ],
   },
   {
@@ -55,7 +54,7 @@ export const SECTIONS = [
     heading: '3. How we use your data',
     items: [
       'To run the platform: host your tournaments, settle wallet transactions, deliver tickets.',
-      'To detect fraud, abuse, and policy violations, including cheat detection, KYC review and payout protection.',
+      'To detect fraud, abuse, and policy violations, including cheat detection and payout protection.',
       'To send you transactional notifications: login alerts, registration confirmations, payouts.',
       'To send marketing only when you opt in. You can opt out at any time in Settings, then Notifications.',
       'To comply with Nigerian and African legal requirements where applicable.',
@@ -85,8 +84,8 @@ export const SECTIONS = [
     id: 'security',
     heading: '6. Security',
     paragraphs: [
-      'Passwords are hashed. Sessions are bound to device and IP. KYC documents live in private '
-      + 'S3 storage with restricted IAM. Paystack and Flutterwave handle card data on PCI-DSS-compliant '
+      'Passwords are hashed. Sessions are bound to device and IP. '
+      + 'Paystack and Flutterwave handle card data on PCI-DSS-compliant '
       + 'infrastructure, and V-ENT never sees your card number.',
     ],
   },

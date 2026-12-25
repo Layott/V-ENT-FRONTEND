@@ -4,6 +4,7 @@ import createTournamentStyles from '@/styles/create-tournament/create-tournament
 import styles from './tournament-options.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
+import { useVerification } from '@/lib/platformModules';
 import { formatKey } from '@/lib/formatLabel';
 import { COUNTRIES, isKnownCountry } from '@/constants/countries';
 import Fold from '@/components/fold/Fold';
@@ -112,8 +113,9 @@ export const DEFAULT_OPTIONS = {
 };
 // One line per group of settings: the closed groups on the edit screen say it,
 // and so does the wizard's review step (K152).
+// `verification`: a saved identity rule is not said while nobody is verified (752).
 // `entry` is the format's catalogue entry: a setting it does not use is not said (K123).
-export const sayOptions = (tt, tx, options, bracketType, entry, halves = options.auto_confirm_halves || 0) => {
+export const sayOptions = (tt, tx, options, bracketType, entry, halves = options.auto_confirm_halves || 0, verification = false) => {
   const fmt = formatKey(bracketType);
   const labelOf = (list, value) => {
     const row = list.find(c => c.value === value);
@@ -142,7 +144,7 @@ export const sayOptions = (tt, tx, options, bracketType, entry, halves = options
       options.half_time_scores ? tt('opts.sumHalfTime', 'half-time scores recorded') : ''),
     who: join(options.restrict_country || tt('ui.open.everyone.4558', 'Open to everyone'),
       options.min_age > 0 ? tt('opts.sumMinAge', '{n} and over').replace('{n}', options.min_age) : '',
-      options.require_kyc ? tt('opts.sumKyc', 'verified identity') : options.require_verified_email ? tt('opts.sumEmail', 'verified email') : ''),
+      verification && options.require_kyc ? tt('opts.sumKyc', 'verified identity') : options.require_verified_email ? tt('opts.sumEmail', 'verified email') : ''),
   };
 };
 // The whole row used to be one <button> with the InfoTip's own <button> inside
@@ -200,6 +202,7 @@ const TournamentOptions = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const options = useMemo(() => ({
     ...DEFAULT_OPTIONS,
     ...(formData.options || {})
@@ -268,7 +271,7 @@ const TournamentOptions = ({
   const showFinal = !battleRoyale && uses(entry, 'final_length');
   const escalating = showFinal && options.best_of_mode === 'escalating';
   // What each group says while it is closed (live only).
-  const sum = sayOptions(tt, tx, options, formData.bracket_type, entry, halves);
+  const sum = sayOptions(tt, tx, options, formData.bracket_type, entry, halves, verification);
   return <div className={createTournamentStyles.createSubSectionContainer}>
       <div className={createTournamentStyles.innerCreateSubSectionContainer}>
         <h3 className={createTournamentStyles.tournamentTypeH3}>{tt("ui.tournament.settings.3aa2", "Tournament Settings")}</h3>
@@ -464,7 +467,7 @@ const TournamentOptions = ({
           </div>
 
           <Toggle id="require_verified_email" tip="requireVerifiedEmail" label={tt("ui.verified.email.address.required.4ad7", "Verified email address required")} checked={options.require_verified_email} onChange={v => set('require_verified_email', v)} />
-          <Toggle id="require_kyc" tip="requireKyc" label={tt("ui.verified.identity.required.299c", "Verified identity required")} hint={tt("opts.kycHint", "Already required automatically on any tournament that charges entry or pays a prize.")} checked={options.require_kyc} onChange={v => set('require_kyc', v)} />
+          {verification && <Toggle id="require_kyc" tip="requireKyc" label={tt("ui.verified.identity.required.299c", "Verified identity required")} hint={tt("opts.kycHint", "Already required automatically on any tournament that charges entry or pays a prize.")} checked={options.require_kyc} onChange={v => set('require_kyc', v)} />}
         </Group>
       </div>
     </div>;

@@ -1,8 +1,10 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { useRouter } from 'next/navigation';
 import AdminNav from '@/components/admin/AdminNav';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { useAdminAuth } from '@/components/admin/useAdminAuth';
@@ -39,6 +41,12 @@ function statusBadgeClass(s) {
 function KycInner() {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
+  const router = useRouter();
+  // Nobody is verified while it is off, so there is no queue to read.
+  useEffect(() => {
+    if (verification === false) router.replace('/admin');
+  }, [router, verification]);
   const {
     admin,
     loading: authLoading,
@@ -199,7 +207,7 @@ function KycInner() {
       [id]: false
     }));
   }
-  if (authLoading) return null;
+  if (authLoading || !verification) return null;
   const pendingCount = submissions.filter(k => k.status === 'pending').length;
   return <div className={shared.pageContainer}>
       <div className={`${shared.sidebarOverlay} ${sidebarOpen ? shared.open : ''}`} onPointerDown={markScrimDown} data-scrim="" onClick={(e) => isScrimClick(e) && (setSidebarOpen(false))} />
