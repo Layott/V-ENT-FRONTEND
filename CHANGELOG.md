@@ -2,7 +2,7 @@
 
 Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one product.
 
-## Unreleased
+## v1.5.0 - 2026-12-25
 
 ### Added
 - Overlay library at `/overlays`: 94 ready overlays, sorted by game and by moment of the show, readable without an account. "Use it" adds one to a tournament or event.
