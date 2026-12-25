@@ -36,6 +36,9 @@
   width: 1920px;
 }
 
+/* The next play, loading behind the one on show. */
+.next { visibility: hidden; }
+
 /* What is there before anybody scrolls to it. Says why it is not playing,
    rather than leaving an empty checkerboard that reads as a broken overlay. */
 .resting {
@@ -76,4 +79,29 @@
 @media (max-width: 720px) {
   .preview { height: 118px; width: 210px; }
   .frame { transform: scale(0.1093); }
+}
+
+/* In the Production grid: the tile's width, 16 by 9, on a dark surface. */
+.fill {
+  align-items: center;
+  background-color: color-mix(in srgb, var(--primary-text) 45%, var(--overlay-gray));
+  display: flex;
+  height: 100%;
+  justify-content: center;
+  overflow: hidden;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+}
+.fill .frame { left: 0; top: 0; }
+
+.loading {
+  align-items: center;
+  background-color: color-mix(in srgb, var(--primary-text) 45%, var(--overlay-gray));
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  display: flex;
+  inset: 0;
+  justify-content: center;
+  letter-spacing: 0.08em;
+  position: absolute;
 }

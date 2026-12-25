@@ -2,7 +2,7 @@
   width: 100%;
   min-height: 100vh;
   background-color: #131316;
-  overflow-x: hidden;
+  overflow-x: clip; /* hidden makes a scroll box, and nothing inside can stay in place */
 }
 
 .mainContainer { width: 100%; }
@@ -15,7 +15,7 @@
 }
 
 .btn {
-  height: 38px;
+  min-height: 44px;
   padding: 0 1.25rem;
   border-radius: 8px;
   font-family: inherit;
@@ -33,7 +33,7 @@
 /* A filled button beside the gold one, never an outline (the console's
    View Public Page and Duplicate, inbox 445/446). Also used on a link. */
 .outlineBtn {
-  height: 38px;
+  min-height: 44px;
   padding: 0 1.25rem;
   background-color: #2a2b30;
   border: 0;
@@ -471,6 +471,8 @@
 }
 
 /* ── Participants table ── */
+.decideBtn { margin-bottom: 1rem; }
+
 .partTable {
   background-color: var(--overlay-gray);
 

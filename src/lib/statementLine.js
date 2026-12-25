@@ -27,6 +27,7 @@ export const STATEMENT_ENGLISH = {
   premiumOne: 'V-ENT premium, {n} month',
   premium: 'V-ENT premium, {n} months',
   refundTournamentCancelled: 'Refund, tournament cancelled: {title}',
+  refundEntryDeclined: 'Refund, entry declined: {title}',
   refundNoCheckin: 'Refund, did not check in: {title}',
   refundEventCancelled: 'Refund, {event} cancelled: {code}',
   refund: 'Refund: {what}',

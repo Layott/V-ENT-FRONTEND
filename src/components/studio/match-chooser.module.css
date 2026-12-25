@@ -1,0 +1,174 @@
+/* The match chooser (inbox 715). Surfaces and space, no strokes. Controls are
+   10px, chips 8px, every press target 44px; a long list scrolls in its own box. */
+
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.search {
+  min-height: 44px;
+  width: 100%;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--white) 10%, var(--overlay-gray));
+  color: var(--white);
+  font: inherit;
+}
+
+.search::placeholder {
+  color: var(--ink-58, rgba(255, 255, 255, 0.58));
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.chip,
+.chipOn {
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.chip {
+  background-color: color-mix(in srgb, var(--white) 10%, var(--overlay-gray));
+  color: var(--ink-75, rgba(255, 255, 255, 0.75));
+}
+
+.chipOn {
+  background-color: color-mix(in srgb, var(--v-ent-success) 22%, var(--overlay-gray));
+  color: var(--v-ent-success-light);
+  font-weight: var(--fw-semi-bold);
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-height: min(420px, 60vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+  overscroll-behavior: contain;
+  /* Room for the focus ring, which the scroll box would otherwise cut. */
+  padding: 3px;
+}
+
+.stage {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.stageName {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: var(--fw-bold);
+  color: var(--white);
+}
+
+.roundName {
+  margin: 0 0 0.35rem;
+  font-size: 0.82rem;
+  font-weight: var(--fw-medium);
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row,
+.rowOn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.15rem 0.75rem;
+  width: 100%;
+  min-height: 52px;
+  padding: 0.5rem 0.75rem;
+  border: none;
+  border-radius: 10px;
+  text-align: left;
+  font: inherit;
+  color: var(--white);
+  cursor: pointer;
+}
+
+.row {
+  background-color: color-mix(in srgb, var(--white) 6%, var(--overlay-gray));
+}
+
+.row:hover {
+  background-color: color-mix(in srgb, var(--white) 12%, var(--overlay-gray));
+}
+
+.rowOn {
+  background-color: color-mix(in srgb, var(--v-ent-success) 22%, var(--overlay-gray));
+}
+
+.names {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 0.92rem;
+}
+
+.score {
+  font-size: 0.9rem;
+  font-weight: var(--fw-bold);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.where {
+  grid-column: 1 / -1;
+  font-size: 0.8rem;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+}
+
+.note {
+  margin: 0;
+  padding: 0.6rem 0;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.88rem;
+}
+
+.problem {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.6rem 0.9rem;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--v-ent-red) 16%, var(--overlay-gray));
+  color: var(--white);
+}
+
+.problem p {
+  margin: 0;
+}
+
+.search:focus-visible,
+.chip:focus-visible,
+.chipOn:focus-visible,
+.row:focus-visible,
+.rowOn:focus-visible {
+  outline: 2px solid var(--white);
+  outline-offset: 1px;
+}

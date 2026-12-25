@@ -1,0 +1,61 @@
+/* /overlays and one overlay's page. The house shell; surfaces and space. */
+
+.pageContainer { width: 100%; min-height: 100vh; background-color: #131316; overflow-x: clip; }
+.mainContainer { display: flex; width: 100%; }
+
+.pane {
+  width: 100%;
+  min-width: 0;
+  margin-top: 60px;
+  min-height: calc(100vh - 60px);
+  /* The bottom menu is 70px and fixed; the last button must clear it. */
+  padding: 1.25rem 1rem calc(7.5rem + env(safe-area-inset-bottom));
+  color: var(--white);
+}
+
+@media only screen and (min-width: 1024px) {
+  .pane { margin-left: 250px; width: calc(100% - 250px); max-width: 1500px; padding: 2rem 2rem 3rem; }
+}
+
+.title { margin: 0 0 0.4rem; font-size: var(--desktop-h5-size); font-weight: var(--fw-extra-bold); line-height: 1.15; }
+.intro { margin: 0 0 1.1rem; max-width: 62ch; line-height: 1.5; color: var(--ink-65, rgba(255, 255, 255, 0.65)); }
+.h2 { margin: 0 0 0.5rem; font-size: 1.15rem; font-weight: var(--fw-bold); }
+
+.back, .alikeLink, .play {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 0.86rem;
+  text-decoration: none;
+}
+
+.back { margin-bottom: 0.4rem; color: var(--ink-75, rgba(255, 255, 255, 0.75)); }
+
+.two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr); gap: 0.75rem; align-items: start; }
+.panel { min-width: 0; padding: 0.9rem; border-radius: 14px; background-color: var(--overlay-gray); }
+
+.play {
+  margin-top: 0.6rem;
+  padding: 0 1rem;
+  border: none;
+  border-radius: 10px;
+  background-color: color-mix(in srgb, var(--white) 11%, var(--overlay-gray));
+  color: var(--white);
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); gap: 0.6rem; margin: 0.9rem 0 0; }
+.facts dt { font-size: 0.76rem; color: var(--ink-55, rgba(255, 255, 255, 0.55)); }
+.facts dd { margin: 0.15rem 0 0; font-size: 0.9rem; }
+.needs { margin: 0.8rem 0 0; font-size: 0.85rem; color: var(--v-ent-light-gold); }
+
+.alike { margin-top: 1.5rem; }
+.links { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.alikeLink { padding: 0 0.85rem; border-radius: 8px; background-color: var(--overlay-gray); color: var(--white); }
+
+.back:focus-visible, .alikeLink:focus-visible, .play:focus-visible { outline: 2px solid var(--white); outline-offset: 2px; }
+
+@media (max-width: 900px) {
+  .two { grid-template-columns: minmax(0, 1fr); }
+}

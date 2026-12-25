@@ -14,16 +14,17 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LuCheck, LuCopy, LuDownload, LuX } from 'react-icons/lu';
+import { LuCheck, LuChevronDown, LuCopy, LuDownload, LuX } from 'react-icons/lu';
 import { apiMessage } from '@/lib/apiMessage';
 import { downloadWithToken } from '@/lib/download';
+import { formatNumber } from '@/lib/datetime';
 import { useT } from '@/i18n/LanguageProvider';
 import styles from './tournament-access.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-export default function TournamentAccess({ tournamentId, token, visibility }) {
+export default function TournamentAccess({ tournamentId, token, visibility, over = false }) {
   const tt = useT();
   const [invites, setInvites] = useState([]);
   // The places this tournament has, or null when it has no size: there is no
@@ -35,21 +36,32 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [premiumBlocked, setPremiumBlocked] = useState(false);
+  // The download row a refusal belongs to, so it is said beside that button.
+  const [at, setAt] = useState('');
   const [notice, setNotice] = useState('');
   const [howMany, setHowMany] = useState('8');
   const [copied, setCopied] = useState('');
+  // The sheets with something in them, as the server says; null until it has.
+  const [ready, setReady] = useState(null);
+  // The row whose kinds of file are showing.
+  const [menu, setMenu] = useState('');
+  // The entry whose decline is being asked about.
+  const [declining, setDeclining] = useState(null);
 
   const auth = { Authorization: `Bearer ${token}` };
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentId || !token) { setLoading(false); return; }
     try {
-      const [codesRes, queueRes] = await Promise.all([
+      const [codesRes, queueRes, sheetsRes] = await Promise.all([
         fetch(`${API}/tournament/${tournamentId}/invites/`, { headers: auth }),
         fetch(`${API}/tournament/${tournamentId}/registrations/`, { headers: auth }),
+        fetch(`${API}/tournament/${tournamentId}/export/?sheet=available`, { headers: auth }),
       ]);
       const codes = await codesRes.json().catch(() => ({}));
       const regs = await queueRes.json().catch(() => ({}));
+      const sheets = await sheetsRes.json().catch(() => ({}));
+      if (sheetsRes.ok && Array.isArray(sheets.data?.sheets)) setReady(sheets.data.sheets);
       if (codesRes.ok && codes.status === 'success') {
         setInvites(codes.data.invites || []);
         if (!quiet) setLimit(codes.data.limit ?? null);
@@ -74,7 +86,7 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
 
   useEffect(() => {
     if (!notice) return undefined;
-    const timer = setTimeout(() => setNotice(''), 2500);
+    const timer = setTimeout(() => setNotice(''), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
 
@@ -87,6 +99,8 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
   const post = async (path, body) => {
     setBusy(true);
     setError('');
+    setAt('');
+    setPremiumBlocked(false);
     try {
       const res = await fetch(`${API}/tournament/${tournamentId}/${path}`, {
         method: 'POST',
@@ -97,7 +111,7 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
       if (res.ok && payload.status === 'success') {
         setNotice(apiMessage(tt, payload, 'access.done', 'Done.'));
         load();
-        return true;
+        return payload.data || {};
       }
       setError(apiMessage(tt, payload, 'api.failed', 'Failed.'));
       return false;
@@ -129,8 +143,15 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
     }
   };
 
-  const decide = (ids, decision) =>
-    post('registrations/', { decision, registration_ids: ids });
+  const decide = async (ids, decision) => {
+    const data = await post('registrations/', { decision, registration_ids: ids });
+    if (!data) return;
+    setDeclining(null);
+    if (Number(data.refunded_vc) > 0) {
+      setNotice(tt('access.declinedRefund', 'Declined. {n} VENT COINS went back to them.')
+        .replace('{n}', () => formatNumber(data.refunded_vc)));
+    }
+  };
 
   const copy = async code => {
     try {
@@ -145,8 +166,10 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
   // `window.open`, with a comment claiming the token was in the address: it was
   // not, and a navigation cannot carry a header, so every one of these buttons
   // opened a tab showing a JSON refusal.
-  const save = async (url, fallbackName) => {
+  const save = async (url, fallbackName, where) => {
     setError('');
+    setAt(where);
+    setPremiumBlocked(false);
     setBusy(true);
     try {
       const problem = await downloadWithToken(url, token, fallbackName);
@@ -164,9 +187,48 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
     }
   };
 
-  const download = kind => save(
-    `${API}/tournament/${tournamentId}/invites/download/?as=${kind}`,
-    `codes.${kind}`);
+  const refusal = error && (
+    <p className={styles.error} role="alert">
+      {error}
+      {premiumBlocked && <>
+        {' '}
+        <Link href="/premium" className={styles.errorLink}>
+          {tt('premium.seeWhatItCosts', 'See what premium costs')}
+        </Link>
+      </>}
+    </p>
+  );
+
+  const exportUrl = sheet => as => `${API}/tournament/${tournamentId}/export/?sheet=${sheet}&as=${as}`;
+
+  // One button a row; the kinds of file are inside it.
+  const sheetRow = (sheet, label, kinds, urlFor = exportUrl(sheet)) => {
+    const open = menu === sheet;
+    return (
+      <div key={sheet} className={styles.sheetRow}
+           onKeyDown={e => { if (e.key === 'Escape') setMenu(''); }}>
+        <span className={styles.sheetName}>{label}</span>
+        <button type="button" className={styles.ghost} disabled={busy} aria-expanded={open}
+                aria-label={`${tt('export.download', 'Download')}: ${label}`}
+                onClick={() => setMenu(open ? '' : sheet)}>
+          <LuDownload aria-hidden="true" /> {tt('export.download', 'Download')}
+          <LuChevronDown aria-hidden="true" />
+        </button>
+        {open && <span className={styles.sheetFormats}>
+          {kinds.map(([as, ext, fkey, flabel]) => (
+            <button key={as} type="button" className={styles.kind} disabled={busy}
+                    onClick={() => {
+                      setMenu('');
+                      save(urlFor(as), `${sheet}.${ext}`, sheet);
+                    }}>
+              {tt(fkey, flabel)}
+            </button>
+          ))}
+        </span>}
+        {at === sheet && refusal}
+      </div>
+    );
+  };
 
   if (loading) return <p className={styles.state}>{tt('ui.loading', 'Loading…')}</p>;
 
@@ -176,7 +238,7 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
   return (
     <section className={styles.wrap}>
       {/* The queue first: somebody is waiting. */}
-      {approvalRequired && (
+      {approvalRequired && !over && (
         <div className={styles.block}>
           <p className={styles.title}>
             {tt('access.queueTitle', 'Waiting to be let in')}
@@ -198,11 +260,33 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
                           {tt('access.accept', 'Accept')}
                         </button>
                         <button type="button" className={styles.decline} disabled={busy}
-                                onClick={() => decide([row.id], 'decline')}>
+                                aria-expanded={declining === row.id}
+                                onClick={() => setDeclining(declining === row.id ? null : row.id)}>
                           <LuX aria-hidden="true" />
                           {tt('access.decline', 'Decline')}
                         </button>
                       </span>
+                      {declining === row.id && (
+                        <div className={styles.ask}>
+                          <p className={styles.hint}>
+                            {row.entry_fee_paid
+                              ? tt('access.declineAskPaid', 'Decline {name}? What they paid to enter goes back to their wallet, and they cannot enter again.')
+                                .replace('{name}', () => row.name)
+                              : tt('access.declineAsk', 'Decline {name}? They cannot enter again.')
+                                .replace('{name}', () => row.name)}
+                          </p>
+                          <span className={styles.rowActions}>
+                            <button type="button" className={styles.decline} disabled={busy}
+                                    onClick={() => decide([row.id], 'decline')}>
+                              {tt('access.declineSure', 'Yes, decline')}
+                            </button>
+                            <button type="button" className={styles.ghost} disabled={busy}
+                                    onClick={() => setDeclining(null)}>
+                              {tt('ui.cancel.0f8e', 'Cancel')}
+                            </button>
+                          </span>
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
@@ -214,8 +298,8 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
         </div>
       )}
 
-      {/* The codes. */}
-      <div className={styles.block}>
+      {/* The codes: how to get in, so gone once it is over. */}
+      {!over && <div className={styles.block}>
         <p className={styles.title}>
           {tt('access.codesTitle', 'Invite codes')}
           <span className={styles.count}>{limit ? `${invites.length}/${limit}` : invites.length}</span>
@@ -234,27 +318,19 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
                   onClick={mint}>
             {tt('access.mint', 'Make codes')}
           </button>
-          {invites.length > 0 && <>
-            <button type="button" className={styles.ghost} onClick={() => download('txt')}>
-              <LuDownload aria-hidden="true" /> {tt('access.txt', 'Text file')}
-            </button>
-            <button type="button" className={styles.ghost} onClick={() => download('csv')}>
-              <LuDownload aria-hidden="true" /> {tt('access.csv', 'Spreadsheet')}
-            </button>
-            <button type="button" className={styles.ghost} disabled={busy}
-                    onClick={() => download('pdf')}>
-              <LuDownload aria-hidden="true" /> {tt('access.pdf', 'PDF')}
-            </button>
-            <button type="button" className={styles.ghost} disabled={busy}
-                    onClick={() => download('docx')}>
-              <LuDownload aria-hidden="true" /> {tt('access.docx', 'Word')}
-            </button>
+          {invites.length > 0 && (
             <button type="button" className={styles.ghost} disabled={busy}
                     onClick={clearUnused}>
               {tt('access.clear', 'Clear unused')}
             </button>
-          </>}
+          )}
         </div>
+        {invites.length > 0 && sheetRow('codes', tt('access.codesFile', 'The list of codes'),
+          [['txt', 'txt', 'access.txt', 'Text file'],
+            ['csv', 'csv', 'access.csv', 'Spreadsheet'],
+            ['pdf', 'pdf', 'access.pdf', 'PDF'],
+            ['docx', 'docx', 'access.docx', 'Word']],
+          as => `${API}/tournament/${tournamentId}/invites/download/?as=${as}`)}
 
         {invites.length === 0
           ? <p className={styles.hint}>{tt('access.noCodes', 'No codes yet.')}</p>
@@ -279,12 +355,18 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
                 </li>
               ))}
             </ul>}
-      </div>
+      </div>}
 
       {/* The data out. CSV because the next step is a pivot table or a mail
           merge, and every spreadsheet on earth opens it. */}
       <div className={styles.block}>
         <p className={styles.title}>{tt('export.title', 'Download results')}</p>
+        {ready?.length === 0 && (
+          <p className={styles.hint}>
+            {tt('export.nothingYet', 'Nothing to download yet. The list of entrants appears here once somebody enters, and the results once a match is played.')}
+          </p>
+        )}
+        {ready?.length > 0 && <>
         <p className={styles.hint}>
           {tt('export.hint2', 'A spreadsheet to work on, or a document to send. The results sheet has a row per match, so an aggregate fixture is not collapsed into one line. Excel, Word and PDF are premium.')}
         </p>
@@ -296,52 +378,23 @@ export default function TournamentAccess({ tournamentId, token, visibility }) {
             ['results', 'export.results', 'Results'],
             ['places', 'export.places', 'Places and prizes'],
             ['standings', 'export.standings', 'Standings'],
-            ['activity', 'export.activity', 'Activity: every result and correction']].map(([sheet, key, label]) => (
-            <div key={sheet} className={styles.sheetRow}>
-              <span className={styles.sheetName}>{tt(key, label)}</span>
-              <span className={styles.sheetFormats}>
-                {[['csv', 'export.asCsv', 'Spreadsheet'],
-                  ['xlsx', 'export.asXlsx', 'Excel'],
-                  ['docx', 'export.asDocx', 'Word'],
-                  ['pdf', 'export.asPdf', 'PDF']].map(([as, fkey, flabel]) => (
-                  <button key={as} type="button" className={styles.ghost} disabled={busy}
-                          onClick={() => save(
-                            `${API}/tournament/${tournamentId}/export/?sheet=${sheet}&as=${as}`,
-                            `${sheet}.${as}`)}>
-                    <LuDownload aria-hidden="true" /> {tt(fkey, flabel)}
-                  </button>
-                ))}
-              </span>
-            </div>
-          ))}
+            ['activity', 'export.activity', 'Activity: every result and correction']]
+            .filter(([sheet]) => ready.includes(sheet))
+            .map(([sheet, key, label]) => sheetRow(sheet, tt(key, label),
+              [['csv', 'csv', 'export.asCsv', 'Spreadsheet'],
+                ['xlsx', 'xlsx', 'export.asXlsx', 'Excel'],
+                ['docx', 'docx', 'export.asDocx', 'Word'],
+                ['pdf', 'pdf', 'export.asPdf', 'PDF']]))}
           {/* One download for everything: a zip with a spreadsheet per sheet,
               or one Excel workbook with a tab each. */}
-          <div className={styles.sheetRow}>
-            <span className={styles.sheetName}>{tt('export.everything', 'Everything, in one file')}</span>
-            <span className={styles.sheetFormats}>
-              {[['csv', 'zip', 'export.asZip', 'Spreadsheets (zip)'],
-                ['xlsx', 'xlsx', 'export.asWorkbook', 'Excel workbook']].map(([as, ext, fkey, flabel]) => (
-                <button key={as} type="button" className={styles.ghost} disabled={busy}
-                        onClick={() => save(
-                          `${API}/tournament/${tournamentId}/export/?sheet=everything&as=${as}`,
-                          `everything.${ext}`)}>
-                  <LuDownload aria-hidden="true" /> {tt(fkey, flabel)}
-                </button>
-              ))}
-            </span>
-          </div>
+          {ready.length > 1 && sheetRow('everything', tt('export.everything', 'Everything, in one file'),
+            [['csv', 'zip', 'export.asZip', 'Spreadsheets (zip)'],
+              ['xlsx', 'xlsx', 'export.asWorkbook', 'Excel workbook']])}
         </div>
+        </>}
       </div>
 
-      {error && <p className={styles.error}>
-        {error}
-        {premiumBlocked ? <>
-          {' '}
-          <Link href="/premium" className={styles.errorLink}>
-            {tt('premium.seeWhatItCosts', 'See what premium costs')}
-          </Link>
-        </> : null}
-      </p>}
+      {!at && refusal}
       {notice && <p className={styles.notice}>{notice}</p>}
     </section>
   );

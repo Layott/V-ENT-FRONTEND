@@ -99,7 +99,8 @@ export function findingsIn(css, file, defined) {
     }
 
     // 2. `--primary-bg` used as a PAGE background on a dark site.
-    if (BG_WITH_TEXT_VAR.test(line) && pageLevel(css, css.indexOf(line))) {
+    // A few percent of white mixed into a dark surface is a dark surface.
+    if (BG_WITH_TEXT_VAR.test(line.replace(/color-mix\([^;]*/g, 'mixed')) && pageLevel(css, css.indexOf(line))) {
       out.push({
         file, line: i + 1, id: 'text-var-as-background',
         why: '--primary-bg is #FFFFFF and is used as a TEXT colour here. '
@@ -159,6 +160,8 @@ const CASES = [
   ['clean', '  background-color: var(--overlay-gray);', 'a real surface token'],
   ['clean', '.toggleKnob { width: 14px; background-color: var(--primary-bg); }',
    'a white knob on a toggle, which is deliberate'],
+  ['clean', '.main { background-color: color-mix(in srgb, var(--white) 11%, var(--overlay-gray)); }',
+   'a dark surface with a little white mixed in'],
   ['clean', '.cardImageDotActive { background: var(--primary-bg); }',
    'a white carousel dot, also deliberate'],
   ['clean', '  color: var(--v-ent-success);', 'the real green'],

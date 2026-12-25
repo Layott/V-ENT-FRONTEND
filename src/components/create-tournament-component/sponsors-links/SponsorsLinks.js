@@ -9,7 +9,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 const SponsorsLinks = ({
   formData,
-  setFormData,
+  updateLocalStorage,
   setSelectedTab,
   handleSubmit,
   isSavingDraft
@@ -18,19 +18,9 @@ const SponsorsLinks = ({
   const tt = useT();
   const [errors, setErrors] = useState({});
 
-  // Function to handle form data updates and localStorage sync
-  const updateFormData = (field, value) => {
-    const updatedData = {
-      ...formData,
-      [field]: value
-    };
-    setFormData(updatedData);
-    try {
-      localStorage.setItem('createTournamentData', JSON.stringify(updatedData));
-    } catch {
-      // Storage can fail (private mode, quota) - keep going in-memory.
-    }
-  };
+  // Written through the wizard's one writer, which stamps the draft it belongs
+  // to. Writing the storage key here unstamped made a reload show an empty form.
+  const updateFormData = updateLocalStorage;
   const handleProceed = () => {
     const {
       isValid,

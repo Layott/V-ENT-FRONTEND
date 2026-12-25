@@ -1,6 +1,6 @@
 /* ── V-ENT Anime · AMV Gallery ── */
 
-.pageContainer { width: 100%; min-height: 100vh; background-color: #131316; overflow-x: hidden; }
+.pageContainer { width: 100%; min-height: 100vh; background-color: #131316; overflow-x: clip; }
 .mainContainer { width: 100%; }
 .rightPaneContainer {
   width: 100%;

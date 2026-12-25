@@ -3,7 +3,7 @@
 import { appLocale } from '@/lib/appLocale';
 import { formatLabel } from '@/lib/formatLabel';
 import FounderBadge from '@/components/founder-badge/FounderBadge';
-import { mediaUrl, hideBroken } from '@/lib/mediaUrl';
+import { bannerStyle, mediaUrl, hideBroken } from '@/lib/mediaUrl';
 import { useState, useEffect, useMemo, useRef, Suspense, useCallback } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -884,9 +884,7 @@ const TournamentCard = ({
     completed: 'Completed'
   }[t.status] || t.status;
   return <Link href={`/tournaments/${t.slug || t.id}`} className={styles.tCard}>
-      <div className={styles.tCardBanner} style={{
-      backgroundImage: `url(${t.banner_image})`
-    }}>
+      <div className={styles.tCardBanner} style={bannerStyle(t)}>
         <span className={`${styles.statusBadge} ${styles[`status_${t.status}`] || ''}`}>
           {statusLabel}
         </span>
@@ -926,9 +924,7 @@ const EventCard = ({
     completed: 'Completed'
   }[e.status] || e.status;
   return <Link href={`/events/${e.slug || e.id}`} className={styles.tCard}>
-      <div className={styles.tCardBanner} style={{
-      backgroundImage: `url(${e.banner_image})`
-    }}>
+      <div className={styles.tCardBanner} style={bannerStyle(e)}>
         <span className={`${styles.statusBadge} ${styles[`status_${e.status}`] || ''}`}>
           {statusLabel}
         </span>
@@ -1089,10 +1085,8 @@ const ClubCard = ({
 }) => {
   const tx = useTx();
   const tt = useT();
-  return <Link href={`/community?tab=clubs&id=${c.id}`} className={styles.clubCard}>
-    <div className={styles.clubBanner} style={{
-      backgroundImage: `url(${c.banner})`
-    }} />
+  return <Link href={`/community/club/${c.slug || ''}`} className={styles.clubCard}>
+    <div className={styles.clubBanner} style={bannerStyle(c)} />
     <div className={styles.clubBody}>
       <h3 className={styles.clubName}>{c.name}</h3>
       <p className={styles.clubGame}>{c.game}</p>
@@ -1152,9 +1146,7 @@ const OrgCard = ({
 }) => {
   const tt = useT();
   return <Link href={`/organizations/${o.slug || o.id}`} className={styles.orgCard}>
-    <div className={styles.orgBanner} style={{
-      backgroundImage: `url(${o.banner})`
-    }}>
+    <div className={styles.orgBanner} style={bannerStyle(o)}>
       <div className={styles.orgLogoWrap}>
         <Avatar src={mediaUrl(o.logo)} name={o.name} rounded={false}
                 className={styles.orgLogo} fill />

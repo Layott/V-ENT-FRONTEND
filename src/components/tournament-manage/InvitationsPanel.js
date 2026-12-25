@@ -17,6 +17,7 @@
 import { apiMessage } from '@/lib/apiMessage';
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './invitations-panel.module.css';
 import NamePicker from '@/components/name-picker/NamePicker';
 import { useAutoRefresh } from '@/lib/useLiveData';
@@ -52,6 +53,7 @@ export default function InvitationsPanel({ tournamentRef, token, showToast }) {
   // the panel says it could not load.
   const [loaded, setLoaded] = useState(false);
   const [loadFailed, setLoadFailed] = useState(false);
+  useUnsaved(Boolean(who.trim() || message.trim()), { discard: () => { setWho(''); setMessage(''); } });
 
   const pickKind = (next) => { setKind(next); setReport(null); setError(''); };
 

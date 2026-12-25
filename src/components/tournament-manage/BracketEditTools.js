@@ -24,6 +24,9 @@ import { stageName } from '@/lib/formatLabel';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { plural } from '@/lib/plural';
 import { PREVIEW_SHOWN, matchLine, undoSentence } from '@/lib/undoPreview';
+import { matchTitles } from '@/lib/matchTitles';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
+import { bracketPeople, groupsToReopen } from '@/lib/consoleState';
 import styles from './bracket-edit-tools.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -39,10 +42,21 @@ const KIND_WORDS = {
   reopen: 'Took a result off a match',
   rules: 'Changed how a match is played',
   plan: 'Changed the plan',
+  reopen_group: 'Opened a group again',
+  drop_round: 'Deleted a Swiss round',
+  regen_round: 'Paired a Swiss round again',
+  decided: 'Settled the format',
+  dispute: 'Ruled on a dispute',
+  auto_confirm: 'A report was confirmed by itself',
 };
 
-export default function BracketEditTools({ tournamentRef, token, showToast }) {
+export default function BracketEditTools({ tournamentRef, token, showToast, over = false, onChanged }) {
   const tt = useT();
+  // Closed until somebody wants it (N32).
+  const [open, setOpen] = useState(false);
+  const [lines, setLines] = useState([]);
+  // Which press a refusal belongs to, so it is said beside that button (K30).
+  const [at, setAt] = useState('');
   const [entrants, setEntrants] = useState([]);
   const [stages, setStages] = useState([]);
   const [edits, setEdits] = useState([]);
@@ -72,9 +86,12 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
       ]);
       if (p?.status !== 'success') throw new Error('participants');
       setEntrants((p.data.participants || []).filter(x => ['confirmed', 'pending'].includes(x.status)));
-      const drawn = (s?.data?.stages || []).filter(x => x.drawn_at && x.status !== 'complete');
+      // Closed stages too: a group in one can still be opened again (K75).
+      const drawn = (s?.data?.stages || []).filter(x => x.drawn_at);
+      setLines(s?.data?.progressions || []);
       setStages(drawn);
-      setStageId(prev => (prev && drawn.some(x => String(x.id) === String(prev)) ? prev : (drawn[0] ? String(drawn[0].id) : '')));
+      const first = drawn.find(x => x.status !== 'complete') || drawn[0];
+      setStageId(prev => (prev && drawn.some(x => String(x.id) === String(prev)) ? prev : (first ? String(first.id) : '')));
       setEdits(e?.status === 'success' ? (e.data.edits || []) : []);
       setFailed(false);
     } catch {
@@ -87,9 +104,9 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
   // The chosen stage's fixtures, so the repairs know which groups are finished
   // and which Swiss round is the last one with nobody having played it.
   const loadRounds = useCallback(async () => {
-    if (!tournamentRef || !stageId) { setRounds([]); return; }
+    if (!tournamentRef) { setRounds([]); return; }
     try {
-      const res = await fetch(`${API}/tournament/get-tournament-brackets/${tournamentRef}/?stage=${encodeURIComponent(stageId)}`, { headers: auth });
+      const res = await fetch(`${API}/tournament/get-tournament-brackets/${tournamentRef}/${stageId ? `?stage=${encodeURIComponent(stageId)}` : ''}`, { headers: auth });
       const body = await res.json().catch(() => ({}));
       setRounds(body?.status === 'success' ? (body.data.rounds || []) : []);
     } catch {
@@ -106,7 +123,8 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
 
   const nameOf = id => entrants.find(x => String(x.registration_id) === String(id))?.participant?.name || '';
 
-  const send = async (path, payload, done) => {
+  const send = async (from, path, payload, done) => {
+    setAt(from);
     setBusy(true);
     setProblem('');
     setSaid('');
@@ -123,6 +141,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
         if (showToast) showToast(text);
         load({ quiet: true });
         loadRounds();
+        onChanged?.();
         return true;
       }
       setProblem(apiMessage(tt, body, 'bracketEdit.failed', 'That change was not made.'));
@@ -134,8 +153,11 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
     return false;
   };
 
+  useUnsaved(Boolean(swap.a || swap.b || repl.out || repl.in),
+    { discard: () => { setSwap({ a: '', b: '' }); setRepl({ out: '', in: '' }); } });
+
   const doSwap = async () => {
-    const ok = await send('bracket/swap/', { a: Number(swap.a), b: Number(swap.b) }, d =>
+    const ok = await send('swap', 'bracket/swap/', { a: Number(swap.a), b: Number(swap.b) }, d =>
       plural(tt, d.matches_changed ?? 0,
         'bracketEdit.swappedOne', '{a} and {b} have swapped places in 1 match.',
         'bracketEdit.swapped', '{a} and {b} have swapped places in {n} matches.')
@@ -144,7 +166,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
   };
 
   const doReplace = async () => {
-    const ok = await send('bracket/replace/', { out: Number(repl.out), in: Number(repl.in) }, d =>
+    const ok = await send('replace', 'bracket/replace/', { out: Number(repl.out), in: Number(repl.in) }, d =>
       plural(tt, d.matches_changed ?? 0,
         'bracketEdit.replacedOne', '{in} takes {out}’s place in 1 match.',
         'bracketEdit.replaced', '{in} takes {out}’s place in {n} matches.')
@@ -152,21 +174,15 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
     if (ok) setRepl({ out: '', in: '' });
   };
 
-  // The three repairs (P4b). A group is finished when every match in it has
-  // ended; the last Swiss round can be taken back while nobody has played it.
-  const ENDED = ['completed', 'bye', 'walkover_p1', 'walkover_p2', 'cancelled'];
-  const UNPLAYED = ['scheduled', 'bye'];
-  const groupNumbers = [...new Set(rounds.map(r => r.group_number).filter(Boolean))].sort((a, b) => a - b);
-  const finishedGroups = groupNumbers.filter(g => rounds
-    .filter(r => r.group_number === g)
-    .every(r => r.matches.every(m => ENDED.includes(m.status))));
-  const roundNumbers = rounds.map(r => r.round);
-  const firstRound = roundNumbers.length ? Math.min(...roundNumbers) : 0;
-  const lastRound = roundNumbers.length ? Math.max(...roundNumbers) : 0;
-  const chosen = stages.find(s => String(s.id) === String(stageId));
-  const lastOpen = chosen?.format === 'swiss' && lastRound > firstRound
-    && rounds.filter(r => r.round === lastRound && !r.group_number)
-      .every(r => r.matches.every(m => UNPLAYED.includes(m.status)));
+  // Who can still be moved, and the repairs the server would accept.
+  const chosen = stages.find(x => String(x.id) === String(stageId));
+  // The list's own names for the matches, for the previews and the history.
+  const titles = matchTitles(tt, rounds, chosen?.format);
+  const people = bracketPeople(rounds, { pairedByRound: chosen?.format === 'swiss' });
+  const finishedGroups = chosen ? groupsToReopen(rounds, lines, chosen.id) : [];
+  const deletable = chosen?.swiss_rounds?.delete || [];
+  const regenerable = chosen?.swiss_rounds?.regenerate || [];
+  const swissRounds = [...new Set([...deletable, ...regenerable])].sort((a, b) => a - b);
 
   const repairPath = r => (r.kind === 'group'
     ? `stages/${stageId}/groups/${r.n}/reopen/`
@@ -175,6 +191,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
   // One request to a repair door. The preview asks what would go; the real
   // press discards results only when the preview said some would be cleared.
   const postRepair = async (r, preview) => {
+    setAt('repair');
     setBusy(true);
     setProblem('');
     setSaid('');
@@ -218,6 +235,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
     if (showToast) showToast(text);
     load({ quiet: true });
     loadRounds();
+    onChanged?.();
   };
 
   const repairTitle = r => (r.kind === 'group'
@@ -230,7 +248,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
     : r.kind === 'delete' ? tt('bracketEdit.deleteGo', 'Delete the round')
       : tt('bracketEdit.regenGo', 'Pair it again'));
 
-  if (loading) return <section className={styles.panel}><p className={styles.muted}>{tt('ui.loading.33ce', 'Loading…')}</p></section>;
+  if (loading) return null;
   if (failed) {
     return (
       <section className={styles.panel}>
@@ -242,18 +260,44 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
     );
   }
 
-  const options = entrants.map(x => (
+  const options = ids => entrants.filter(x => ids.includes(x.registration_id)).map(x => (
     <option key={x.registration_id} value={x.registration_id}>{x.participant?.name || '-'}</option>
   ));
+  // A tool that could only be refused is not there (K73, K74).
+  const canSwap = !over && people.swappable.length > 1;
+  const outside = entrants.map(x => x.registration_id).filter(id => !people.all.includes(id));
+  const canReplace = !over && people.leaving.length > 0 && outside.length > 0;
+  const groups = over ? [] : finishedGroups;
+  const repairs = !over && (groups.length > 0 || swissRounds.length > 0);
+  // Over, with nothing ever changed: nothing to offer and nothing to tell.
+  if (over && edits.length === 0) return null;
+  const refusal = where => problem && at === where && <p className={styles.problem} role="alert">{problem}</p>;
+  const heading = over ? tt('bracketEdit.openHistory', 'Changes made to the bracket')
+    : tt('bracketEdit.title', 'Change who is in the bracket');
+
+  if (!open) {
+    return (
+      <button type="button" className={styles.opener} aria-expanded="false" onClick={() => setOpen(true)}>
+        {heading}
+      </button>
+    );
+  }
 
   return (
     <section className={styles.panel}>
-      <h3 className={styles.title}>{tt('bracketEdit.title', 'Change who is in the bracket')}</h3>
-      <p className={styles.sub}>
-        {tt('bracketEdit.sub', 'For matches nobody has played yet. Results already in stay as they were played. To take a result off a match, or change how one is played, open the match in the bracket below.')}
-      </p>
+      <div className={styles.head}>
+        <h3 className={styles.title}>{heading}</h3>
+        <button type="button" className={styles.quiet} aria-expanded="true"
+                onClick={() => { setOpen(false); setRepair(null); setProblem(''); setSaid(''); }}>
+          {tt('ui.close', 'Close')}
+        </button>
+      </div>
+      {!over && (
+        <p className={styles.sub}>
+          {tt('bracketEdit.sub', 'For matches nobody has played yet. Results already in stay as they were played. To take a result off a match, or change how one is played, open the match in the bracket below.')}
+        </p>
+      )}
 
-      {problem && <p className={styles.problem} role="alert">{problem}</p>}
       {said && <p className={styles.said} role="status">{said}</p>}
 
       {stages.length > 1 && (
@@ -266,18 +310,19 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
         </label>
       )}
 
-      {entrants.length < 2 ? (
-        <p className={styles.muted}>{tt('bracketEdit.tooFew', 'There are not enough entrants yet to move anybody.')}</p>
-      ) : (
+      {!over && !canSwap && !canReplace && !repairs && (
+        <p className={styles.muted}>{tt('bracketEdit.nothingToMove', 'There is nobody who can be moved here now.')}</p>
+      )}
+      {(canSwap || canReplace) && (
         <div className={styles.tools}>
-          <div className={styles.tool}>
+          {canSwap && <div className={styles.tool}>
             <p className={styles.toolTitle}>{tt('bracketEdit.swapTitle', 'Swap two entrants')}</p>
             <label className={styles.field}>
               <span className={styles.label}>{tt('bracketEdit.swapA', 'This one')}</span>
               <select className={styles.select} value={swap.a} disabled={busy}
                       onChange={e => setSwap(prev => ({ ...prev, a: e.target.value }))}>
                 <option value="">{tt('bracketEdit.pick', 'Choose an entrant')}</option>
-                {options}
+                {options(people.swappable)}
               </select>
             </label>
             <label className={styles.field}>
@@ -285,23 +330,24 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
               <select className={styles.select} value={swap.b} disabled={busy}
                       onChange={e => setSwap(prev => ({ ...prev, b: e.target.value }))}>
                 <option value="">{tt('bracketEdit.pick', 'Choose an entrant')}</option>
-                {options}
+                {options(people.swappable)}
               </select>
             </label>
             <button type="button" className={styles.primary}
                     disabled={busy || !swap.a || !swap.b || swap.a === swap.b} onClick={doSwap}>
               {tt('bracketEdit.swapGo', 'Swap them')}
             </button>
-          </div>
+            {refusal('swap')}
+          </div>}
 
-          <div className={styles.tool}>
+          {canReplace && <div className={styles.tool}>
             <p className={styles.toolTitle}>{tt('bracketEdit.replaceTitle', 'Replace an entrant')}</p>
             <label className={styles.field}>
               <span className={styles.label}>{tt('bracketEdit.replaceOut', 'Leaves the bracket')}</span>
               <select className={styles.select} value={repl.out} disabled={busy}
                       onChange={e => setRepl(prev => ({ ...prev, out: e.target.value }))}>
                 <option value="">{tt('bracketEdit.pick', 'Choose an entrant')}</option>
-                {options}
+                {options(people.leaving)}
               </select>
             </label>
             <label className={styles.field}>
@@ -309,24 +355,25 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
               <select className={styles.select} value={repl.in} disabled={busy}
                       onChange={e => setRepl(prev => ({ ...prev, in: e.target.value }))}>
                 <option value="">{tt('bracketEdit.pick', 'Choose an entrant')}</option>
-                {options}
+                {options(outside)}
               </select>
             </label>
             <button type="button" className={styles.primary}
-                    disabled={busy || !repl.out || !repl.in || repl.out === repl.in} onClick={doReplace}>
+                    disabled={busy || !repl.out || !repl.in} onClick={doReplace}>
               {tt('bracketEdit.replaceGo', 'Replace')}
             </button>
-          </div>
+            {refusal('replace')}
+          </div>}
         </div>
       )}
 
-      {chosen && (finishedGroups.length > 0 || lastOpen) && (
+      {repairs && (
         <div className={styles.tool}>
           <p className={styles.toolTitle}>{tt('bracketEdit.repairTitle', 'Groups and rounds')}</p>
           <p className={styles.muted}>
             {tt('bracketEdit.repairSub', 'Each one shows what it would undo before it does it. Nothing changes until you confirm.')}
           </p>
-          {finishedGroups.map(g => (
+          {groups.map(g => (
             <div key={`g${g}`} className={styles.repairRow}>
               <span className={styles.historyWhat}>
                 {tt('bracket.groupN', 'Group {g}').replace('{g}', String.fromCharCode(64 + g))}
@@ -337,24 +384,29 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
               </button>
             </div>
           ))}
-          {lastOpen && (
-            <div className={styles.repairRow}>
+          {swissRounds.map(n => (
+            <div key={`r${n}`} className={styles.repairRow}>
               <span className={styles.historyWhat}>
-                {tt('bracketEdit.roundN', 'Round {n}').replace('{n}', lastRound)}
+                {tt('bracketEdit.roundN', 'Round {n}').replace('{n}', n)}
               </span>
               <span className={styles.repairButtons}>
-                <button type="button" className={styles.quiet} disabled={busy || Boolean(repair)}
-                        onClick={() => startRepair('delete', lastRound)}>
-                  {tt('bracketEdit.deleteRound', 'Delete the last round')}
-                </button>
-                <button type="button" className={styles.quiet} disabled={busy || Boolean(repair)}
-                        onClick={() => startRepair('regen', lastRound)}>
-                  {tt('bracketEdit.regenRound', 'Regenerate this round')}
-                </button>
+                {deletable.includes(n) && (
+                  <button type="button" className={styles.quiet} disabled={busy || Boolean(repair)}
+                          onClick={() => startRepair('delete', n)}>
+                    {tt('bracketEdit.deleteRound', 'Delete the last round')}
+                  </button>
+                )}
+                {regenerable.includes(n) && (
+                  <button type="button" className={styles.quiet} disabled={busy || Boolean(repair)}
+                          onClick={() => startRepair('regen', n)}>
+                    {tt('bracketEdit.regenRound', 'Regenerate this round')}
+                  </button>
+                )}
               </span>
             </div>
-          )}
+          ))}
 
+          {refusal('repair')}
           {repair && (
             <div className={styles.confirm}>
               <p className={styles.toolTitle}>{repairTitle(repair)}</p>
@@ -363,7 +415,7 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
                   <p className={styles.muted}>{undoSentence(tt, repair.preview)}</p>
                   <ul className={styles.previewList}>
                     {(repair.preview.matches_undone || []).slice(0, PREVIEW_SHOWN).map((m, i) => (
-                      <li key={i} className={styles.previewRow}>{matchLine(tt, m, chosen.format, nameOf)}</li>
+                      <li key={i} className={styles.previewRow}>{matchLine(tt, m, chosen.format, nameOf, titles)}</li>
                     ))}
                   </ul>
                   {(repair.preview.matches_undone || []).length > PREVIEW_SHOWN && (
@@ -401,8 +453,11 @@ export default function BracketEditTools({ tournamentRef, token, showToast }) {
               {/* A result taken back keeps what it was and who entered it (B10). */}
               {e.kind === 'reopen' && e.detail?.was && (
                 <span className={styles.muted}>
-                  {tt('bracketEdit.wasResult', 'Was: Round {r}, match {m} · {a} {s} {b}')
-                    .replace('{r}', e.detail.was.round_number).replace('{m}', e.detail.was.match_number)
+                  {(titles.has(e.detail.was.match)
+                    ? tt('bracketEdit.wasNamed', 'Was: {match} · {a} {s} {b}')
+                      .replace('{match}', () => titles.get(e.detail.was.match))
+                    : tt('bracketEdit.wasResult', 'Was: Round {r}, match {m} · {a} {s} {b}')
+                      .replace('{r}', e.detail.was.round_number).replace('{m}', e.detail.was.match_number))
                     .replace('{a}', () => e.detail.was.p1 || '').replace('{b}', () => e.detail.was.p2 || '')
                     .replace('{s}', Array.isArray(e.detail.was.score) ? `${e.detail.was.score[0]} - ${e.detail.was.score[1]}` : '')}
                   {e.detail.was.recorded_by ? ` · ${tt('bracketEdit.enteredBy', 'entered by @{who}').replace('{who}', () => e.detail.was.recorded_by)}` : ''}

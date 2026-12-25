@@ -48,10 +48,8 @@ const CreateTournamentTitle = ({
   const handleDescriptionChange = event => {
     const value = event.target.value;
     setDescription(value);
-    clearTimeout(handleDescriptionChange.timeout);
-    handleDescriptionChange.timeout = setTimeout(() => {
-      updateFormData('tournament_description', value);
-    }, 300);
+    // Written at once: a delayed write lost the last words to Save Draft.
+    updateFormData('tournament_description', value);
   };
   const chosenGameId = games.find(g => g.name === selectedGame)?.id ?? null;
   const { modes: availableModes, loading: modesLoading, failed: modesFailed } =
@@ -150,10 +148,7 @@ const CreateTournamentTitle = ({
         {/* Description */}
         <div className={styles.tournamentDescriptionContainer}>
           <label htmlFor="description" className={createTournamentStyles.labelWithAsterisk}>
-            <span className="fieldLabelRow">{tt("ui.tournament.description.8d7d", "Tournament Description")}
-            <span className={createTournamentStyles.asteriskSpan}>
-              <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-            </span> <InfoTip id="tournamentDescription" /></span>
+            <span className="fieldLabelRow">{tt("ui.tournament.description.8d7d", "Tournament Description")} <InfoTip id="tournamentDescription" /></span>
           </label>
           <textarea id="description" value={description} onChange={handleDescriptionChange} className={createTournamentStyles.inputText} placeholder={tt("ui.enter.tournament.description.4a26", "Enter tournament description")} maxLength={1000}></textarea>
           <p className={styles.infoParagraph}>

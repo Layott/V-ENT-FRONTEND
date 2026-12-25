@@ -21,11 +21,12 @@
 // any single card. Each is optional on its own, so an organiser who only cares
 // about the budget sets only that.
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatNumber } from '@/lib/datetime';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './lineup-rules.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -57,6 +58,12 @@ export default function SquadRulesPanel({ tournamentRef, token, showToast }) {
   // Whether a rules row exists at all, which is what decides whether anybody
   // can submit. Null while unknown, so the warning below never flashes on load.
   const [exists, setExists] = useState(null);
+  // What the server holds. The half minute refresh wrote over what was being
+  // typed; it leaves an edited form alone now.
+  const [edited, setEdited] = useState(false);
+  useUnsaved(edited, { discard: () => setEdited(false) });
+  const editedRef = useRef(false);
+  editedRef.current = edited;
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentRef) { setLoading(false); return; }
@@ -68,7 +75,7 @@ export default function SquadRulesPanel({ tournamentRef, token, showToast }) {
       if (body?.status === 'success') {
         const found = body.data.squad_rules;
         setExists(Boolean(found));
-        if (found) {
+        if (found && !(quiet && editedRef.current)) {
           setDraft({
             max_budget_coins: found.max_budget_coins ?? '',
             required_nation: found.required_nation || '',
@@ -95,14 +102,17 @@ export default function SquadRulesPanel({ tournamentRef, token, showToast }) {
 
   useEffect(() => { load(); }, [load]);
 
-  const set = (key, value) => setDraft((d) => ({ ...d, [key]: value }));
+  const set = (key, value) => { setEdited(true); setDraft((d) => ({ ...d, [key]: value })); };
 
-  const toggleType = (value) => setDraft((d) => ({
-    ...d,
-    banned_item_types: d.banned_item_types.includes(value)
-      ? d.banned_item_types.filter((t) => t !== value)
-      : [...d.banned_item_types, value],
-  }));
+  const toggleType = (value) => {
+    setEdited(true);
+    setDraft((d) => ({
+      ...d,
+      banned_item_types: d.banned_item_types.includes(value)
+        ? d.banned_item_types.filter((t) => t !== value)
+        : [...d.banned_item_types, value],
+    }));
+  };
 
   const save = async () => {
     setSaving(true);
@@ -129,6 +139,8 @@ export default function SquadRulesPanel({ tournamentRef, token, showToast }) {
       }
       showToast?.(tt('squad.saved', 'Squad rules saved.'));
       setExists(true);
+      setEdited(false);
+      editedRef.current = false;
       await load({ quiet: true });
     } catch (err) {
       setError(apiMessage(tt, err, 'squad.saveFailed', 'That was not saved.'));

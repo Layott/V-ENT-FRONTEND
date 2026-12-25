@@ -1,5 +1,6 @@
 'use client';
 
+import { onNumberTyped } from '@/lib/numberBox';
 import {formatDate, withLocalDatesAsISO, formatNumber } from '@/lib/datetime';
 import { plural } from '@/lib/plural';
 import { useAutoRefresh } from '@/lib/useLiveData';
@@ -662,7 +663,8 @@ function EditTournamentModal({
     const payload = {};
     Object.keys(form || {}).forEach(k => {
       const now = form[k];
-      if (now === '' || now == null) return;
+      // Most entrants emptied means no limit; any other blank says nothing.
+      if (now == null || (now === '' && k !== 'max_number_of_teams')) return;
       if (loaded && now === loaded[k]) return;
       payload[k] = now;
     });
@@ -793,7 +795,7 @@ function EditTournamentModal({
                 <label className={styles.formLabel}>{tt("admin.fieldMaxTeams", "Most entrants")}</label>
                 <input className={styles.formInput} type="number" min="2" step="1"
                        value={form.max_number_of_teams}
-                       onChange={e => set('max_number_of_teams', e.target.value)} />
+                       onChange={onNumberTyped(v => set('max_number_of_teams', v))} />
               </div>
             </div>
           </>}

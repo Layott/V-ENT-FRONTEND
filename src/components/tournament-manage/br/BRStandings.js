@@ -81,7 +81,7 @@ export default function BRStandings({ rows, through = new Set(), byLobby = false
         <thead>
           <tr>
             <th>#</th>
-            <th className={styles.tableName}>{tt('br.col.squad', 'Squad')}</th>
+            <th className={styles.tableName}>{tt('br.col.squad', 'Name')}</th>
             {!byLobby && lobbies > 1 && <th>{tt('br.col.lobby', 'Lobby')}</th>}
             <th title={tt('br.col.playedLong', 'Matches played')}>{tt('br.col.played', 'M')}</th>
             <th title={tt('br.col.booyahsLong', 'First places')}>{tt('br.col.booyahs', '1st')}</th>

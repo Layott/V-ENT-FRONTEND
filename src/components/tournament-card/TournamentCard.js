@@ -12,7 +12,7 @@ import styles from '@/app/tournaments/tournament.module.css';
 import { useT, useTx } from '@/i18n/LanguageProvider';
 import Tag from '@/components/tag/Tag';
 import { slotsText } from '@/lib/slots';
-import { mediaUrl } from '@/lib/mediaUrl';
+import { bannerStyle } from '@/lib/mediaUrl';
 import { prizeOf, prizeText } from '@/lib/prize';
 import logoMark from '@/images/logo_mark_red.svg';
 import { formatLabel } from '@/lib/formatLabel';
@@ -44,19 +44,17 @@ const TournamentCard = ({
   // a published tournament reads "Upcoming", which is what a visitor needs.
   const statusLabel = !status || status === 'unknown' || status === 'published'
     ? tt('tstatus.upcoming', 'Upcoming')
-    : tournamentStatusLabel(tt, status);
+    : tournamentStatusLabel(tt, status, t?.registration_closes_at);
   const badgeClass = styles[STATUS_BADGE_CLASS[status]] || styles.status_upcoming;
   const isLive = LIVE_STATUSES.includes(status);
-  const banner = mediaUrl(t?.banner_image || t?.banner) || '';
+  const banner = bannerStyle(t);
   const fee = entryFeeVc(t);
   const current = t?.current_participants ?? 0;
   // "0 VC" in gold read as a prize worth nothing; a tournament without one
   // says so in the muted colour (inbox 561).
   const noPrize = prizeOf(t).vc <= 0 && prizeOf(t).amount == null;
   return <Link href={`/tournaments/${t?.slug || t?.id || ''}`} className={styles.tCard}>
-      <div className={styles.tCardBanner} style={banner ? {
-      backgroundImage: `url(${banner})`
-    } : undefined}>
+      <div className={styles.tCardBanner} style={banner}>
         {/* No banner drew an empty grey slab 140px tall (inbox 561). The
             muted mark says whose card it is, the way the drafts page does. */}
         {!banner && <Image src={logoMark} alt="" width={40} height={40} className={styles.tCardNoBanner} />}

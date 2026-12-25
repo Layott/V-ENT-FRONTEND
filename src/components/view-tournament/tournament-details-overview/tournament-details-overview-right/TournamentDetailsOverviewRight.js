@@ -11,6 +11,8 @@ import overviewLtStyles from '@/view-/tournament-left/overview-lt.module.css'
 import overviewRtStyles from '@/view-/overview-right/overview-rt.module.css'
 import { appLocale } from '@/lib/appLocale';
 import { formatLabel } from '@/lib/formatLabel';
+import { placesText } from '@/lib/slots';
+import { ACCESS_HINTS, accessKind } from '@/lib/tournamentChoices';
 import { useT } from '@/i18n/LanguageProvider';
 
 const TournamentDetailsOverviewRight = ({ tournament }) => {
@@ -148,7 +150,8 @@ const TournamentDetailsOverviewRight = ({ tournament }) => {
         </div>
         
         <p className={overviewRtStyles.participantsParagraph}>
-          {tournament.tournament_access === 'team' ? 'Teams' : 'Individuals'} can register for this tournament.
+          {ACCESS_HINTS[accessKind(tournament.tournament_access)]
+            && tt(...ACCESS_HINTS[accessKind(tournament.tournament_access)])}
         </p>
         
         <div className={overviewRtStyles.requirementContainer}>
@@ -162,7 +165,7 @@ const TournamentDetailsOverviewRight = ({ tournament }) => {
           <div className={overviewRtStyles.maxRequiredContainer}>
             <p className={overviewRtStyles.maxRequiredText}>Maximum Allowed</p>
             <p className={overviewRtStyles.maxRequiredValue}>
-              {tournament.max_number_of_teams || 'N/A'}
+              {placesText(tt, tournament.max_participants)}
             </p>
           </div>
           

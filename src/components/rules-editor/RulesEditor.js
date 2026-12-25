@@ -22,6 +22,7 @@ import { LuArrowDown, LuArrowUp, LuPlus, LuRotateCcw, LuX } from 'react-icons/lu
 import { apiMessage } from '@/lib/apiMessage';
 import { formatLabel, formatSummary } from '@/lib/formatLabel';
 import { useT } from '@/i18n/LanguageProvider';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './rules-editor.module.css';
 
 const OUTCOMES = ['win', 'draw', 'loss'];
@@ -41,6 +42,7 @@ export default function RulesEditor({ tournamentId, token, onSaved, canEdit = tr
   // robin had to type twenty rows by hand.
   const [presets, setPresets] = useState(null);
   const [picked, setPicked] = useState('');
+  useUnsaved(Boolean(rules && meta?.rules && JSON.stringify(rules) !== JSON.stringify(meta.rules)));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -204,7 +206,12 @@ export default function RulesEditor({ tournamentId, token, onSaved, canEdit = tr
       <div className={styles.head}>
         <div>
           <h3 className={styles.title}>{tt('rules.title', 'How this tournament is scored')}</h3>
-          {meta?.format && <p className={styles.formatNote}>{formatSummary(tt, meta.format.key, meta.format.summary)}</p>}
+          {/* Run in stages (inbox 674): the stages decide the format, so the
+              one-format summary would describe something not being played. */}
+          {meta?.staged
+            ? <p className={styles.formatNote}>{tt('rules.staged',
+                'This tournament runs in stages. Each stage is set up in the Brackets tab, which decides its format; these points score any stage that has no rules of its own.')}</p>
+            : meta?.format && <p className={styles.formatNote}>{formatSummary(tt, meta.format.key, meta.format.summary)}</p>}
         </div>
         {canEdit && (
           <button type="button" className={styles.ghost} onClick={reset} disabled={saving}>
@@ -215,7 +222,7 @@ export default function RulesEditor({ tournamentId, token, onSaved, canEdit = tr
 
       {/* Starting from a standard set. Chips rather than a dropdown because
           there are eight and the summary matters as much as the name. */}
-      {canEdit && !meta?.locked && presets?.formats?.length > 0 && (
+      {canEdit && !meta?.locked && !meta?.staged && presets?.formats?.length > 0 && (
         <section className={styles.block}>
           <h4 className={styles.blockTitle}>
             {tt('rules.startFrom', 'Start from a format')}

@@ -22,7 +22,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import DateField from '@/components/date-field/DateField';
 import Tag from '@/components/tag/Tag';
 import { slotsText } from '@/lib/slots';
-import { mediaUrl } from '@/lib/mediaUrl';
+import { bannerStyle } from '@/lib/mediaUrl';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { prizeText } from '@/lib/prize';
 import { useViewer } from '@/lib/gating';
@@ -284,9 +284,7 @@ const TournamentsContent = () => {
           {/* Featured carousel */}
           {isFeaturedTab && !loading && !error && featured.length > 0 && <div className={styles.featuredRow}>
               {featured.map((t, i) => <Link key={t?.id ?? i} href={`/tournaments/${t?.slug || t?.id || ''}`} className={styles.featuredCard}>
-                  <div className={styles.featuredBanner} style={mediaUrl(t?.banner_image || t?.banner) ? {
-              backgroundImage: `url(${mediaUrl(t.banner_image || t.banner)})`
-            } : undefined}>
+                  <div className={styles.featuredBanner} style={bannerStyle(t)}>
                     <span className={styles.featuredPill}>{tt("ui.featured.c005", "FEATURED")}</span>
                     <div className={styles.featuredOverlay}>
                       {t?.game && <Tag on="card">{t.game}</Tag>}

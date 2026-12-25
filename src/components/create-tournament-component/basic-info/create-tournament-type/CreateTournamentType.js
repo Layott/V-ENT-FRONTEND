@@ -3,23 +3,27 @@
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect, useCallback } from 'react';
 import { useSession } from "next-auth/react";
-import axios from "axios";
 import { FaAsterisk } from "react-icons/fa6";
+import axios from "axios";
+import { PLAY_TYPES, PLAY_TYPE_HINTS } from '@/lib/tournamentChoices';
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import styles from './create-tournament-type.module.css';
 import { useT } from '@/i18n/LanguageProvider';
-import { useTx } from '@/i18n/LanguageProvider';
-import { appLocale } from '@/lib/appLocale';
+import { formatDate } from '@/lib/datetime';
 import { fuzzyMatches } from '@/lib/fuzzy';
+// Whoever may run an event may hang a tournament on it. The server asks the
+// same question again when the tournament is published.
+const MAY_LINK = new Set(['owner', 'manager', 'org']);
+
 const CreateTournamentType = ({
   formData = {},
   updateFormData
 }) => {
-  const tx = useTx();
   const tt = useT();
   const [selectedOption, setSelectedOption] = useState(formData?.tournament_type || null);
-  const [isLinkedToEvent, setIsLinkedToEvent] = useState(true);
-  const [hideLocation, setHideLocation] = useState(false);
+  const [isLinkedToEvent, setIsLinkedToEvent] = useState(Boolean(formData?.event));
+  const [hideLocation, setHideLocation] = useState(
+    formData?.hide_location === true || formData?.hide_location === 'true');
   const [eventSearchTerm, setEventSearchTerm] = useState('');
   const [availableEvents, setAvailableEvents] = useState([]);
   const [isLoadingEvents, setIsLoadingEvents] = useState(false);
@@ -60,42 +64,26 @@ const CreateTournamentType = ({
     setIsLoadingEvents(true);
     const sessionToken = session.user.sessionToken;
     try {
-      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/event/get-all-events/`, {
+      const response = await axios.get(`${process.env.NEXT_PUBLIC_API_URL}/event/my-events/`, {
         headers: {
           Authorization: `Bearer ${sessionToken}`,
           "Content-Type": "application/json"
         }
       });
 
-      // Combine featured and upcoming events
-      const featured = response.data.data.featured || [];
-      const upcoming = response.data.data.upcoming || [];
-      const allEvents = [...featured, ...upcoming];
+      const allEvents = (response.data.data.results || []).filter(event => MAY_LINK.has(event.role));
 
       // Process the events to include absolute URLs
       const processedEvents = processEventImages(allEvents);
 
-      // Map to the format expected by the component
-      const formattedEvents = processedEvents.map(event => ({
-        id: event.id || event.event_id,
-        // Try both possible ID fields
-        name: event.name || event.title || event.event_name,
-        date: event.start_date || event.date || event.event_date,
-        banner_image: event.banner_image,
-        organizer_logo: event.organizer_logo,
-        description: event.description,
-        location: event.location
-      })).filter(event => event.id && event.name); // Filter out events without ID or name
-
-      // An event can be BOTH featured and upcoming, and the two lists were
-      // concatenated, so it appeared twice in the results. Keyed by id, first
-      // one wins.
-      const seen = new Set();
-      const unique = formattedEvents.filter(event => {
-        if (seen.has(event.id)) return false;
-        seen.add(event.id);
-        return true;
-      });
+      const unique = processedEvents
+        .filter(event => event.slug && event.name)
+        .map(event => ({
+          id: event.slug,
+          name: event.name,
+          date: event.start_date,
+          location: event.location,
+        }));
 
       setAvailableEvents(unique);
     } catch (error) {
@@ -128,62 +116,73 @@ const CreateTournamentType = ({
   };
   const handleHideLocationChange = event => {
     setHideLocation(event.target.checked);
-    if (event.target.checked) {
-      updateFormData('hide_location', 'true');
-    } else {
-      updateFormData('hide_location', 'false');
-    }
+    updateFormData('hide_location', event.target.checked);
   };
   const handleEventLinkChange = value => {
     setIsLinkedToEvent(value === 'yes');
+    if (value !== 'yes') {
+      setEventSearchTerm('');
+      updateFormData('event', '');
+      updateFormData('linked_event_name', '');
+    }
   };
   const handleEventSearchChange = e => {
     setEventSearchTerm(e.target.value);
+    if (formData.event) {
+      updateFormData('event', '');
+      updateFormData('linked_event_name', '');
+    }
   };
   const handleEventSelect = eventId => {
-    // Add safety check for eventId
-    if (!eventId) {
-      return;
-    }
-    updateFormData('event', eventId.toString());
+    if (!eventId) return;
+    updateFormData('event', eventId);
     const selectedEvent = availableEvents.find(event => event.id === eventId);
+    updateFormData('linked_event_name', selectedEvent?.name || '');
     setEventSearchTerm(selectedEvent?.name || '');
   };
+  // The chosen event's name, shown again when the step is opened again.
+  useEffect(() => {
+    const chosen = availableEvents.find(event => event.id === formData.event);
+    if (!chosen) return;
+    setEventSearchTerm(chosen.name);
+    // A saved draft knows the event's address; the review names it.
+    if (!formData.linked_event_name) updateFormData('linked_event_name', chosen.name);
+  }, [availableEvents, formData.event, formData.linked_event_name, updateFormData]);
+  const showVenue = selectedOption === 'physical' || selectedOption === 'hybrid';
+  const showLink = selectedOption === 'online' || selectedOption === 'hybrid';
   return <div className={createTournamentStyles.createSubSectionContainer}>
       <div className={createTournamentStyles.innerCreateSubSectionContainer}>
-        <h3 className={createTournamentStyles.tournamentTypeH3}>{tt("ui.tournament.type.21bd", "Tournament Type")}</h3>
+        <h3 className={createTournamentStyles.tournamentTypeH3}>{tt("ui.tournament.type.21bd", "Tournament Type")} <span className={createTournamentStyles.asteriskSpan}><FaAsterisk className={createTournamentStyles.asteriskIcon} /></span></h3>
 
         <div className={createTournamentStyles.threeBoxesInRowContainer}>
-          {['virtual', 'physical', 'hybrid'].map(option => <div key={option} className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === option ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick(option)}>
-              <div className={`${createTournamentStyles.option} ${selectedOption === option ? createTournamentStyles.selected : ''}`}></div>
-              <div className={createTournamentStyles.boxTextContainer}>
-                <h4>{option.charAt(0).toUpperCase() + option.slice(1)}</h4>
-                <p>
-                  {option === 'virtual' ? tx("Your tournament will be held only as a virtual tournament.") : option === 'physical' ? tx("Your tournament will be held as a physical event in a physical space.") : tx("Your tournament will be both virtual and physical.")}
-                </p>
-              </div>
-            </div>)}
+          {PLAY_TYPES.map(([option, key, english]) => <button type="button" key={option} aria-pressed={selectedOption === option} className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === option ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick(option)}>
+              <span className={`${createTournamentStyles.option} ${selectedOption === option ? createTournamentStyles.selected : ''}`} />
+              <span className={createTournamentStyles.boxTextContainer}>
+                <span className={createTournamentStyles.cardTitle}>{tt(key, english)}</span>
+                <span className={createTournamentStyles.cardText}>{tt(...PLAY_TYPE_HINTS[option])}</span>
+              </span>
+            </button>)}
         </div>
 
         <div className={styles.outerVenueVirtualLinkContainer}>
-          <div className={createTournamentStyles.twoInputContainer}>
-            {selectedOption !== 'physical' && <div className={createTournamentStyles.inputGroup}>
+          {(showLink || showVenue) && <div className={createTournamentStyles.twoInputContainer}>
+            {showLink && <div className={createTournamentStyles.inputGroup}>
                 <label htmlFor="virtualLink"><span className="fieldLabelRow">{tt("ui.virtual.link.7e09", "Virtual Link")} <InfoTip id="virtualLink" /></span></label>
-                <input id="virtualLink" type="text" placeholder={tt("ui.paste.link.here.d7d4", "Paste link here")} className={createTournamentStyles.inputText} onChange={e => updateFormData('virtual_link', e.target.value)} disabled={hideLocation} />
+                <input id="virtualLink" type="text" placeholder={tt("ui.paste.link.here.d7d4", "Paste link here")} className={createTournamentStyles.inputText} value={formData.virtual_link || ''} onChange={e => updateFormData('virtual_link', e.target.value)} />
               </div>}
 
-            {selectedOption !== 'virtual' && <div className={createTournamentStyles.inputGroup}>
+            {showVenue && <div className={createTournamentStyles.inputGroup}>
                 <label htmlFor="venue"><span className="fieldLabelRow">{tt("ui.venue.67cd", "Venue")} <InfoTip id="venue" /></span></label>
-                <input id="venue" type="text" placeholder={tt("ui.enter.physical.location.da63", "Enter physical location")} className={createTournamentStyles.inputText} onChange={e => updateFormData('tournament_location', e.target.value)} disabled={hideLocation} />
+                <input id="venue" type="text" placeholder={tt("ui.enter.physical.location.da63", "Enter physical location")} className={createTournamentStyles.inputText} value={formData.tournament_location || ''} onChange={e => updateFormData('tournament_location', e.target.value)} disabled={hideLocation} />
               </div>}
-          </div>
+          </div>}
 
-          <div className={styles.hideLocationContainer}>
+          {showVenue && <div className={styles.hideLocationContainer}>
             {/* A switch, not a dot: on is filled and the knob moves, off is a muted track (audit L43). */}
             <input id="hideLocation" type="checkbox" role="switch" aria-checked={hideLocation} className={styles.switch} checked={hideLocation} onChange={handleHideLocationChange} />
             {/* Tied to the switch, so the words are part of the 44px target (audit 557 round 3). */}
             <label htmlFor="hideLocation" className={styles.switchLabel}><span className="fieldLabelRow">{tt("ui.hide.location.36ab", "Hide location")} <InfoTip id="hideLocation" /></span></label>
-          </div>
+          </div>}
 
           <div className={styles.outerQuestionContainer}>
             <div className={styles.questionContainer}>
@@ -192,17 +191,14 @@ const CreateTournamentType = ({
               <div className={styles.optionContainer}>
                 {['yes', 'no'].map(value => <label key={value} className={styles.optionLabel}>
                     <input type="radio" name="linkedToEvent" value={value} className={styles.optionInput} checked={isLinkedToEvent === (value === 'yes')} onChange={() => handleEventLinkChange(value)} />
-                    {value.charAt(0).toUpperCase() + value.slice(1)}
+                    {value === 'yes' ? tt('tChoice.yes', 'Yes') : tt('tChoice.no', 'No')}
                   </label>)}
               </div>
             </div>
 
             {isLinkedToEvent && <div className={styles.eventContainer}>
-                <label htmlFor="selectEvent" className={createTournamentStyles.labelWithAsterisk}>
-                  <span className="fieldLabelRow">{tt("ui.select.event.c20e", "Select Event")}
-                  <span className={createTournamentStyles.asteriskSpan}>
-                    <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                  </span> <InfoTip id="selectEvent" /></span>
+                <label htmlFor="selectEvent">
+                  <span className="fieldLabelRow">{tt("ui.select.event.c20e", "Select Event")} <InfoTip id="selectEvent" /></span>
                 </label>
                 
                 <div className={styles.eventSearchContainer}>
@@ -225,11 +221,7 @@ const CreateTournamentType = ({
                             {/* Was the raw ISO timestamp, and below it a debug
                                 line printing the database id to every organiser
                                 who ever opened this. */}
-                            {event.date
-                              ? new Date(event.date).toLocaleDateString(appLocale(), {
-                                  day: 'numeric', month: 'long', year: 'numeric',
-                                })
-                              : tt('ui.dateNotSet', 'Date not set')}
+                            {event.date ? formatDate(event.date) : tt('ui.dateNotSet', 'Date not set')}
                             {event.location ? ` · ${event.location}` : ''}
                           </span>
                         </button>)}
@@ -239,9 +231,9 @@ const CreateTournamentType = ({
                       {tt("ui.no.events.found.matching.105f", "No events found matching your search.")}
                     </div>}
 
-                  {!isLoadingEvents && availableEvents.length === 0 && eventSearchTerm && <div>
-                      {tt("ui.no.events.available.please.e682", "No events available. Please try again later.")}
-                    </div>}
+                  {!isLoadingEvents && availableEvents.length === 0 && <p>
+                      {tt('tChoice.noEventsRun', 'You do not run any event yet. Create one first, or choose No.')}
+                    </p>}
                 </div>
               </div>}
           </div>

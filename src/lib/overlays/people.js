@@ -9,7 +9,8 @@
  *                      48px capitals from x 1629. The PSD's thin line between
  *                      logo and words is space here (no divider lines).
  */
-import { W, step, ease, colour, roundRect, drawPicture } from './engine';
+import { W, step, ease, colour, roundRect } from './engine';
+import { picture } from './looks';
 import { drawNameTag, drawLine } from './plate';
 
 const WHERE = [['center', ['overlay.where.center', 'Bottom centre']], ['left', ['overlay.where.left', 'Bottom left']],
@@ -17,6 +18,7 @@ const WHERE = [['center', ['overlay.where.center', 'Bottom centre']], ['left', [
 
 export const nameTag = {
   kind: 'name_tag',
+  pieces: ['name'],
   durationMs: 800,
   pictures: [],
   fields: [
@@ -33,12 +35,14 @@ export const nameTag = {
     drawNameTag(ctx, { x, y: 909, w: 702, h: 93 }, p.name, {
       family: r.fonts.font2 || r.family, face: p.font2,
       fill: colour(p.tag_colour, '#FFFFFF'), ink: colour(p.tag_text, '#D60201'), e: ease.out(step(T, 0, 500)),
+      r, id: 'name',
     });
   },
 };
 
 export const matchLowerThird = {
   kind: 'match_lower_third',
+  pieces: ['label', 'logo'],
   durationMs: 1100,
   pictures: ['logo'],
   fields: [
@@ -68,14 +72,15 @@ export const matchLowerThird = {
     const inner = left ? x + 40 : x + 70;
     if (r.images.logo) {
       ctx.globalAlpha = ease.out(step(T, 300, 400));
-      drawPicture(ctx, r.images.logo, inner, 993, 148, 57, 'left');
+      picture(ctx, r, 'logo', r.images.logo, { x: inner, y: 993, w: 148, h: 57 }, ctx.globalAlpha,
+        (put) => put(inner, 993, 148, 57, 'left'));
       ctx.globalAlpha = 1;
     }
     drawLine(ctx, p.label, {
       // Inside the bar: it ends at the screen edge, 1863 in the PSD.
       family: r.fonts.font2 || r.family, face: p.font2, cap: 44, maxW: r.images.logo ? 230 : 440,
       x: inner + (r.images.logo ? 215 : 0), top: 990, e: ease.out(step(T, 450, 400)), rise: 0,
-      ink: colour(p.text_colour, '#FFFFFF'),
+      ink: colour(p.text_colour, '#FFFFFF'), r, id: 'label',
     });
   },
 };

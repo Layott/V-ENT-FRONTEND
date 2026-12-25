@@ -6,6 +6,7 @@
 
 .title {
   margin: 0 0 0.3rem;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 1.1rem;
   font-weight: var(--fw-bold);
   color: var(--primary-bg);

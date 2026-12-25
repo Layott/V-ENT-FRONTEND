@@ -247,6 +247,7 @@ const NEVER_REFRESHES = {
   // Forms and wizards. Refreshing would clobber what somebody is typing.
   'src/app/events/create-event/page.js': 'the event wizard',
   'src/app/events/edit-event/page.js': 'a form',
+  'src/app/production/page.js': 'its lists refresh in useRunList; the page itself reads only the names of the graphics V-ENT draws, which change with a release',
   'src/app/onboarding/page.js': 'the sign-up wizard; it only saves, nothing on it changes underneath',
   // A search that is written to the audit log each time it runs: refreshing
   // it on a timer would log searches nobody made (inbox 305c).
@@ -374,13 +375,31 @@ const CASES = [
 const REFRESH_CALL = /(?:useAutoRefresh\(\s*\(\)\s*=>\s*|loadRef\.current)\s*(?:\w+\s*)?\(([^)]*)\)/g;
 const SETS_LOADING = /set\w*[Ll]oading\w*\(\s*true\s*\)/;
 
+/** The whole call that opens at `from`, brackets matched, so a loader named
+    after another call in the same line is still read (`Date.now() < x ? false :
+    load({ quiet: true })` was called loud). */
+function wholeCall(src, from) {
+  let depth = 0;
+  for (let i = src.indexOf('(', from); i >= 0 && i < src.length; i += 1) {
+    if (src[i] === '(') depth += 1;
+    else if (src[i] === ')') { depth -= 1; if (!depth) return src.slice(from, i + 1); }
+  }
+  return src.slice(from);
+}
+
 function loudRefreshes(src) {
   if (!SETS_LOADING.test(src)) return [];
   const out = [];
   let m;
   REFRESH_CALL.lastIndex = 0;
   while ((m = REFRESH_CALL.exec(src))) {
-    const args = m[1] || '';
+    let args = m[1] || '';
+    if (m[0].startsWith('useAutoRefresh') && /\?/.test(wholeCall(src, m.index))) {
+      // Every loader named in it must be quiet, not only one of them.
+      const calls = wholeCall(src, m.index).match(/\bload\w*\([^()]*\)/g) || [];
+      if (calls.length && calls.every((c) => /quiet|\(\s*false\s*\)/.test(c) || !/^load\(/.test(c))) continue;
+      args = calls.join(' ').replace(/quiet/g, '') || args;
+    }
     // `setTick(t => t + 1)` style loops bump a counter and the effect reads
     // `refreshTick > 0` as quiet; those name no loader here and are fine.
     // `load(false)` is the attendees page's spelling of the same thing: the
@@ -427,6 +446,8 @@ const PART3 = [
   ['ok', FIRST_FLAG, 'the attendees page: false means not the first load'],
   ['loud', LOUD, 'the event console loop, as it shipped'],
   ['loud', LOUD_HOOK, 'useAutoRefresh calling a loud loader'],
+  ['ok', LOUD_HOOK.replace(/useAutoRefresh\(.*\);/, 'useAutoRefresh(() => (Date.now() - at.current < 2000 ? false : load({ quiet: true })));'), 'quiet behind a wait after a save'],
+  ['loud', LOUD_HOOK.replace(/useAutoRefresh\(.*\);/, 'useAutoRefresh(() => (Date.now() - at.current < 2000 ? false : load()));'), 'loud behind a wait after a save'],
   ['ok', QUIET_REF, 'the same loop passing quiet'],
   ['ok', QUIET_HOOK, 'useAutoRefresh passing quiet'],
   ['ok', COUNTER_HOOK, 'a counter bump, read as quiet in the effect'],

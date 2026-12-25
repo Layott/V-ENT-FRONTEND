@@ -15,62 +15,66 @@
 // ## What this screen is for
 //
 // Somebody is running a live broadcast. They are watching a match or a stage,
-// not this page. So: every control is one press, the state on screen is the
-// state on air, and nothing here asks a question that can wait.
-//
-// The URLs are the top of the panel because they are needed once, at setup,
-// under time pressure, and hunting for them while a stream is starting is the
-// worst minute of the day.
+// not this page. So: what is on air comes first, the one link OBS needs sits
+// beside it, every overlay (ours and uploaded) is a tile in one grid, and what
+// is used once in a while stays closed (production audit, inbox 715 to 719).
 
-import OnAirPicker from './OnAirPicker';
-import MatchDayControls from './MatchDayControls';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { useSession } from 'next-auth/react';
 import { useT } from '@/i18n/LanguageProvider';
 import { EXPLAINER_KEYS } from '@/lib/explainers';
 import { explainerWords } from '@/components/format-explainer/FormatExplainer';
 import { apiMessage } from '@/lib/apiMessage';
 import OverlayPreview from './OverlayPreview';
+import { PAGE_PREVIEWS } from '@/lib/previewSlots';
 import StudioMedia from './StudioMedia';
-import TextLayerEditor from './TextLayerEditor';
-import OverlayDesigner from './OverlayDesigner';
-import OverlayStyleEditor from './OverlayStyleEditor';
+import GraphicSettings from './GraphicSettings';
+import Fold from './Fold';
+import Tile from './Tile';
+import { OnAirNow, ObsCard } from './OnAirNow';
+import PinLinkMenu from '@/components/overlays/PinLinkMenu';
+import PromptBox from '@/components/overlays/PromptBox';
+import { AddOverlay, UploadSettings, Vocabulary, useOverlays, warningsOf } from '@/components/overlays/OverlaysPanel';
+import KitScreen from '@/components/overlays/KitScreen';
+import ConsoleShelf from '@/components/overlays/ConsoleShelf';
+import { takeAsked } from '@/components/overlays/addTemplate';
+import { LeaveAsk, askToLeave } from '@/components/overlays/leaveGuard';
 import DesignedCanvas from './DesignedCanvas';
 import { groupKinds } from './studioGroups';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { isDesigned } from '@/lib/overlays';
 import styles from './studio-panel.module.css';
-import { formatDate, formatDateTime, formatTime } from '@/lib/datetime';
+import grid from './production.module.css';
+import { formatDate, formatDateTime } from '@/lib/datetime';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
+
+/** One permanent address with its Copy button. */
+function LinkRow({ name, url, copied, onCopy, copyLabel, copiedLabel }) {
+  return (
+    <div className={styles.layerUrlRow}>
+      {name ? <span className={styles.layerName}>{name}</span> : null}
+      <p className={styles.elUrl}>{url}</p>
+      <button type="button" className={styles.copyBtn} onClick={() => onCopy(url)}>
+        {copied ? copiedLabel : copyLabel}
+      </button>
+    </div>
+  );
+}
 
 //: How often a preview plays its load-in again. Matches the uploaded overlays
 //: deliberately: two panels on one screen replaying at different rates reads
 //: as one of them being broken.
 const PREVIEW_REPLAY_MS = 10000;
 
-// What each element asks the operator for. Kept here rather than on the server
-// because it is a property of the graphic, and the server should not be
-// deciding what a form looks like. A kind with no fields draws itself from the
-// feed: now-and-next reads the programme, doors reads the ticket count.
-//
-// Every key here is a literal. `tt(`studio.field.${kind}.${f.key}`)` would be
-// invisible to `check-keys.mjs`, which is how a screen ends up permanently
-// English in French while every checker reports clean.
-//: The parts of the console, in the order somebody running a broadcast wants
-//: them. Graphics first: it is what the operator came for, and everything else
-//: is set up once at the start of the day.
-//: Written as `key` and `fallback` rather than a bare tuple so check-keys can
-//: see them. A label held in a table and read as `tt(row.key, row.fallback)`
-//: was invisible to it twice; that shape is the one it now understands.
-const SECTIONS = [
-  // First, because once the four sources are pasted this is the whole job.
-  { id: 'layers', key: 'studio.secLayers', fallback: 'Layers' },
-  { id: 'graphics', key: 'studio.secGraphics', fallback: 'Graphics' },
-  { id: 'look', key: 'studio.secLook', fallback: 'Look' },
-  { id: 'media', key: 'studio.secMedia', fallback: 'Clips and pictures' },
-  { id: 'past', key: 'studio.secPast', fallback: 'Earlier' },
-];
+/** `target` with the permanent links of `from`: a session or a links answer. */
+const withLinks = (target, from) => (target ? {
+  ...target,
+  program_url: from.program_url,
+  permanent_urls: from.permanent_urls,
+  permanent_slot_urls: from.permanent_slot_urls,
+  permanent_portrait_slot_urls: from.permanent_portrait_slot_urls,
+} : target);
 
 const fieldsFor = (tt) => ({
   scorebar: [
@@ -367,7 +371,9 @@ const autoFor = (tt) => ({
   explainer: tt('explainer.auto', 'Plays how this tournament’s format works, as a short moving bracket with captions. A Rivalry Series tournament shows its three rules instead.'),
 });
 
-export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentRef }) {
+export default function StudioPanel({
+  kind = 'tournament', ownerRef, tournamentRef, showToast, tabsRef,
+}) {
   const tt = useT();
   const { data: session } = useSession();
   const token = session?.user?.sessionToken;
@@ -384,28 +390,32 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
   const [ending, setEnding] = useState(false);
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
-  // Which part of the console is showing.
-  //
-  // CEO, 4 September 2026: "right now its just a page that you scroll a lot to
-  // find anything you want, no sub categories or options for a page that has a
-  // lot to manage". It was 1300 lines of one column: every graphic with its
-  // URL, its preview, its fields, four presentation controls and its text
-  // layers, then the house style, then the media library, then the uploads.
-  //
-  // Graphics first because that is what somebody with one hand on the mixer
-  // came for.
-  const [section, setSection] = useState('graphics');
-  // Which graphic is open. One at a time: the operator is looking at a match,
-  // not at this page, and twenty three open cards is the thing being fixed.
-  // Opening one does not put it on air and closing one does not take it off.
-  const [openKind, setOpenKind] = useState('');
-  // Show only what is on air. Off by default, because setting a graphic up is
-  // done before it goes on and the list would be empty exactly then.
-  const [onlyOnAir, setOnlyOnAir] = useState(false);
-  // Which group of graphics is showing, and what was typed to find one
-  // (inbox 395: "properly structured and arranged ... easy to manoeuvre").
-  const [group, setGroup] = useState('all');
+  // The links that never change, from the server, broadcast or none.
+  const [links, setLinks] = useState(null);
+  // New links are two presses: every source in OBS would need pasting again.
+  const [renewing, setRenewing] = useState(false);
+  // The kinds that draw a pinned match, as the server says.
+  const [pinnable, setPinnable] = useState([]);
+  // The one panel open under a tile: {id, what: 'settings' | 'link' | 'offer'}.
+  const [open, setOpen] = useState(null);
+  // Which tool is open, one at a time. All closed: each is used once in a while.
+  const [folds, setFolds] = useState({});
+  // Closing the Look fold hides an unsaved kit, so it asks about that alone:
+  // an unsaved overlay stays where it is.
+  const kitGuard = useRef('');
+  const toggleFold = (id) => {
+    const go = () => setFolds((f) => (f[id] ? {} : { [id]: true }));
+    if (folds.look) askToLeave(go, [kitGuard.current]);
+    else go();
+  };
+  const [filter, setFilter] = useState('all');
   const [find, setFind] = useState('');
+  // Uploads whose wiring has unsaved changes stay mounted when closed.
+  const [dirtyRows, setDirtyRows] = useState({});
+  const editors = useRef({}); // tile id to its editor's name in the leave guard
+  // What a graphic's tile was just told to be, and what was refused, by key.
+  const [pending, setPending] = useState({});
+  const [refused, setRefused] = useState({});
 
   // The preview loop. Same rule as the uploaded overlays: the feed keeps the
   // numbers live by itself, but the load-in only happens on a load, and how a
@@ -433,16 +443,21 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
   const failures = useRef(0);
 
   const call = useCallback(async (path, options = {}) => {
-    const res = await fetch(`${API}/${kind}/${ref}/studio${path}`, {
-      ...options,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      },
-    });
-    let body = {};
-    try { body = await res.json(); } catch { body = {}; }
-    return { ok: res.ok && body.status === 'success', body };
+    // A dropped connection answers like a refusal. Thrown, it left a tile saying
+    // ON AIR for something that was not, and stopped the refresh for good.
+    try {
+      const res = await fetch(`${API}/${kind}/${ref}/studio${path}`, {
+        ...options,
+        headers: {
+          Authorization: `Bearer ${token}`,
+          ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+        },
+      });
+      const body = await res.json().catch(() => ({}));
+      return { ok: res.ok && body.status === 'success', body };
+    } catch {
+      return { ok: false, body: {} };
+    }
   }, [kind, ref, token]);
 
   // `quiet` is the five-second refresh while live. It must not touch the
@@ -452,11 +467,17 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
   // broadcast.
   const load = useCallback(async (quiet = false) => {
     if (!token || !ref) { setLoading(false); return; }
-    if (quiet && (inFlight.current || Date.now() < pausedUntil.current)) return;
+    if (quiet === true && (inFlight.current || Date.now() < pausedUntil.current)) return;
     if (!quiet) setLoading(true);
     inFlight.current = true;
-    const { ok, body } = await call('/sessions/');
+    // The links are asked for once, with the first look; a new set arrives with
+    // the answer to "Make new links".
+    const [{ ok, body }, made] = await Promise.all([
+      call('/sessions/'),
+      quiet === true ? Promise.resolve(null) : call('/links/'),
+    ]);
     inFlight.current = false;
+    if (made?.ok) setLinks(made.body.data);
     if (!ok && (body?.status === undefined || body?.code === 'THROTTLED')) {
       // Refused or unreachable: wait longer each time, up to a minute, and
       // keep the board that is on screen rather than blanking it mid-show.
@@ -468,10 +489,22 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
       const rows = body.data.sessions || [];
       setLive(rows.find((s) => s.is_live) || null);
       setPast(rows.filter((s) => !s.is_live).slice(0, 5));
+      // Every session carries the links as they are now. Keep the set shown
+      // between broadcasts current, in case somebody else made new ones.
+      // What is on air travels with them, or a broadcast ended by somebody else
+      // leaves its graphics listed here as on air.
+      if (rows[0]) {
+        const latest = rows.find((r) => r.is_live) || rows[0];
+        setLinks((current) => (current
+          ? { ...withLinks(current, latest), on_air_now: latest.on_air_now || [] } : current));
+      }
       // The server says which graphics this kind of broadcast has, and in
       // what order. The panel keeps no list of its own to drift.
       setKinds((body.data.kinds || []).map((k) => k.kind));
-      setError('');
+      setPinnable((body.data.kinds || []).filter((k) => k.follows_match).map((k) => k.kind));
+      setError(made && !made.ok
+        ? apiMessage(tt, made.body, 'api.couldNotLoad', 'Could not load the studio.')
+        : '');
     } else {
       setError(apiMessage(tt, body, 'api.couldNotLoad', 'Could not load the studio.'));
     }
@@ -516,16 +549,30 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
     if (ok) {
       const s = body.data.session;
       if (s) setLive(s.is_live ? s : null);
-      if (!s?.is_live) load();
+      if (!s?.is_live) load('after');
       return true;
     }
-    setError(apiMessage(tt, body, 'api.failed', 'That did not work.'));
+    setError(apiMessage(tt, body, 'overlay.airFailed', 'That did not change. Try again.'));
     return false;
   };
 
   const start = (name) => run(() => call('/sessions/', {
     method: 'POST', body: JSON.stringify({ name }),
   }));
+
+  const renew = async () => {
+    setRenewing(false);
+    setBusy(true);
+    setError('');
+    const { ok, body } = await call('/links/rotate/', { method: 'POST' });
+    setBusy(false);
+    if (!ok) {
+      setError(apiMessage(tt, body, 'overlay.airFailed', 'That did not change. Try again.'));
+      return;
+    }
+    setLinks(body.data);
+    setLive((current) => withLinks(current, body.data));
+  };
 
   const end = () => {
     setEnding(false);
@@ -538,6 +585,17 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
     `/sessions/${live.id}/element/${elementKind}/`,
     { method: 'POST', body: JSON.stringify(patch) },
   ));
+
+  // A graphic's design is saved from the version it was made from, and the
+  // answer goes back to its editor, which says a refusal where it happened.
+  const saveDesign = async (elementKind, design, version) => {
+    const answer = await call(`/sessions/${live.id}/element/${elementKind}/`, {
+      method: 'POST', body: JSON.stringify({ payload: { design }, version }),
+    });
+    const s = answer.ok ? answer.body.data?.session : null;
+    if (s) setLive(s.is_live ? s : null);
+    return answer;
+  };
 
   // Cueing one of the four layers.
   //
@@ -578,616 +636,618 @@ export default function StudioPanel({ kind = 'tournament', ownerRef, tournamentR
     payload: { asset_id: String(asset.id), tag: '' },
   });
 
-  const copy = async (elementKind, url) => {
+  const [copyFailed, setCopyFailed] = useState('');
+  const copy = async (mark, url) => {
+    setCopyFailed('');
     try {
       await navigator.clipboard.writeText(url);
-      setCopied(elementKind);
+      setCopied(mark);
       setTimeout(() => setCopied(''), 2000);
     } catch {
       // Blocked: outside a secure context, or the window does not have focus,
       // which is the ordinary case when somebody copies from a second monitor.
-      //
-      // The row is opened rather than nothing happening, because the URL is
-      // only rendered while the row is open. The comment here used to claim it
-      // was "on screen and selectable", which was true only if it happened to
-      // be expanded already. A press that does nothing visible is the same as
-      // a dead button.
-      setOpenKind(elementKind);
+      // The address is shown, selectable, with what to do.
+      setCopyFailed(url);
     }
   };
+
+  // What is on air may have moved: ask again, links included, without the
+  // loading state ('after' is quiet but not the five second poll).
+  const refresh = () => load('after');
+  const ov = useOverlays({ kind, ownerRef: ref, token, showToast, onChanged: refresh });
+
+  // One press on a graphic: the tile changes at once and settles with the
+  // server; a refusal is said beside it.
+  const switchGraphic = async (elementKind, on) => {
+    if (!live) return;
+    setPending((was) => ({ ...was, [elementKind]: on }));
+    setRefused((was) => ({ ...was, [elementKind]: '' }));
+    const { ok, body } = await call(`/sessions/${live.id}/element/${elementKind}/`,
+      { method: 'POST', body: JSON.stringify({ active: on }) });
+    if (ok) setLive(body.data.session?.is_live ? body.data.session : null);
+    else setRefused((was) => ({ ...was, [elementKind]: apiMessage(tt, body, 'overlay.airFailed', 'That did not change. Try again.') }));
+    setPending((was) => { const next = { ...was }; delete next[elementKind]; return next; });
+  };
+
+  // Taking something off switches the thing itself off, never only its layer.
+  const takeOff = (item) => (item.type === 'element'
+    ? switchGraphic(item.kind, false)
+    : ov.setOnAir(item.id, false));
+
+  // An overlay just added from the shelf, here or on its public page, opens in
+  // the editor and comes into view.
+  const [fresh, setFresh] = useState('');
+  const [wanted, setWanted] = useState(null);
+  useEffect(() => { const asked = takeAsked(kind, ref); if (asked) setWanted(asked); }, [kind, ref]);
+  const used = async (id) => {
+    await ov.load();
+    showToast?.(tt('overlay.templateAdded', 'Added. Copy its URL into OBS.'));
+    refresh();
+    setWanted(id);
+  };
+  useEffect(() => {
+    if (!wanted || loading || ov.loading || !ov.rows.some((r) => r.id === wanted)) return;
+    setWanted(null);
+    setFolds({});
+    setFilter('all');
+    setFind('');
+    setFresh(`u${wanted}`);
+    show({ id: `u${wanted}`, what: 'settings' });
+  }, [wanted, loading, ov.loading, ov.rows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!fresh || open?.id !== fresh) return;
+    const node = document.getElementById(`under-${fresh}`);
+    node?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [fresh, open]);
+
+  // The tab strip comes up under the fixed header once per opening, instantly,
+  // and never after the person has scrolled themselves.
+  const scrolled = useRef(false);
+  const brought = useRef(false);
+  useEffect(() => {
+    const mark = () => { scrolled.current = true; };
+    const events = ['wheel', 'touchmove', 'keydown'];
+    events.forEach((e) => window.addEventListener(e, mark, { passive: true }));
+    return () => events.forEach((e) => window.removeEventListener(e, mark));
+  }, []);
+  useEffect(() => {
+    const node = tabsRef?.current;
+    if (loading || brought.current || scrolled.current || !node) return;
+    brought.current = true;
+    node.style.scrollMarginTop = '66px';
+    node.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }, [loading, tabsRef]);
 
   if (loading) {
     return <p className={styles.muted}>{tt('studio.loading', 'Opening the studio...')}</p>;
   }
 
+  // While live the broadcast carries them (so a second operator who makes new
+  // ones reaches this screen on the next refresh); before that, `links`.
+  const addresses = live || links;
+  const copyWords = {
+    copyLabel: tt('studio.copyUrl', 'Copy URL'),
+    copiedLabel: tt('studio.copied', 'Copied'),
+  };
   const onAirKinds = live ? Object.keys(live.urls || {}) : kinds;
   const orderedKinds = kinds.length ? kinds.filter((k) => onAirKinds.includes(k)) : onAirKinds;
-  // What the graphics list shows: on air or all, matching what was typed
-  // (forgiving, like every search on the site), in groups.
-  const shownKinds = orderedKinds.filter((k) => (!onlyOnAir || live?.elements?.[k]?.active)
-    && fuzzyMatches(find, LABELS[k] || k));
   const allGroups = groupKinds(orderedKinds);
-  const shownGroups = groupKinds(shownKinds).filter((g) => group === 'all' || g.id === group);
+  const onAirNow = addresses?.on_air_now || [];
+  // Off the list at the press; back on it, with the reason, if it was refused.
+  const onAirShown = onAirNow.filter((i) => (
+    (i.type === 'overlay' ? ov.pending[i.id] : pending[i.kind]) !== false));
+  const errors = { ...refused };
+  Object.entries(ov.cardError).forEach(([id, text]) => { errors[`u${id}`] = text; });
+
+  // The server's on-air list decides, so another operator's press shows here.
+  const uploadOn = (row) => ov.pending[row.id]
+    ?? onAirNow.some((i) => i.type === 'overlay' && i.id === row.id);
+
+  // One grid: the organiser's own files, newest first, then ours by group.
+  const uploads = [...ov.rows].sort((a, b) => b.id - a.id).map((row) => ({
+    id: `u${row.id}`, row, name: row.name, on: uploadOn(row), group: 'mine',
+  }));
+  const graphics = allGroups.flatMap((g) => g.kinds.map((k) => ({
+    id: `g${k}`, kind: k, name: LABELS[k] || k, group: g.id,
+    on: pending[k] ?? Boolean(live?.elements?.[k]?.active),
+  })));
+  const isShown = (t) => (filter === 'all' || (filter === 'on' ? t.on : filter === t.group))
+    && (!find.trim() || fuzzyMatches(find, t.name));
+  const shown = [...uploads, ...graphics].filter(isShown);
+  // A file being wired, or with changes not saved, stays mounted whatever the
+  // chips and the search say: unmounted, its unsaved wiring is gone unasked.
+  const drawn = [...uploads, ...graphics].filter((t) => (
+    isShown(t) || open?.id === t.id || (t.row && dirtyRows[t.row.id])));
+  const chips = [
+    { id: 'all', label: tt('production.filterAll', 'All') },
+    { id: 'on', label: tt('studio.onAir', 'On air') },
+    { id: 'mine', label: tt('production.filterMine', 'Mine') },
+    ...allGroups.map((g) => ({ id: g.id, label: tt(g.label[0], g.label[1]) })),
+  ];
+
+  const isOpen = (id, what) => open?.id === id && open.what === what;
+  // Opening something else puts an upload's settings out of sight: with unsaved
+  // work in its editor, that asks first.
+  const show = (next) => {
+    const editor = open?.what === 'settings' ? editors.current[open.id] : null;
+    if (editor && !(next?.id === open.id && next.what === 'settings')) askToLeave(() => setOpen(next), [editor]);
+    else setOpen(next);
+  };
+  const toggle = (id, what) => {
+    if (isOpen(id, what)) {
+      if (what === 'settings' && id.startsWith('u')) ov.load();
+      show(null);
+    } else show({ id, what });
+  };
+
+  const tileOf = (t) => {
+    if (t.row) {
+      const row = t.row;
+      return (
+        <Tile
+          preview={<OverlayPreview fill url={row.url} title={row.name} replay={replay + ov.rev}
+                                   extraQuery="always" slotGroup={PAGE_PREVIEWS.group} maxLive={PAGE_PREVIEWS.most} slotId={t.id} />}
+          name={row.name} mine warnings={warningsOf(row.notes).length}
+          main={{
+            on: t.on,
+            label: t.on ? tt('production.takeOffAir', 'ON AIR, take off') : tt('studio.put', 'Put on air'),
+            onPress: () => ov.setOnAir(row.id, !t.on),
+          }}
+          onCopy={() => copy(t.id, row.url)} copied={copied === t.id}
+          link={kind === 'tournament' && token
+            ? { open: isOpen(t.id, 'link'), onToggle: () => toggle(t.id, 'link') } : null}
+          onWarnings={() => show({ id: t.id, what: 'settings' })}
+          settings={{ open: isOpen(t.id, 'settings'), onToggle: () => toggle(t.id, 'settings') }}
+          error={ov.cardError[row.id]}
+        />
+      );
+    }
+    const k = t.kind;
+    const url = addresses?.permanent_urls?.[k];
+    let preview;
+    if (live) {
+      preview = <OverlayPreview fill url={live.permanent_urls?.[k]} title={t.name} replay={replay}
+                                extraQuery="preview=1&every=4000" slotGroup={PAGE_PREVIEWS.group} maxLive={PAGE_PREVIEWS.most} slotId={t.id} />;
+    } else if (isDesigned(k)) {
+      preview = <DesignedCanvas kind={k} assets={[]} still className={styles.thumbCanvas} />;
+    } else {
+      preview = <span>{tt('production.needsBroadcast', 'Shows once a broadcast is running')}</span>;
+    }
+    let label = tt('production.startToUse', 'Start broadcast to use');
+    if (live) label = t.on ? tt('production.takeOffAir', 'ON AIR, take off') : tt('studio.put', 'Put on air');
+    return (
+      <Tile
+        preview={preview} name={t.name}
+        main={{
+          on: Boolean(live) && t.on,
+          label,
+          onPress: () => (live ? switchGraphic(k, !t.on) : toggle(t.id, 'offer')),
+        }}
+        onCopy={() => copy(t.id, url)} copied={copied === t.id}
+        link={live && kind === 'tournament' && token && pinnable.includes(k) && url
+          ? { open: isOpen(t.id, 'link'), onToggle: () => toggle(t.id, 'link') } : null}
+        settings={{ open: isOpen(t.id, 'settings'), onToggle: () => toggle(t.id, live ? 'settings' : 'offer') }}
+        error={refused[k]}
+      />
+    );
+  };
+
+  const underOf = (t) => {
+    const what = open?.id === t.id ? open.what : '';
+    const dirty = t.row && dirtyRows[t.row.id];
+    if (!what && !dirty) return null;
+    const url = t.row ? t.row.url : addresses?.permanent_urls?.[t.kind];
+    return (
+      <>
+        {what === 'link' && (
+          <div className={grid.under}>
+            <PinLinkMenu url={url} ownerRef={ref} token={token} startOpen onClose={() => setOpen(null)} />
+          </div>
+        )}
+        {what === 'offer' && (
+          <div className={grid.under}>
+            <p className={grid.muted}>
+              {tt('production.offer', "V-ENT's graphics need a broadcast. Your links stay the same when you start one.")}
+            </p>
+            <button type="button" className={grid.go} disabled={busy}
+                    onClick={() => start(formatDate(new Date())).then((ok) => ok && setOpen({ id: t.id, what: 'settings' }))}>
+              {tt('studio.start', 'Start a broadcast')}
+            </button>
+          </div>
+        )}
+        {(what === 'settings' || dirty) && (
+          <div id={`under-${t.id}`} className={what === 'settings' ? grid.under : grid.hidden}>
+            <div className={grid.row}>
+              <h3 className={grid.title}>{tt('production.settingsOf', 'Settings: {name}').replace('{name}', () => t.name)}</h3>
+              <button type="button" className={grid.btn} onClick={() => toggle(t.id, 'settings')}>
+                {tt('production.close', 'Close')}
+              </button>
+            </div>
+            {!t.row && said}
+            {t.row ? (
+              <UploadSettings ov={ov} row={t.row} kind={kind} ownerRef={ref} token={token}
+                              startOpen={fresh === t.id}
+                              onDirtyChange={(d, editor) => {
+                                editors.current[t.id] = editor;
+                                setDirtyRows((r) => (
+                                  Boolean(r[t.row.id]) === d ? r : { ...r, [t.row.id]: d }));
+                              }} />
+            ) : live && (
+              <GraphicSettings
+                kind={kind} ownerRef={ref} token={token} live={live} elementKind={t.kind} label={t.name}
+                fields={FIELDS[t.kind] || []} auto={AUTO} entries={ENTRY} exits={EXIT} places={PLACE}
+                draft={draft} setDraft={setDraft} busy={busy} push={push} saveDesign={saveDesign} numberFrom={numberFrom} />
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
+
+  // A refused press is said where it was pressed, not only at the top.
+  const said = error ? <p className={grid.error} role="alert">{error}</p> : null;
 
   return (
-    <div className={styles.wrap}>
-      <h2 className={styles.title}>{tt('studio.title', 'Production studio')}</h2>
-      <p className={styles.sub}>
-        {kind === 'event'
-          ? tt('studio.subEvent', 'Graphics V-ENT draws from this event, as browser sources: what is on now, the programme, the door count, the sponsors. Paste a URL into OBS, vMix or anything else that takes one, then put each graphic on air from here. Everything is kept on the server, so restarting your streaming software mid-broadcast brings every graphic back exactly as it was.')
-          : tt('studio.sub', 'Graphics V-ENT draws from this tournament, as browser sources. Paste a URL into OBS, vMix or anything else that takes one, then put each graphic on air from here. Everything is kept on the server, so restarting your streaming software mid-broadcast brings every graphic back exactly as it was.')}
-      </p>
+    <div className={grid.page}>
+      <LeaveAsk />
+      {error && (
+        <div className={grid.row} role="alert">
+          <p className={grid.error}>{error}</p>
+          <button type="button" className={grid.btn} onClick={refresh}>
+            {tt('overlay.retry', 'Try again')}
+          </button>
+        </div>
+      )}
+      {copyFailed && (
+        <div role="alert">
+          <p className={grid.error}>{tt('overlay.copyFailed', 'Could not copy. Select it and copy by hand.')}</p>
+          <code className={grid.url}>{copyFailed}</code>
+        </div>
+      )}
 
-      {error && <p className={styles.error}>{error}</p>}
+      <div className={grid.head}>
+        <OnAirNow
+          kind={kind} ownerRef={ref} token={token} live={live} items={onAirShown} busy={busy}
+          errors={errors} onTakeOff={takeOff} onStart={() => start(formatDate(new Date()))}
+          onEnd={end} onChanged={() => load(true)} />
+        <ObsCard url={addresses?.program_url} copied={copied === 'program'}
+                 onCopy={() => copy('program', addresses.program_url)}
+                 onOtherLinks={() => {
+                   setFolds({ other: true });
+                   requestAnimationFrame(() => document.getElementById('production-other')?.scrollIntoView({ block: 'start' }));
+                 }} />
+      </div>
 
-      {!live && (
-        <div className={styles.startBox}>
-          <p className={styles.startText}>
-            {tt('studio.noneLive', 'No broadcast running. Starting one gives you a fresh set of URLs, which stop working when you end it.')}
+      {/* The tools sit above the tiles: with forty uploads, anything under the
+          grid is nine thousand pixels away. One is open at a time. */}
+      <div className={grid.tools}>
+        <Fold title={tt('production.addOverlay', 'Add an overlay')}
+              what={tt('production.addWhat', 'Upload HTML files, or start from one of ours')}
+              open={Boolean(folds.add || ov.batch)}
+              onToggle={() => {
+                const closing = Boolean(folds.add || ov.batch);
+                if (closing) ov.setBatch(null);
+                setFolds(closing ? {} : { add: true });
+              }}>
+          <AddOverlay ov={ov} kind={kind} token={token} onOpen={setWanted}>
+            {token && (
+              <ConsoleShelf kind={kind} ownerRef={ref} token={token} onUsed={used}
+                            ask={(go) => askToLeave(go, Object.values(editors.current).filter(Boolean))} />
+            )}
+          </AddOverlay>
+        </Fold>
+
+        <Fold title={tt('production.promptFold', 'Turn a design into an overlay')}
+              what={tt('production.promptWhat', 'The prompt to copy, and what an overlay can show')}
+              open={Boolean(folds.prompt)} onToggle={() => toggleFold('prompt')}>
+          <PromptBox prompts={ov.prompts} busy={ov.loading} />
+          <Vocabulary fields={ov.fieldHelp} repeats={ov.repeatHelp} />
+        </Fold>
+
+        <Fold title={tt('production.lookFold', 'Look')}
+              what={tt('production.lookWhat', 'Fonts, colours, logos and how graphics move')}
+              open={Boolean(folds.look)} onToggle={() => toggleFold('look')}>
+          {said}
+          {/* The show's colours, fonts and logos (inbox 393, 727): one door. */}
+          {token && (
+            <KitScreen kind={kind} ownerRef={ref} token={token} overlays={ov.rows} labels={LABELS}
+                       designs={live?.elements} saveDesign={live ? saveDesign : null} onGuard={(id) => { kitGuard.current = id; }}
+                       onSaved={() => { ov.bump(); load('after'); }} />
+          )}
+          {!live && <p className={grid.muted}>{tt('production.motionNeeds', 'Start a broadcast to set how graphics arrive and leave.')}</p>}
+          {live && (
+            <>
+            <div className={styles.defaults}>
+              <h3 className={styles.section}>{tt('studio.house', 'How graphics behave by default')}</h3>
+              <p className={styles.hint}>
+                {tt('studio.houseHint', 'Every graphic starts from this. Change one above and it keeps its own.')}
+              </p>
+              <div className={styles.look}>
+                {/* Which design the graphics are drawn in. The list comes from
+                    the server, so a look added there appears here without a
+                    second change. */}
+                <label className={styles.lookField}>
+                  <span className={styles.fieldLabel}>{tt('studio.theme', 'Design')}</span>
+                  <select className={styles.select} value={live.theme || 'vent'}
+                          onChange={(e) => setTheme(e.target.value)}>
+                    {(live.themes || []).map((row) => (
+                      <option key={row.value} value={row.value}>{row.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.lookField}>
+                  <span className={styles.fieldLabel}>{tt('studio.entry', 'Arrives')}</span>
+                  <select className={styles.select} value={live.defaults?.entry || 'rise'}
+                          onChange={(e) => setDefaults({ entry: e.target.value })}>
+                    {Object.entries(ENTRY).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.lookField}>
+                  <span className={styles.fieldLabel}>{tt('studio.exit', 'Leaves')}</span>
+                  <select className={styles.select} value={live.defaults?.exit || 'fade'}
+                          onChange={(e) => setDefaults({ exit: e.target.value })}>
+                    {Object.entries(EXIT).map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className={styles.lookField}>
+                  <span className={styles.fieldLabel}>{tt('studio.position', 'Sits')}</span>
+                  <select className={styles.select}
+                          value={live.defaults?.position || 'as_designed'}
+                          onChange={(e) => setDefaults({ position: e.target.value })}>
+                    {(live.presentation_options?.positions || []).map((value) => (
+                      <option key={value} value={value}>{PLACE[value] || value}</option>
+                    ))}
+                  </select>
+                </label>
+                {live.defaults?.position && live.defaults.position !== 'as_designed' && (
+                  <label className={styles.lookField}>
+                    <span className={styles.fieldLabel}>
+                      {tt('studio.nudge', 'Nudge, in pixels')}
+                    </span>
+                    <span className={styles.nudge}>
+                      <input className={styles.nudgeInput} inputMode="numeric"
+                             aria-label={tt('studio.nudgeX', 'Across')}
+                             value={live.defaults?.offset_x ?? 0}
+                             onChange={(e) => setDefaults({ offset_x: numberFrom(e.target.value) })} />
+                      <input className={styles.nudgeInput} inputMode="numeric"
+                             aria-label={tt('studio.nudgeY', 'Down')}
+                             value={live.defaults?.offset_y ?? 0}
+                             onChange={(e) => setDefaults({ offset_y: numberFrom(e.target.value) })} />
+                    </span>
+                  </label>
+                )}
+                <label className={styles.lookCheck}>
+                  <input type="checkbox" checked={Boolean(live.defaults?.hold)}
+                         onChange={(e) => setDefaults({ hold: e.target.checked })} />
+                  <span>{tt('studio.hold', 'Leave the surface on screen')}</span>
+                </label>
+              </div>
+            </div>
+            </>
+          )}
+        </Fold>
+
+        <Fold title={tt('studio.secMedia', 'Clips and pictures')}
+              what={tt('production.mediaWhat', 'Walk-ons, highlights, stills and fonts')}
+              open={Boolean(folds.media)} onToggle={() => toggleFold('media')}>
+          <StudioMedia kind={kind} ownerRef={ref} token={token} live={Boolean(live)} onPlay={playAsset} />
+        </Fold>
+
+        <Fold id="production-other" title={tt('production.otherFold', 'Other links and layers')}
+              what={tt('production.otherWhat', 'Four layers, vertical video, new links')}
+              open={Boolean(folds.other)} onToggle={() => toggleFold('other')}>
+          {said}
+          <p className={grid.muted}>
+            {tt('studio.layersHint', 'Four browser sources, added to your scene once and never touched again. Stack them in this order from the back: background, full frame, lower third, corner. Then put whatever you like in each, and take it up when you want it.')}
           </p>
-          <button type="button" className={styles.primary} disabled={busy}
-                  onClick={() => start(formatDate(new Date()))}>
-            {tt('studio.start', 'Start a broadcast')}
+          {!live && links && (
+            <div className={styles.layer}>
+              {(links.slots || []).map((layer) => (
+                <LinkRow key={layer.role} name={layer.label}
+                         url={links.permanent_slot_urls?.[layer.role]}
+                         copied={copied === `slot-${layer.role}`}
+                         onCopy={(url) => copy(`slot-${layer.role}`, url)} {...copyWords} />
+              ))}
+            </div>
+          )}
+          {live && (
+            <div className={styles.layers}>
+              {Object.values(live.slots || {}).map((layer) => (
+                <div key={layer.role} className={styles.layer}>
+                  <div className={styles.layerHead}>
+                    <span className={styles.layerName}>{layer.label}</span>
+                    <button type="button"
+                            className={layer.active ? styles.layerOn : styles.layerOff}
+                            aria-pressed={!!layer.active}
+                            disabled={busy || !layer.holds}
+                            onClick={() => cue(layer.role, { active: !layer.active })}>
+                      {layer.active
+                        ? tt('studio.layerTakeDown', 'Take it down')
+                        : tt('studio.layerTakeUp', 'Take it up')}
+                    </button>
+                  </div>
+
+                  {/* What is in it. One control listing both what V-ENT draws
+                      and what this organiser uploaded, because to an operator
+                      they are the same decision: what goes in this layer. */}
+                  <select className={styles.layerPick}
+                          value={layer.holds === 'overlay'
+                            ? `overlay:${layer.overlay_id}` : `kind:${layer.item_kind}`}
+                          disabled={busy}
+                          onChange={(e) => {
+                            const [what, which] = e.target.value.split(':');
+                            cue(layer.role, what === 'overlay'
+                              ? { overlay_id: which }
+                              : { item_kind: which });
+                          }}>
+                    <option value="kind:">{tt('studio.layerEmpty', 'Nothing')}</option>
+                    {/* The same groups as the graphics list (inbox 395). */}
+                    {allGroups.map((g) => (
+                      <optgroup key={g.id} label={tt(g.label[0], g.label[1])}>
+                        {g.kinds.map((k) => (
+                          <option key={k} value={`kind:${k}`}>{LABELS[k] || k}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                    {(live.overlays || []).length > 0 && (
+                      <optgroup label={tt('studio.layerUploaded', 'Your uploads')}>
+                        {live.overlays.map((o) => (
+                          <option key={o.id} value={`overlay:${o.id}`}>{o.name}</option>
+                        ))}
+                      </optgroup>
+                    )}
+                  </select>
+
+                  {/* The address for this layer, copied once. */}
+                  <div className={styles.layerUrlRow}>
+                    <p className={styles.elUrl}>{live.permanent_slot_urls?.[layer.role]}</p>
+                    <button type="button" className={styles.copyBtn}
+                            onClick={() => copy(`slot-${layer.role}`, live.permanent_slot_urls?.[layer.role])}>
+                      {copied === `slot-${layer.role}`
+                        ? tt('studio.copied', 'Copied')
+                        : tt('studio.copyUrl', 'Copy URL')}
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {live && (
+              <div className={styles.layers}>
+                <div className={styles.layer}>
+                <div className={styles.layerHead}>
+                  <span className={styles.layerName}>{tt('studio.portraitTitle', 'Vertical output')}</span>
+                  <button type="button" className={live.portrait ? styles.layerOn : styles.layerOff}
+                          aria-pressed={!!live.portrait} disabled={busy}
+                          onClick={() => setPortrait(!live.portrait)}>
+                    {live.portrait ? tt('studio.portraitOn', 'On') : tt('studio.portraitOff', 'Off')}
+                  </button>
+                </div>
+                <p className={styles.hint}>
+                  {tt('studio.portraitHint', 'For a TikTok or Shorts stream. The same four layers as 1080 by 1920 browser sources: the corner layer at the top, the lower third at the bottom, a full frame in the middle, the background covering the frame. Switch it off and they all show nothing.')}
+                </p>
+                {live.portrait && Object.values(live.slots || {}).map((layer) => (
+                  <div key={`p-${layer.role}`} className={styles.layerUrlRow}>
+                    <p className={styles.elUrl}>{live.permanent_portrait_slot_urls?.[layer.role]}</p>
+                    <button type="button" className={styles.copyBtn}
+                            onClick={() => copy(`pslot-${layer.role}`, live.permanent_portrait_slot_urls?.[layer.role])}>
+                      {copied === `pslot-${layer.role}`
+                        ? tt('studio.copied', 'Copied')
+                        : tt('studio.copyUrlVertical', 'Copy {layer} (vertical)').replace('{layer}', layer.label)}
+                    </button>
+                  </div>
+                ))}
+                </div>
+              </div>
+          )}
+
+          <p className={grid.muted}>
+            {tt('studio.urlsHint', 'One per graphic. Add each as a browser source at 1920 by 1080 with a transparent background. They show nothing until you put that graphic on air below.')}
+          </p>
+          {allGroups.map((g) => (
+            <section key={g.id} className={styles.group}>
+              <h4 className={styles.groupHead}>{tt(g.label[0], g.label[1])}</h4>
+              <div className={styles.layer}>
+                {g.kinds.map((k) => (
+                  <LinkRow key={k} name={LABELS[k] || k} url={addresses?.permanent_urls?.[k]}
+                           copied={copied === k} onCopy={(url) => copy(k, url)} {...copyWords} />
+                ))}
+              </div>
+            </section>
+          ))}
+
+          {renewing ? (
+            <>
+              <p className={grid.muted}>
+                {tt('studio.renewWarn', 'Make new links? The old ones stop working, and every source in OBS would need its link pasted again.')}
+              </p>
+              <div className={grid.row}>
+                <button type="button" className={grid.mainOn} disabled={busy} onClick={renew}>
+                  {tt('studio.renewConfirm', 'Yes, make new links')}
+                </button>
+                <button type="button" className={grid.btn} onClick={() => setRenewing(false)}>
+                  {tt('studio.renewKeep', 'Keep these')}
+                </button>
+              </div>
+            </>
+          ) : (
+            <button type="button" className={grid.btn} disabled={busy} onClick={() => setRenewing(true)}>
+              {tt('studio.renew', 'Make new links')}
+            </button>
+          )}
+        </Fold>
+
+        <Fold title={tt('studio.past', 'Earlier broadcasts')}
+              what={tt('production.pastWhat', 'The last five')}
+              open={Boolean(folds.past)} onToggle={() => toggleFold('past')}>
+          {past.length === 0 && <p className={grid.muted}>{tt('production.noPast', 'No broadcast has ended yet.')}</p>}
+          <div className={styles.pastRows}>
+            {past.map((s) => (
+              <div key={s.id} className={styles.pastRow}>
+                <span className={styles.pastName}>{s.name || tt('studio.broadcast', 'Broadcast')}</span>
+                <span className={styles.muted}>{formatDateTime(s.started_at)}</span>
+                <span className={styles.muted}>{tt('studio.broadcastEnded', 'Ended')}</span>
+              </div>
+            ))}
+          </div>
+        </Fold>
+      </div>
+
+      <div className={grid.filters} role="group" aria-label={tt('studio.groups', 'Groups of graphics')}>
+        <div className={grid.strip}>
+          {chips.map((c) => (
+            <button key={c.id} type="button" className={filter === c.id ? grid.chipOn : grid.chip}
+                    aria-pressed={filter === c.id} onClick={() => setFilter(c.id)}>
+              {c.label}
+            </button>
+          ))}
+        </div>
+        <input type="search" className={grid.find} value={find}
+               placeholder={tt('production.findOverlay', 'Find an overlay')}
+               aria-label={tt('production.findOverlay', 'Find an overlay')}
+               onChange={(e) => {
+                 // A search looks everywhere, whatever chip was pressed before it.
+                 setFind(e.target.value);
+                 if (e.target.value.trim()) setFilter('all');
+               }} />
+      </div>
+
+      {ov.loading && <p className={grid.muted}>{tt('overlay.loading', 'Loading your overlays.')}</p>}
+      {ov.loadFailed && (
+        <div className={grid.row} role="alert">
+          <p className={grid.error}>{ov.error || tt('overlay.loadFailed', 'Could not load your overlays.')}</p>
+          <button type="button" className={grid.btn} onClick={ov.load}>{tt('overlay.retry', 'Try again')}</button>
+        </div>
+      )}
+      {!ov.loading && !ov.loadFailed && ov.rows.length === 0 && (
+        <div className={grid.row}>
+          <p className={grid.muted}>
+            {tt('production.noUploads', "You have not uploaded any overlays yet. V-ENT's graphics are ready below.")}
+          </p>
+          <button type="button" className={grid.btn} onClick={() => setFolds({ add: true })}>
+            {tt('production.addOverlay', 'Add an overlay')}
           </button>
         </div>
       )}
 
-      {live && (
-        <>
-          <div className={styles.liveBar}>
-            <span className={styles.liveDot} />
-            <span className={styles.liveName}>
-              {live.name || tt('studio.broadcast', 'Broadcast')}
-            </span>
-            <span className={styles.liveMeta}>
-              {tt('studio.since', 'since {t}').replace(
-                '{t}', formatTime(live.started_at))}
-            </span>
-            {ending
-              ? <>
-                  <button type="button" className={styles.primary} disabled={busy} onClick={end}>
-                    {tt('studio.endConfirm', 'End it? Every graphic goes off and these URLs stop working.')}
-                  </button>
-                  <button type="button" className={styles.ghost} onClick={() => setEnding(false)}>
-                    {tt('studio.endKeep', 'Keep going')}
-                  </button>
-                </>
-              : <button type="button" className={styles.ghost} disabled={busy} onClick={() => setEnding(true)}>
-                  {tt('studio.end', 'End broadcast')}
-                </button>}
-          </div>
-
-          {/* What is on air (B7): the scorebar and the versus card read it. */}
-          {kind === 'tournament' && live && (
-            <OnAirPicker tournamentRef={ref} sessionId={live.id} token={token}
-                         setting={live.on_air_setting} onChanged={() => load(true)} />
-          )}
-          {/* The clock and the MVP (B8), which any graphic can show. */}
-          {kind === 'tournament' && live && (
-            <MatchDayControls tournamentRef={ref} sessionId={live.id} token={token} />
-          )}
-
-          {/* The sections. Filled chips with `aria-pressed`, the same shape
-              every other tab strip on this platform uses, rather than an
-              underline or a ring. */}
-          <div className={styles.sections} role="group"
-               aria-label={tt('studio.sections', 'Parts of the studio')}>
-            {SECTIONS.map((row) => (
-              <button key={row.id} type="button"
-                      className={section === row.id ? styles.sectionOn : styles.sectionOff}
-                      aria-pressed={section === row.id}
-                      onClick={() => setSection(row.id)}>
-                {tt(row.key, row.fallback)}
-              </button>
-            ))}
-          </div>
-
-          {/* THE FOUR LAYERS.
-              CEO, 6 September 2026, sending the RIVALRY control room: V-ENT
-              should do "this kind of setup for production, except that this
-              one will be online and people can upload anything they want and
-              use to run overlays that will be updating in realtime based off
-              the tournament data and results."
-
-              Before this, going on air with twenty graphics meant twenty
-              browser sources added and removed by hand DURING a show. Four
-              sources, stacked once, and everything after is a press here. */}
-          {section === 'layers' && <div className={styles.layers}>
-            <p className={styles.hint}>
-              {tt('studio.layersHint', 'Four browser sources, added to your scene once and never touched again. Stack them in this order from the back: background, full frame, lower third, corner. Then put whatever you like in each, and take it up when you want it.')}
-            </p>
-
-            {Object.values(live.slots || {}).map((layer) => (
-              <div key={layer.role} className={styles.layer}>
-                <div className={styles.layerHead}>
-                  <span className={styles.layerName}>{layer.label}</span>
-                  <button type="button"
-                          className={layer.active ? styles.layerOn : styles.layerOff}
-                          aria-pressed={!!layer.active}
-                          disabled={busy || !layer.holds}
-                          onClick={() => cue(layer.role, { active: !layer.active })}>
-                    {layer.active
-                      ? tt('studio.layerTakeDown', 'Take it down')
-                      : tt('studio.layerTakeUp', 'Take it up')}
-                  </button>
-                </div>
-
-                {/* What is in it. One control listing both what V-ENT draws
-                    and what this organiser uploaded, because to an operator
-                    they are the same decision: what goes in this layer. */}
-                <select className={styles.layerPick}
-                        value={layer.holds === 'overlay'
-                          ? `overlay:${layer.overlay_id}` : `kind:${layer.item_kind}`}
-                        disabled={busy}
-                        onChange={(e) => {
-                          const [what, which] = e.target.value.split(':');
-                          cue(layer.role, what === 'overlay'
-                            ? { overlay_id: which }
-                            : { item_kind: which });
-                        }}>
-                  <option value="kind:">{tt('studio.layerEmpty', 'Nothing')}</option>
-                  {/* The same groups as the graphics list (inbox 395). */}
-                  {allGroups.map((g) => (
-                    <optgroup key={g.id} label={tt(g.label[0], g.label[1])}>
-                      {g.kinds.map((k) => (
-                        <option key={k} value={`kind:${k}`}>{LABELS[k] || k}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                  {(live.overlays || []).length > 0 && (
-                    <optgroup label={tt('studio.layerUploaded', 'Your uploads')}>
-                      {live.overlays.map((o) => (
-                        <option key={o.id} value={`overlay:${o.id}`}>{o.name}</option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
-
-                {/* The address for this layer, copied once. */}
-                <div className={styles.layerUrlRow}>
-                  <p className={styles.elUrl}>{live.slot_urls?.[layer.role]}</p>
-                  <button type="button" className={styles.copyBtn}
-                          onClick={() => copy(`slot-${layer.role}`, live.slot_urls?.[layer.role])}>
-                    {copied === `slot-${layer.role}`
-                      ? tt('studio.copied', 'Copied')
-                      : tt('studio.copyUrl', 'Copy URL')}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>}
-
-          {section === 'layers' && (
-            <div className={styles.layers}>
-              <div className={styles.layer}>
-              <div className={styles.layerHead}>
-                <span className={styles.layerName}>{tt('studio.portraitTitle', 'Vertical output')}</span>
-                <button type="button" className={live.portrait ? styles.layerOn : styles.layerOff}
-                        aria-pressed={!!live.portrait} disabled={busy}
-                        onClick={() => setPortrait(!live.portrait)}>
-                  {live.portrait ? tt('studio.portraitOn', 'On') : tt('studio.portraitOff', 'Off')}
-                </button>
-              </div>
-              <p className={styles.hint}>
-                {tt('studio.portraitHint', 'For a TikTok or Shorts stream. The same four layers as 1080 by 1920 browser sources: the corner layer at the top, the lower third at the bottom, a full frame in the middle, the background covering the frame. Switch it off and they all show nothing.')}
-              </p>
-              {live.portrait && Object.values(live.slots || {}).map((layer) => (
-                <div key={`p-${layer.role}`} className={styles.layerUrlRow}>
-                  <p className={styles.elUrl}>{live.portrait_slot_urls?.[layer.role]}</p>
-                  <button type="button" className={styles.copyBtn}
-                          onClick={() => copy(`pslot-${layer.role}`, live.portrait_slot_urls?.[layer.role])}>
-                    {copied === `pslot-${layer.role}`
-                      ? tt('studio.copied', 'Copied')
-                      : tt('studio.copyUrlVertical', 'Copy {layer} (vertical)').replace('{layer}', layer.label)}
-                  </button>
-                </div>
-              ))}
-              </div>
-            </div>
-          )}
-
-          {section === 'graphics' && <>
-          <p className={styles.hint}>
-            {tt('studio.urlsHint', 'One per graphic. Add each as a browser source at 1920 by 1080 with a transparent background. They show nothing until you put that graphic on air below.')}
-          </p>
-
-          {/* Find one by name, forgivingly, then narrow by group. */}
-          <input type="search" className={`${styles.input} ${styles.finder}`} value={find}
-                 placeholder={tt('studio.find', 'Find a graphic')}
-                 aria-label={tt('studio.find', 'Find a graphic')}
-                 onChange={(e) => setFind(e.target.value)} />
-          <div className={styles.sections} role="group" aria-label={tt('studio.groups', 'Groups of graphics')}>
-            <button type="button" className={group === 'all' ? styles.sectionOn : styles.sectionOff}
-                    aria-pressed={group === 'all'} onClick={() => setGroup('all')}>
-              {tt('studio.group.all', 'Every group')}
-            </button>
-            {allGroups.map((g) => (
-              <button key={g.id} type="button" className={group === g.id ? styles.sectionOn : styles.sectionOff}
-                      aria-pressed={group === g.id} onClick={() => setGroup(g.id)}>
-                {tt(g.label[0], g.label[1])}
-              </button>
-            ))}
-          </div>
-
-          {/* Everything, or only what a viewer is looking at right now. */}
-          <div className={styles.sections}>
-            <button type="button"
-                    className={onlyOnAir ? styles.sectionOff : styles.sectionOn}
-                    aria-pressed={!onlyOnAir}
-                    onClick={() => setOnlyOnAir(false)}>
-              {tt('studio.allGraphics', 'All graphics')}
-            </button>
-            <button type="button"
-                    className={onlyOnAir ? styles.sectionOn : styles.sectionOff}
-                    aria-pressed={onlyOnAir}
-                    onClick={() => setOnlyOnAir(true)}>
-              {tt('studio.onAirOnly', 'On air now')}
-            </button>
-          </div>
-
-          {shownGroups.map((g) => (
-          <section key={g.id} className={styles.group} aria-labelledby={`studio-group-${g.id}`}>
-          <h3 id={`studio-group-${g.id}`} className={styles.groupHead}>
-            {tt(g.label[0], g.label[1])}
-            <span className={styles.groupCount}>{g.kinds.length}</span>
-          </h3>
-          <div className={styles.elements}>
-            {g.kinds.map((elementKind) => {
-              const el = live.elements?.[elementKind] || {};
-              const fields = FIELDS[elementKind] || [];
-              const values = { ...(el.payload || {}), ...(draft[elementKind] || {}) };
-              const dirty = Boolean(draft[elementKind] && Object.keys(draft[elementKind]).length);
-              // A graphic with something typed and not yet saved stays open, or
-              // pressing another one would look like it threw the typing away.
-              const open = openKind === elementKind || dirty;
-
-              return (
-                <div key={elementKind} className={styles.element}>
-                  <div className={styles.elHead}>
-                    {/* A designed overlay is recognised by its picture faster
-                        than by its name. */}
-                    {isDesigned(elementKind) && (
-                      <span className={styles.thumb} aria-hidden="true">
-                        <DesignedCanvas kind={elementKind} design={el.payload?.design} style={live.style}
-                                        assets={[]} still className={styles.thumbCanvas} />
-                      </span>
-                    )}
-                    <span className={styles.elName}>
-                      {LABELS[elementKind] || elementKind}
-                    </span>
-                    {el.active && (
-                      <span className={styles.onAir}>{tt('studio.onAir', 'On air')}</span>
-                    )}
-                    <button type="button" className={styles.copyBtn}
-                            onClick={() => copy(elementKind, live.urls[elementKind])}>
-                      {copied === elementKind
-                        ? tt('studio.copied', 'Copied')
-                        : tt('studio.copyUrl', 'Copy URL')}
-                    </button>
-                    <button type="button"
-                            className={el.active ? styles.offBtn : styles.onBtn}
-                            disabled={busy}
-                            onClick={() => push(elementKind, { active: !el.active })}>
-                      {el.active
-                        ? tt('studio.take', 'Take off')
-                        : tt('studio.put', 'Put on air')}
-                    </button>
-                    <button type="button" className={styles.foldBtn}
-                            aria-expanded={open}
-                            onClick={() => setOpenKind(open ? '' : elementKind)}>
-                      {open ? tt('studio.close', 'Close') : tt('studio.open', 'Open')}
-                    </button>
-                  </div>
-
-                  {/* A designed overlay (inbox 390) has its own editor: a live
-                      preview drawn by the same template the browser source
-                      uses, every part editable, and the downloads. */}
-                  {open && isDesigned(elementKind) && <>
-                  <p className={styles.elUrl}>{live.urls[elementKind]}</p>
-                  <OverlayDesigner
-                    kind={elementKind}
-                    element={el}
-                    style={live.style}
-                    live={el.active}
-                    mayDownload={Boolean(live.may_download_overlays)}
-                    token={token}
-                    assetsBase={`${API}/${kind}/${ref}/studio/assets/`}
-                    name={`${live.name || ''} ${LABELS[elementKind] || elementKind}`.trim()}
-                    onSave={(design) => push(elementKind, { payload: { design } })}
-                    onPlayOnAir={() => push(elementKind, { payload: { play: (Number(el.payload?.play) || 0) + 1 } })}
-                  />
-                  </>}
-
-                  {open && !isDesigned(elementKind) && <>
-                  <p className={styles.elUrl}>{live.urls[elementKind]}</p>
-
-                  {/* What it looks like right now, at the size it will be on
-                      air, over a checkerboard so transparency is visible
-                      rather than assumed. CEO, 3 September: "the overlays in
-                      the studio should always autoplays in small boxes ... so
-                      we can see how they'll look inside the streaming
-                      software when loaded in." `preview=1` draws it whether or
-                      not it is on air; `every` keeps eight of these cheaper
-                      than one on-air source. */}
-                  <OverlayPreview url={live.urls[elementKind]}
-                                  title={LABELS[elementKind] || elementKind}
-                                  replay={replay} extraQuery="preview=1&every=4000" />
-
-                  {fields.length === 0 && AUTO[elementKind] && (
-                    <p className={styles.hint}>{AUTO[elementKind]}</p>
-                  )}
-
-                  {fields.length > 0 && (
-                    <div className={styles.fields}>
-                      {fields.map((f) => (
-                        <label key={f.key} className={styles.field}>
-                          <span className={styles.fieldLabel}>
-                            {f.label}
-                          </span>
-                          {/* A field with a fixed set of answers is a choice,
-                              not a text box. An operator mid-broadcast should
-                              not be able to put "playerz" in a payload and
-                              spend the next two minutes wondering why the
-                              graphic will not change. */}
-                          {f.choices ? (
-                            <select className={styles.select}
-                                    value={values[f.key] ?? ''}
-                                    onChange={(e) => setDraft((d) => ({
-                                      ...d,
-                                      [elementKind]: { ...(d[elementKind] || {}), [f.key]: e.target.value },
-                                    }))}>
-                              {f.choices.map((c) => (
-                                <option key={c.value} value={c.value}>{c.label}</option>
-                              ))}
-                            </select>
-                          ) : (
-                            <input className={styles.input}
-                                   inputMode={f.numeric ? 'numeric' : undefined}
-                                   placeholder={f.placeholder}
-                                   value={values[f.key] ?? ''}
-                                   onChange={(e) => setDraft((d) => ({
-                                     ...d,
-                                     [elementKind]: { ...(d[elementKind] || {}), [f.key]: e.target.value },
-                                   }))} />
-                          )}
-                        </label>
-                      ))}
-                      <div className={styles.fieldActions}>
-                        <button type="button" className={styles.primary}
-                                disabled={busy || !dirty}
-                                onClick={() => push(elementKind, { payload: draft[elementKind] })
-                                  .then((ok) => ok && setDraft((d) => ({ ...d, [elementKind]: {} })))}>
-                          {el.active
-                            ? tt('studio.update', 'Update on air')
-                            : tt('studio.save', 'Save')}
-                        </button>
-                        {dirty && (
-                          <button type="button" className={styles.ghost}
-                                  onClick={() => setDraft((d) => ({ ...d, [elementKind]: {} }))}>
-                            {tt('ui.cancel.77df', 'Cancel')}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  )}
-
-                  {/* How this one arrives and leaves. Starts from the
-                      broadcast's house style below, and overrides it. */}
-                  <div className={styles.look}>
-                    <label className={styles.lookField}>
-                      <span className={styles.fieldLabel}>{tt('studio.entry', 'Arrives')}</span>
-                      <select className={styles.select} value={el.presentation?.entry || 'rise'}
-                              onChange={(e) => push(elementKind, {
-                                payload: { options: { ...(el.payload?.options || {}), entry: e.target.value } },
-                              })}>
-                        {Object.entries(ENTRY).map(([value, label]) => (
-                          <option key={value} value={value}>{label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className={styles.lookField}>
-                      <span className={styles.fieldLabel}>{tt('studio.exit', 'Leaves')}</span>
-                      <select className={styles.select} value={el.presentation?.exit || 'fade'}
-                              onChange={(e) => push(elementKind, {
-                                payload: { options: { ...(el.payload?.options || {}), exit: e.target.value } },
-                              })}>
-                        {Object.entries(EXIT).map(([value, label]) => (
-                          <option key={value} value={value}>{label}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className={styles.lookField}>
-                      <span className={styles.fieldLabel}>{tt('studio.position', 'Sits')}</span>
-                      <select className={styles.select}
-                              value={el.presentation?.position || 'as_designed'}
-                              onChange={(e) => push(elementKind, {
-                                payload: { options: { ...(el.payload?.options || {}), position: e.target.value } },
-                              })}>
-                        {(live.presentation_options?.positions || []).map((value) => (
-                          <option key={value} value={value}>{PLACE[value] || value}</option>
-                        ))}
-                      </select>
-                    </label>
-                    {/* Only once it has been moved. A nudge on a graphic
-                        sitting where its design put it does nothing, and a
-                        control that does nothing is worse than none. */}
-                    {el.presentation?.position && el.presentation.position !== 'as_designed' && (
-                      <label className={styles.lookField}>
-                        <span className={styles.fieldLabel}>
-                          {tt('studio.nudge', 'Nudge, in pixels')}
-                        </span>
-                        <span className={styles.nudge}>
-                          <input className={styles.nudgeInput} inputMode="numeric"
-                                 aria-label={tt('studio.nudgeX', 'Across')}
-                                 value={el.presentation?.offset_x ?? 0}
-                                 onChange={(e) => push(elementKind, {
-                                   payload: { options: { ...(el.payload?.options || {}), offset_x: numberFrom(e.target.value) } },
-                                 })} />
-                          <input className={styles.nudgeInput} inputMode="numeric"
-                                 aria-label={tt('studio.nudgeY', 'Down')}
-                                 value={el.presentation?.offset_y ?? 0}
-                                 onChange={(e) => push(elementKind, {
-                                   payload: { options: { ...(el.payload?.options || {}), offset_y: numberFrom(e.target.value) } },
-                                 })} />
-                        </span>
-                      </label>
-                    )}
-                    <label className={styles.lookCheck}>
-                      <input type="checkbox" checked={Boolean(el.presentation?.hold)}
-                             onChange={(e) => push(elementKind, {
-                               payload: { options: { ...(el.payload?.options || {}), hold: e.target.checked } },
-                             })} />
-                      <span>{tt('studio.hold', 'Leave the surface on screen')}</span>
-                    </label>
-                  </div>
-
-                  {/* Words on top of this graphic. CEO, 4 September: "also
-                      should be able to add text, change the font size, color,
-                      position, animation of that text also on any overlay."
-                      The same control serves an uploaded overlay, in
-                      OverlaysPanel, because the two differ only in the
-                      address they save to. */}
-                  <TextLayerEditor
-                    ownerKind={kind}
-                    ownerRef={ref}
-                    sessionId={live.id}
-                    elementKind={elementKind}
-                    positions={live.presentation_options?.positions}
-                    entrances={live.presentation_options?.entrances}
-                    exits={live.presentation_options?.exits}
-                  />
-                  </>}
-                </div>
-              );
-            })}
-          </div>
-          </section>
-          ))}
-
-          {shownGroups.length === 0 && (
-            <p className={styles.hint}>
-              {find.trim()
-                ? tt('studio.noneFound', 'No graphic is called anything like that. Clear the search to see them all.')
-                : tt('studio.noneOnAir', 'Nothing is on air. Every graphic is still here under All graphics.')}
-            </p>
-          )}
-          </>}
-
-          {/* The house style, set once for the whole broadcast. */}
-          {/* The overlay style (inbox 393): fonts, colours and logos every
-              designed overlay follows. First in Look, because it is what an
-              organiser sets once and forgets. */}
-          {section === 'look' && (
-            <OverlayStyleEditor
-              live={live}
-              labels={LABELS}
-              token={token}
-              assetsBase={`${API}/${kind}/${ref}/studio/assets/`}
-              onSave={(style) => run(() => call(`/sessions/${live.id}/`, {
-                method: 'POST', body: JSON.stringify({ style }),
-              }))}
-            />
-          )}
-
-          {section === 'look' && <div className={styles.defaults}>
-            <h3 className={styles.section}>{tt('studio.house', 'How graphics behave by default')}</h3>
-            <p className={styles.hint}>
-              {tt('studio.houseHint', 'Every graphic starts from this. Change one above and it keeps its own.')}
-            </p>
-            <div className={styles.look}>
-              {/* Which design the graphics are drawn in. The list comes from
-                  the server, so a look added there appears here without a
-                  second change. */}
-              <label className={styles.lookField}>
-                <span className={styles.fieldLabel}>{tt('studio.theme', 'Design')}</span>
-                <select className={styles.select} value={live.theme || 'vent'}
-                        onChange={(e) => setTheme(e.target.value)}>
-                  {(live.themes || []).map((row) => (
-                    <option key={row.value} value={row.value}>{row.label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.lookField}>
-                <span className={styles.fieldLabel}>{tt('studio.entry', 'Arrives')}</span>
-                <select className={styles.select} value={live.defaults?.entry || 'rise'}
-                        onChange={(e) => setDefaults({ entry: e.target.value })}>
-                  {Object.entries(ENTRY).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.lookField}>
-                <span className={styles.fieldLabel}>{tt('studio.exit', 'Leaves')}</span>
-                <select className={styles.select} value={live.defaults?.exit || 'fade'}
-                        onChange={(e) => setDefaults({ exit: e.target.value })}>
-                  {Object.entries(EXIT).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.lookField}>
-                <span className={styles.fieldLabel}>{tt('studio.position', 'Sits')}</span>
-                <select className={styles.select}
-                        value={live.defaults?.position || 'as_designed'}
-                        onChange={(e) => setDefaults({ position: e.target.value })}>
-                  {(live.presentation_options?.positions || []).map((value) => (
-                    <option key={value} value={value}>{PLACE[value] || value}</option>
-                  ))}
-                </select>
-              </label>
-              {live.defaults?.position && live.defaults.position !== 'as_designed' && (
-                <label className={styles.lookField}>
-                  <span className={styles.fieldLabel}>
-                    {tt('studio.nudge', 'Nudge, in pixels')}
-                  </span>
-                  <span className={styles.nudge}>
-                    <input className={styles.nudgeInput} inputMode="numeric"
-                           aria-label={tt('studio.nudgeX', 'Across')}
-                           value={live.defaults?.offset_x ?? 0}
-                           onChange={(e) => setDefaults({ offset_x: numberFrom(e.target.value) })} />
-                    <input className={styles.nudgeInput} inputMode="numeric"
-                           aria-label={tt('studio.nudgeY', 'Down')}
-                           value={live.defaults?.offset_y ?? 0}
-                           onChange={(e) => setDefaults({ offset_y: numberFrom(e.target.value) })} />
-                  </span>
-                </label>
-              )}
-              <label className={styles.lookCheck}>
-                <input type="checkbox" checked={Boolean(live.defaults?.hold)}
-                       onChange={(e) => setDefaults({ hold: e.target.checked })} />
-                <span>{tt('studio.hold', 'Leave the surface on screen')}</span>
-              </label>
-            </div>
-          </div>}
-        </>
-      )}
-
-      {/* Clips and pictures live with the studio rather than with one
-          broadcast, so this shows whether or not one is running. */}
-      {(!live || section === 'media') && (
-        <StudioMedia kind={kind} ownerRef={ref} token={token}
-                     live={Boolean(live)} onPlay={playAsset} />
-      )}
-
-      {past.length > 0 && (!live || section === 'past') && (
-        <>
-          <h3 className={styles.section}>{tt('studio.past', 'Earlier broadcasts')}</h3>
-          <div className={styles.pastRows}>
-            {past.map((s) => (
-              <div key={s.id} className={styles.pastRow}>
-                <span className={styles.pastName}>
-                  {s.name || tt('studio.broadcast', 'Broadcast')}
-                </span>
-                <span className={styles.muted}>
-                  {formatDateTime(s.started_at)}
-                </span>
-                <span className={styles.muted}>
-                  {tt('studio.urlsRetired', 'URLs retired')}
-                </span>
-              </div>
-            ))}
-          </div>
-        </>
+      <div className={grid.grid}>
+        {drawn.map((t) => (
+          <Fragment key={t.id}>
+            {(isShown(t) || open?.id === t.id) && tileOf(t)}
+            {underOf(t)}
+          </Fragment>
+        ))}
+      </div>
+      {shown.length === 0 && (filter === 'on' || find.trim()) && (
+        <p className={grid.muted}>
+          {filter === 'on' && !find.trim()
+            ? tt('production.nothingOnAir', 'Nothing is on air.')
+            : tt('production.noneFound', 'No overlay is called anything like that.')}
+        </p>
       )}
     </div>
   );

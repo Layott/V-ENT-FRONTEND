@@ -22,6 +22,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import UserChip from '@/components/user-chip/UserChip';
 import { formatDateTime } from '@/lib/datetime';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './import-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -63,6 +64,7 @@ export default function ImportPanel({ tournamentRef, token, showToast, onChanged
   const [sources, setSources] = useState([]);
   const [pulling, setPulling] = useState(null);     // id of the source being pulled
   const [pulled, setPulled] = useState({});         // id -> message from its last press
+  useUnsaved(Boolean((text.trim() || file || url.trim()) && !done && !saved));
 
   const base = `${API}/tournament/${tournamentRef}/intake/`;
   const auth = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);

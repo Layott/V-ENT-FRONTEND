@@ -24,7 +24,13 @@ import useLiveData from '@/lib/useLiveData';
 import { ventFetch, API } from '@/components/tournament-lib/tournamentApi';
 import styles from './next-actions.module.css';
 
-export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
+const NOTHING = [];
+
+/** `onOpenMatch` lets the page hold the match room, so it stays open after the
+ *  to-do row that opened it is gone (N37). `skip` leaves out what the page's
+ *  top box already says. */
+export default function NextActions({ tournamentRef, token, slug, onOpenTab, onOpenMatch = null,
+                                      skip = NOTHING }) {
   const tt = useT();
   const viewer = useViewer();
   const [openMatchId, setOpenMatchId] = useState(null);
@@ -33,7 +39,7 @@ export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
 
   // Waits for the viewer to resolve, so a signed-in member is never shown the
   // stranger's list first and then their own.
-  const { data: actions, refresh } = useLiveData(
+  const { data: all, refresh } = useLiveData(
     async ({ signal }) => {
       const body = await ventFetch(API.TOURNAMENT.NEXT_ACTIONS(tournamentRef), { token, signal });
       return body?.actions || [];
@@ -42,8 +48,9 @@ export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
     { enabled: !viewer.loading },
   );
 
+  const actions = (all || []).filter(a => !skip.includes(a.action));
   // Nothing to say, or not yet known: the strip does not appear at all.
-  if (!actions || actions.length === 0) return null;
+  if (actions.length === 0 && !openMatchId) return null;
 
   const checkIn = async () => {
     setBusy(true);
@@ -79,6 +86,10 @@ export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
                        disabled={busy || opensLater}>
           {busy ? tt('next.button.checkingIn', 'Checking in...') : tt('next.button.checkIn', 'Check in')}
         </button>;
+      case 'vote_format':
+        return <button type="button" className={styles.btn} onClick={() => onOpenTab?.('bracket')}>
+          {tt('next.button.vote', 'Vote')}
+        </button>;
       case 'decline_place':
         return <button type="button" className={styles.btnGhost} onClick={() => onOpenTab?.('bracket')}>
           {tt('next.button.bracket', 'Open bracket')}
@@ -89,13 +100,18 @@ export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
       case 'play':
         if (!action.match) return null;
         return <button type="button" className={styles.btn}
-                       onClick={() => setOpenMatchId(action.match.id)}>
+                       onClick={() => (onOpenMatch || setOpenMatchId)(action.match.id)}>
           {tt('next.button.openMatch', 'Open match')}
         </button>;
       default:
         return null;
     }
   };
+
+  const room = openMatchId && <MatchRoom matchId={openMatchId} tournamentRef={tournamentRef} token={token}
+                                         onClose={() => setOpenMatchId(null)}
+                                         onChanged={() => refresh()} />;
+  if (actions.length === 0) return room;
 
   return <section className={styles.strip} aria-label={tt('next.title', 'What to do next')}>
     <p className={styles.label}>{tt('next.title', 'What to do next')}</p>
@@ -118,8 +134,6 @@ export default function NextActions({ tournamentRef, token, slug, onOpenTab }) {
 
     {notice && <p className={styles.error}>{notice}</p>}
 
-    {openMatchId && <MatchRoom matchId={openMatchId} tournamentRef={tournamentRef} token={token}
-                               onClose={() => setOpenMatchId(null)}
-                               onChanged={() => refresh()} />}
+    {room}
   </section>;
 }

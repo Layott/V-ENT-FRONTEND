@@ -343,3 +343,152 @@
 .choiceOn, .choiceOn:hover { background-color: rgba(255, 255, 255, 0.92); color: #131316; font-weight: var(--fw-semi-bold, 600); }
 .choice:disabled { opacity: 0.5; cursor: not-allowed; }
 .choice:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* What just happened, and the one way on. */
+.after {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  background-color: rgba(76, 175, 80, 0.14);
+  border-radius: 12px;
+  color: #fff;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  padding: 0.9rem;
+}
+
+.nextButton {
+  min-height: 48px;
+  padding: 0.6rem 1.1rem;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--v-ent-light-gold, #E8C760);
+  color: #1a1a1e;
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.95rem;
+  font-weight: var(--fw-semi-bold, 600);
+  overflow-wrap: anywhere;
+}
+
+.nextButton:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* A folded row: the title, what it holds now, and it opens. */
+.fold {
+  background-color: var(--overlay-gray, #212225);
+  border-radius: 12px;
+}
+
+.fold summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.3rem 0.8rem;
+  min-height: 48px;
+  padding: 0.4rem 0.9rem;
+  border-radius: 12px;
+  color: #fff;
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.92rem;
+  list-style: none;
+}
+
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary::after { content: '+'; color: var(--ink-60, rgba(255, 255, 255, 0.6)); font-size: 1.2rem; }
+.fold[open] summary::after { content: '-'; }
+.fold summary:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.foldHint {
+  margin-left: auto;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.8rem;
+}
+
+.foldBody {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.2rem 0.9rem 0.9rem;
+}
+
+.quote {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  background-color: #2a2b30;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 0.65rem 0.8rem;
+}
+
+.quote:empty { display: none; }
+.quoteWho { color: var(--v-ent-light-gold, #E8C760); font-size: 0.8rem; }
+
+.picture {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 44px;
+  color: var(--v-ent-light-gold, #E8C760);
+  font-size: 0.88rem;
+}
+
+.picture img {
+  width: 96px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 8px;
+  background-color: #2a2b30;
+}
+
+.notes { display: flex; flex-direction: column; gap: 0.6rem; }
+.notes:empty { display: none; }
+
+.number { font-size: 1.3rem; min-height: 52px; text-align: center; }
+
+/* The file input is there for the keyboard and hidden from the eye; the label
+   round it is the button (N38). */
+.upload {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  background-color: #33343a;
+  color: #fff;
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.92rem;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+
+.upload:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+
+.fileInput {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.textButton {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  cursor: pointer;
+  font-family: inherit;
+  font-size: 0.85rem;
+  text-decoration: underline;
+}

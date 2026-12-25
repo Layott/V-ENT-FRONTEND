@@ -12,6 +12,10 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
+//: The live previews of a page share these places, whoever draws them: the
+//: ready overlays and the organiser's own tiles together (inbox 725).
+export const PAGE_PREVIEWS = { group: 'page', most: 6 };
+
 const groups = new Map();
 
 function group(name) {
@@ -21,6 +25,17 @@ function group(name) {
 
 function emit(g) {
   g.listeners.forEach((fn) => fn());
+}
+
+/** Give `id` a slot now, taking the oldest one's when all are in use. For a
+    press from outside the preview itself. */
+export function takeSlot(name, id, limit = 4) {
+  if (!name) return;
+  const g = group(name);
+  if (g.order.includes(id)) return;
+  while (g.order.length >= limit) g.order.shift();
+  g.order.push(id);
+  emit(g);
 }
 
 export function useSlot(name, id, wanted, limit = 4) {
@@ -60,14 +75,7 @@ export function useSlot(name, id, wanted, limit = 4) {
     };
   }, [name, id]);
 
-  const take = useCallback(() => {
-    if (!name) return;
-    const g = group(name);
-    if (g.order.includes(id)) return;
-    while (g.order.length >= limit) g.order.shift();
-    g.order.push(id);
-    emit(g);
-  }, [name, id, limit]);
+  const take = useCallback(() => takeSlot(name, id, limit), [name, id, limit]);
 
   if (!name) return { live: wanted, take };
   return { live: wanted && group(name).order.includes(id), take };

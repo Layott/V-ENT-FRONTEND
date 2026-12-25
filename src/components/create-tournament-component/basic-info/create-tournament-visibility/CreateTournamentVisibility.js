@@ -6,13 +6,13 @@ import { FaAsterisk } from "react-icons/fa6";
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import styles from './create-tournament-visibility.module.css';
 import { useT } from '@/i18n/LanguageProvider';
+import { VISIBILITY_HINTS, VISIBILITY_NAMES } from '@/lib/tournamentChoices';
 const CreateTournamentVisibility = ({
   formData = {},
   updateFormData
 }) => {
   const tt = useT();
-  const [selectedOption, setSelectedOption] = useState(formData.tournament_visibility || null);
-  const [event, setEvent] = useState(formData.event || '');
+  const [selectedOption, setSelectedOption] = useState(formData.tournament_visibility || 'public');
   const [entryType, setEntryType] = useState(formData.entry_type || '');
   const [entryFee, setEntryFee] = useState(formData.entry_fee || '');
   const handleOptionClick = option => {
@@ -42,29 +42,13 @@ const CreateTournamentVisibility = ({
 
         <div className={createTournamentStyles.threeBoxesInRowContainer}>
           
-          <div className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === 'public' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('public')}>
-            <div className={`${createTournamentStyles.option} ${selectedOption === 'public' ? createTournamentStyles.selected : ''}`} onClick={() => handleOptionClick('public')}></div>
-            <div className={createTournamentStyles.boxTextContainer}>
-              <h4>{tt("ui.public.dc5e", "Public")}</h4>
-              <p>{tt("ui.tournament.will.visible.everyone.2a46", "Your tournament will be visible to everyone  on the  platform.")}</p>
-            </div>
-          </div>
-          
-          <div className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === 'private' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('private')}>
-            <div className={`${createTournamentStyles.option} ${selectedOption === 'private' ? createTournamentStyles.selected : ''}`} onClick={() => handleOptionClick('private')}></div>
-            <div className={createTournamentStyles.boxTextContainer}>
-              <h4>{tt("ui.private.237d", "Private")}</h4>
-              <p>{tt("ui.tournament.will.hidden.from.05da", "Your tournament will be hidden from the public and available to only users with a link.")}</p>
-            </div>
-          </div>
-
-          <div className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === 'protected' ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick('protected')}>
-            <div className={`${createTournamentStyles.option} ${selectedOption === 'protected' ? createTournamentStyles.selected : ''}`} onClick={() => handleOptionClick('protected')}></div>
-            <div className={createTournamentStyles.boxTextContainer}>
-              <h4>{tt("ui.protected.2853", "Protected")}</h4>
-              <p>{tt("ui.tournament.will.require.pin.6a12", "Your tournament will require a pin or code for users to register.")}</p>
-            </div>
-          </div>
+          {VISIBILITY_NAMES.map(([option, key, english]) => <button type="button" key={option} aria-pressed={selectedOption === option} className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === option ? createTournamentStyles.activeBox : ''}`} onClick={() => handleOptionClick(option)}>
+              <span className={`${createTournamentStyles.option} ${selectedOption === option ? createTournamentStyles.selected : ''}`} />
+              <span className={createTournamentStyles.boxTextContainer}>
+                <span className={createTournamentStyles.cardTitle}>{tt(key, english)}</span>
+                <span className={createTournamentStyles.cardText}>{tt(...VISIBILITY_HINTS[option])}</span>
+              </span>
+            </button>)}
 
         </div>
 

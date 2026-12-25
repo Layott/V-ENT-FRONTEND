@@ -2,7 +2,7 @@
 
 import { appLocale } from '@/lib/appLocale';
 import Image from 'next/image';
-import { bannerOf, teamLogo } from '@/lib/mediaUrl';
+import { bannerOf, bannerStyle, teamLogo } from '@/lib/mediaUrl';
 import { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -556,9 +556,7 @@ const HomePage = () => {
                   tall cards each with a button ran to most of a screen each. */}
               <div className={`${styles.cardGrid} ${styles.onePhone}`}>
                 {tournamentsUpcoming.map((t, i) => <article key={t.id} className={styles.gridCard}>
-                    <div className={styles.gridBanner} style={t.banner ? {
-                backgroundImage: `url(${t.banner})`
-              } : undefined}>
+                    <div className={styles.gridBanner} style={bannerStyle(t)}>
                       {/* No picture: the V-ENT mark, as the tournament cards
                           draw it, never an empty grey block (Apple review S18). */}
                       {!t.banner && <Image src={logoMark} alt="" width={36} height={36} className={styles.gridNoBanner} />}
@@ -601,9 +599,7 @@ const HomePage = () => {
             }).map((_, i) => <div key={i} className={`${styles.gridCard} ${styles.skeletonCard}`} aria-hidden />)}
               </div> : eventsUpcoming.length === 0 ? <p className={styles.emptyState}>{tt("ui.no.upcoming.events.yet.14fc", "No upcoming events yet.")}</p> : <div className={styles.cardGrid}>
                 {eventsUpcoming.map((e, i) => <article key={e.id} className={styles.gridCard}>
-                    <div className={styles.gridBanner} style={e.banner ? {
-                backgroundImage: `url(${e.banner})`
-              } : undefined}>
+                    <div className={styles.gridBanner} style={bannerStyle(e)}>
                       {!e.banner && <Image src={logoMark} alt="" width={36} height={36} className={styles.gridNoBanner} />}
                       <span className={styles.gameChip}>
                         {e.event_type ? tt(`events.type.${e.event_type}`, e.event_type.charAt(0).toUpperCase() + e.event_type.slice(1)) : tt('ui.event', 'Event')}
@@ -772,9 +768,7 @@ const HomePage = () => {
             }).map((_, i) => <div key={i} className={`${styles.recoCard} ${styles.skeletonCard}`} aria-hidden />)}
               </div> : <div className={`${styles.recoGrid} ${styles.onePhone}`}>
                 {recommendations.map((t, i) => <article key={t.id} className={styles.recoCard}>
-                    <div className={styles.recoBanner} style={t.banner ? {
-                backgroundImage: `url(${t.banner})`
-              } : undefined}>
+                    <div className={styles.recoBanner} style={bannerStyle(t)}>
                       <span className={styles.recoMatchPill}>
                         <FiZap /> {tt("ui.starting.soon.2b67", "Starting soon")}
                       </span>

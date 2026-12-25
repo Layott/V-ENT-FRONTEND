@@ -26,7 +26,7 @@ const scoringLine = (tt, s) => {
   // Scored by time, the placement table counts for nothing: saying "Placement
   // points: Free Fire" on that stage told players the wrong rules (walk, 25 Oct).
   if (s.score_by === 'time') {
-    return tt('br.scoringLineTime', 'Lobbies of up to {size} squads, {maps} matches each. Ranked by total time, fastest first; a squad that does not finish ranks below every squad that does.')
+    return tt('br.scoringLineTime', 'Lobbies of up to {size}, {maps} matches each. Ranked by total time, fastest first; a squad that does not finish ranks below every squad that does.')
       .replace('{size}', s.lobby_size).replace('{maps}', s.maps);
   }
   const table = s.placement_preset === 'pubg_mobile'
@@ -34,7 +34,7 @@ const scoringLine = (tt, s) => {
     : s.placement_preset === 'custom'
       ? tt('br.customTable', 'the organiser’s own placement table')
       : tt('br.presetFreeFire', 'Free Fire (12 down to 1 for tenth)');
-  return tt('br.scoringLine', 'Lobbies of up to {size} squads, {maps} matches each. Placement points: {table}. {kill} a kill.')
+  return tt('br.scoringLine', 'Lobbies of up to {size}, {maps} matches each. Placement points: {table}. {kill} a kill.')
     .replace('{size}', s.lobby_size).replace('{maps}', s.maps).replace('{table}', table)
     .replace('{kill}', s.per_kill);
 };
@@ -120,7 +120,7 @@ export default function BattleRoyaleBoard({ tournamentRef, stageId = null, token
       <StageMvp mvp={current.mvp} />
 
       <p className={styles.sectionTitle}>
-        {lobbies.length > 1 ? tt('br.overall', 'Every squad') : tt('br.table', 'Standings')}
+        {lobbies.length > 1 ? tt('br.overall', 'Everybody') : tt('br.table', 'Standings')}
       </p>
       <BRStandings rows={current.standings} through={through} lobbies={lobbies.length} mineIds={mineIds}
                    closed={current.stage?.status === 'complete'} />
@@ -135,7 +135,7 @@ export default function BattleRoyaleBoard({ tournamentRef, stageId = null, token
               {lobbyLabel(tt, l)}
               <span className={styles.lobbyChipState}>
                 {l.seated_here ? tt('br.yourLobby', 'Your lobby')
-                  : tt('br.squadsN', '{n} squads').replace('{n}', l.seats.length)}
+                  : tt('br.squadsN', '{n} in this lobby').replace('{n}', l.seats.length)}
               </span>
             </button>
           ))}
@@ -195,7 +195,7 @@ export default function BattleRoyaleBoard({ tournamentRef, stageId = null, token
                         <thead>
                           <tr>
                             <th>{tt('br.placement', 'Place')}</th>
-                            <th className={styles.tableName}>{tt('br.col.squad', 'Squad')}</th>
+                            <th className={styles.tableName}>{tt('br.col.squad', 'Name')}</th>
                             <th>{tt('br.kills', 'Kills')}</th>
                             {/* A stage scored by time shows each squad's time in the match, not points. */}
                             <th>{current.settings.score_by === 'time' ? tt('br.col.time', 'Time') : tt('br.col.total', 'Total')}</th>

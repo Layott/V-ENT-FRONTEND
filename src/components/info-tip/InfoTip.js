@@ -51,6 +51,9 @@ const InfoTip = ({ id, text, label, className = '' }) => {
   const [open, setOpen] = useState(false);
   const [above, setAbove] = useState(false);
   const wrapRef = useRef(null);
+  // Whether it was open when the press began. A tap focuses and "hovers"
+  // before it clicks, so toggling on click alone shut what the tap opened.
+  const openAtPress = useRef(null);
   const bubbleId = useId();
 
   // A key wins over inline text, so a caller can pass either and the registry
@@ -129,7 +132,14 @@ const InfoTip = ({ id, text, label, className = '' }) => {
         aria-label={label || t('tip.whatIsThis', 'What is this?')}
         aria-expanded={open}
         aria-describedby={open ? bubbleId : undefined}
-        onClick={(e) => { e.preventDefault(); e.stopPropagation(); setOpen((v) => !v); }}
+        onPointerDown={() => { openAtPress.current = open; }}
+        onClick={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const before = openAtPress.current;
+          openAtPress.current = null;
+          setOpen((v) => !(before ?? v));
+        }}
         onMouseEnter={() => setOpen(true)}
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}

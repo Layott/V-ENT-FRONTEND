@@ -13,21 +13,18 @@
 // of what you run with a way into each. Nothing here is a control that acts;
 // the acting happens on the console it links to.
 
-import { useCallback, useEffect, useState } from 'react';
-import { useAutoRefresh } from '@/lib/useLiveData';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Header from '@/components/header/Header';
 import MobileHeader from '@/components/mobile-header/MobileHeader';
 import Sidebar from '@/components/sidebar/Sidebar';
 import BottomMenu from '@/components/bottom-menu/BottomMenu';
 import NeedsAccount from '@/components/needs-account/NeedsAccount';
-import { apiMessage } from '@/lib/apiMessage';
 import { appLocale } from '@/lib/appLocale';
 import { useViewer } from '@/lib/gating';
 import { useT, useTx } from '@/i18n/LanguageProvider';
-import {
-  API, ventFetch, toTournamentArray, tournamentStatus,
-} from '@/components/tournament-lib/tournamentApi';
+import { tournamentStatus } from '@/components/tournament-lib/tournamentApi';
+import useRunList from '@/components/tournament-lib/useRunList';
 import styles from './production.module.css';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL;
@@ -44,48 +41,38 @@ export default function ProductionHub() {
   const tx = useTx();
   const viewer = useViewer();
 
-  const [tournaments, setTournaments] = useState([]);
-  const [events, setEvents] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const { tournaments: running, helping, events, doorOnly, loading, error } = useRunList();
+  // Which graphics V-ENT draws: the server's list, so the number and the
+  // names here are never a second copy of it.
+  const [kinds, setKinds] = useState([]);
 
-  const load = useCallback(async ({ quiet = false } = {}) => {
-    if (!quiet) setLoading(true);
-    if (!quiet) setError('');
-    try {
-      const [tRes, eRes] = await Promise.all([
-        ventFetch(API.TOURNAMENT.ORGANIZER_LIST, { token: viewer.token }),
-        fetch(`${API_URL}/event/my-events/`, {
-          headers: { Authorization: `Bearer ${viewer.token}` },
-        }).then((r) => r.json()).catch(() => null),
-      ]);
-      setTournaments(toTournamentArray(tRes?.data ?? tRes));
-      setEvents(eRes?.status === 'success' ? (eRes.data?.results || []) : []);
-    } catch (err) {
-      setError(apiMessage(tt, err, 'production.loadFailed',
-        'Could not load what you run.'));
-    } finally {
-      setLoading(false);
-    }
-  }, [viewer.token]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // Decide nothing while the session is still being asked about. `data` alone
-  // cannot tell "signed out" from "not answered yet".
   useEffect(() => {
-    if (viewer.loading) return;
-    if (!viewer.signedIn) { setLoading(false); return; }
-    load();
-  }, [viewer.loading, viewer.signedIn, load]);
+    fetch(`${API_URL}/studio/kinds/`)
+      .then((r) => r.json())
+      .then((body) => { if (body?.status === 'success') setKinds(body.data.tournament || []); })
+      // Without it the sentence below says what the studio is, with no number.
+      .catch(() => {});
+  }, []);
 
-  // Keeps itself current. One line, because load already exists and the
-  // loop lives in useAutoRefresh. `quiet` is what stops a refresh flashing
-  // the loading state over content somebody is reading.
-  useAutoRefresh(() => load({ quiet: true }));
-
-  const running = tournaments.filter((t) => {
-    const s = tournamentStatus(t);
-    return s !== 'draft' && s !== 'cancelled';
-  });
+  const tournamentRow = (t) => {
+    const ref = t.slug || t.id;
+    return (
+      <div key={ref} className={styles.row}>
+        <div className={styles.rowMain}>
+          <Link href={`/tournaments/${ref}`} className={styles.rowName}>
+            {t.name || t.tournament_title}
+          </Link>
+          <p className={styles.rowMeta}>
+            {[t.game, tx(tournamentStatus(t))].filter(Boolean).join(' · ')}
+          </p>
+        </div>
+        <Link href={`/tournaments/${ref}/manage?tab=production`}
+              className={styles.ghostBtn}>
+          {tt('production.openProduction', 'Open production')}
+        </Link>
+      </div>
+    );
+  };
 
   return (
     <div className={styles.pageContainer}>
@@ -107,7 +94,13 @@ export default function ProductionHub() {
             <div className={`${styles.tool} ${styles.toolWide}`}>
               <p className={styles.toolName}>{tt('production.studioTitle', 'The studio')}</p>
               <p className={styles.toolBody}>
-                {tt('production.studioBody', 'Eight graphics V-ENT draws itself: score bar, standings, lower third, player card, bracket, ticker, intro and outro. Start a broadcast, copy one URL per graphic into your streaming software, then put each on air, correct it, or take it off from the console. The bracket supplies the numbers; you never retype a score.')}
+                {kinds.length > 0
+                  ? tt('production.studioCount', '{n} graphics V-ENT draws itself, among them {names}.')
+                    .replace('{n}', String(kinds.length))
+                    .replace('{names}', () => kinds.slice(0, 6).map((k) => k.label.toLowerCase()).join(', '))
+                  : tt('production.studioPlain', 'Graphics V-ENT draws itself from your tournament or event.')}
+                {' '}
+                {tt('production.studioHow', 'Add one link to your streaming software, start a broadcast, then put each on air or take it off from the console. The bracket supplies the numbers; you never retype a score.')}
               </p>
             </div>
             <div className={styles.tool}>
@@ -115,6 +108,9 @@ export default function ProductionHub() {
               <p className={styles.toolBody}>
                 {tt('production.overlaysBody', 'Upload an HTML file a designer made, marked with the names the feed sends, and it fills itself with live standings, rosters and scores. Or start from one of ours and restyle it.')}
               </p>
+              <Link href="/overlays" className={`${styles.ghostBtn} ${styles.toolLink}`}>
+                {tt('library.seeAll', 'See the ready overlays')}
+              </Link>
             </div>
           </section>
 
@@ -135,11 +131,14 @@ export default function ProductionHub() {
                 <p className={styles.muted}>{tt('production.loading', 'Loading what you run...')}</p>
               )}
 
-              {!loading && !error && running.length === 0 && events.length === 0 && (
+              {!loading && !error && running.length === 0 && helping.length === 0 && events.length === 0 && (
                 <div className={styles.empty}>
                   <p className={styles.emptyText}>
                     {tt('production.nothingYet', 'You are not running a tournament or an event yet. Production opens on the console of one you create.')}
                   </p>
+                  {doorOnly && (
+                    <p className={styles.emptyText}>{tt('library.doorStaff', 'Door staff cannot change overlays.')}</p>
+                  )}
                   <div className={styles.emptyLinks}>
                     <Link href="/tournaments/create-tournament" className={styles.primaryBtn}>
                       {tt('production.createTournament', 'Create a tournament')}
@@ -157,25 +156,18 @@ export default function ProductionHub() {
                     {tt('production.tournamentsYouRun', 'Tournaments you run')}
                   </h2>
                   <div className={styles.rows}>
-                    {running.map((t) => {
-                      const ref = t.slug || t.id;
-                      return (
-                        <div key={ref} className={styles.row}>
-                          <div className={styles.rowMain}>
-                            <Link href={`/tournaments/${ref}`} className={styles.rowName}>
-                              {t.name || t.tournament_title}
-                            </Link>
-                            <p className={styles.rowMeta}>
-                              {[t.game, tx(tournamentStatus(t))].filter(Boolean).join(' · ')}
-                            </p>
-                          </div>
-                          <Link href={`/tournaments/${ref}/manage?tab=production`}
-                                className={styles.ghostBtn}>
-                            {tt('production.openProduction', 'Open production')}
-                          </Link>
-                        </div>
-                      );
-                    })}
+                    {running.map(tournamentRow)}
+                  </div>
+                </section>
+              )}
+
+              {!loading && helping.length > 0 && (
+                <section className={styles.section}>
+                  <h2 className={styles.sectionTitle}>
+                    {tt('production.tournamentsYouHelp', 'Tournaments you help run')}
+                  </h2>
+                  <div className={styles.rows}>
+                    {helping.map(tournamentRow)}
                   </div>
                 </section>
               )}

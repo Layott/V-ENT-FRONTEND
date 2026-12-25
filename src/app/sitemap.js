@@ -111,6 +111,9 @@ export default async function sitemap() {
     // How every tournament format works, each with its explainer (inbox
     // 476): what somebody looks up by name before choosing one.
     entry('/formats', { changeFrequency: 'monthly', priority: 0.5 }),
+    // The ready overlays (inbox 725): searched for by what they show, "free
+    // score bar overlay", "tournament bracket overlay for OBS".
+    entry('/overlays', { changeFrequency: 'weekly', priority: 0.6 }),
     entry('/feedback', { changeFrequency: 'monthly', priority: 0.3 }),
     // The API reference is how an integrator finds V-ENT at all, so it is worth
     // more in search than the application form it points at.
@@ -123,7 +126,7 @@ export default async function sitemap() {
     entry('/terms', { changeFrequency: 'yearly', priority: 0.2 }),
   ];
 
-  const [tournaments, events, teams, clubs, organizations, plans, profiles, series, battles, circuits, leagues, threads, posts] = await Promise.all([
+  const [tournaments, events, teams, clubs, organizations, plans, profiles, series, battles, circuits, leagues, threads, posts, overlays] = await Promise.all([
     readList('/tournament/get-all-tournaments/'),
     readList('/event/get-all-events/'),
     readList('/team/get-all-teams/'),
@@ -148,6 +151,8 @@ export default async function sitemap() {
     // reached through the forum and through links, and found from there.
     readList('/thread/list/'),
     readList('/post/list/'),
+    // Every ready overlay has a page of its own.
+    readList('/tournament/overlay-library/'),
   ]);
 
   const tournamentPages = tournaments
@@ -278,8 +283,12 @@ export default async function sitemap() {
       lastModified: p.created_at,
     }));
 
+  const overlayPages = overlays
+    .filter((f) => f?.slug && f.says)
+    .map((f) => entry(`/overlays/${f.slug}`, { changeFrequency: 'monthly', priority: 0.4 }));
+
   // entry() returns one row per language, so the lists arrive nested.
   return [...staticPages, ...tournamentPages, ...eventPages, ...runOfShowPages,
           ...stallPages, ...teamPages, ...clubPages, ...orgPages, ...threadPages, ...postPages, ...circuitPages, ...leaguePages, ...planPages,
-          ...profilePages, ...seriesPages, ...battlePages].flat();
+          ...profilePages, ...seriesPages, ...battlePages, ...overlayPages].flat();
 }

@@ -206,3 +206,28 @@
 .danger:hover { background-color: var(--v-ent-light-red, #ff2a31); }
 .danger:disabled { opacity: 0.5; cursor: not-allowed; }
 .danger:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+/* Closed until pressed (N32). */
+.opener {
+  align-self: flex-start;
+  min-height: 44px;
+  padding: 0 1.1rem;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--overlay-gray, #212225);
+  color: rgba(255, 255, 255, 0.85);
+  font-family: inherit;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.opener:hover { background-color: #2a2b30; color: #fff; }
+.opener:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}

@@ -14,6 +14,7 @@
 
 .title {
   margin: 0;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 1.05rem;
   font-weight: var(--fw-semi-bold);
   color: rgba(255, 255, 255, 0.92);

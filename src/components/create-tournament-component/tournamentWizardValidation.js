@@ -19,6 +19,7 @@
 //     there instead.
 
 import { z } from 'zod';
+import { accessKind, prizeType, takesPlayers, takesTeams, placesOf } from '@/lib/tournamentChoices';
 
 const isBlank = (v) => v === undefined || v === null || String(v).trim() === '';
 const toNumber = (v) => (isBlank(v) ? NaN : Number(v));
@@ -62,6 +63,8 @@ const basicInfoSchema = z
     start_date_and_time: z.string({ error: 'Start date & time is required' }).min(1, 'Start date & time is required'),
     end_date_and_time: z.string({ error: 'End date & time is required' }).min(1, 'End date & time is required'),
     reg_end_date_and_time: z.string().optional(),
+    tournament_type: z.string({ error: 'Choose where it is played' }).min(1, 'Choose where it is played'),
+    entry_type: z.string({ error: 'Choose free or paid entry' }).min(1, 'Choose free or paid entry'),
     entry_fee: z.union([z.string(), z.number()]).optional(),
   })
   .passthrough()
@@ -99,33 +102,31 @@ export function validateBasicInfo(formData = {}) {
 const formatParticipantsSchema = z
   .object({
     bracket_type: z.string({ error: 'Select a tournament format' }).min(1, 'Select a tournament format'),
-    tournament_access: z.string().optional(),
+    tournament_access: z.string({ error: 'Choose who can register' }).min(1, 'Choose who can register'),
     team_size: z.union([z.string(), z.number()]).optional(),
     min_number_of_participants: z.union([z.string(), z.number()]).optional(),
     max_number_of_participants: z.union([z.string(), z.number()]).optional(),
   })
   .passthrough()
   .superRefine((data, ctx) => {
-    const access = data.tournament_access;
+    const access = accessKind(data.tournament_access);
+    const refuse = (field, message) => ctx.addIssue({ code: 'custom', path: [field], message });
+    const count = (value) => (/^[0-9]+$/.test(String(value).trim()) ? Number(value) : NaN);
 
-    if (access === 'individuals' || access === 'both') {
-      const min = toNumber(data.min_number_of_participants);
-      const max = toNumber(data.max_number_of_participants);
-
-      if (Number.isNaN(min) || min < 2) {
-        ctx.addIssue({ code: 'custom', path: ['min_number_of_participants'], message: 'Minimum must be at least 2' });
-      }
-      if (Number.isNaN(max) || max < 2) {
-        ctx.addIssue({ code: 'custom', path: ['max_number_of_participants'], message: 'Maximum must be at least 2' });
-      } else if (!Number.isNaN(min) && max < min) {
-        ctx.addIssue({ code: 'custom', path: ['max_number_of_participants'], message: 'Maximum must be greater than or equal to minimum' });
-      }
+    // A count left empty is allowed: the server fills the fewest from the
+    // format. What is typed has to make sense.
+    const places = placesOf(data);
+    if (!isBlank(places) && !(count(places) >= 2)) {
+      refuse('max_number_of_participants', 'Places must be at least 2');
     }
-
-    if (access === 'teams' || access === 'both') {
-      if (isBlank(data.team_size)) {
-        ctx.addIssue({ code: 'custom', path: ['team_size'], message: 'Select the number of players per team' });
-      }
+    if (takesPlayers(access) && !isBlank(data.min_number_of_participants)) {
+      const min = count(data.min_number_of_participants);
+      if (!(min >= 2)) refuse('min_number_of_participants', 'Fewest needed to start must be at least 2');
+      else if (count(places) < min) refuse('max_number_of_participants', 'Places cannot be fewer than the fewest needed to start');
+    }
+    if (takesTeams(access)) {
+      if (isBlank(data.team_size)) refuse('team_size', 'Select the number of players per team');
+      else if (!(count(data.team_size) >= 1)) refuse('team_size', 'Players per team must be a whole number, 1 or more');
     }
   });
 
@@ -151,9 +152,9 @@ const prizeDistributionSchema = z
   })
   .passthrough()
   .superRefine((data, ctx) => {
-    const type = data.prize_distribution_type;
+    const type = prizeType(data.prize_distribution_type);
 
-    if (type === 'winner-takes-all' || type === 'winner_takes_all') {
+    if (type === 'winner_takes_all') {
       const prize = toNumber(data.winner_prize);
       if (Number.isNaN(prize) || prize < 0) {
         ctx.addIssue({ code: 'custom', path: ['winner_prize'], message: 'Enter a prize amount of 0 or more' });
@@ -172,7 +173,7 @@ const prizeDistributionSchema = z
         }
       }
     }
-    // 'no-prize' needs no further checks.
+    // 'no_prize' needs no further checks.
   });
 
 export function validatePrizeDistribution(formData = {}) {

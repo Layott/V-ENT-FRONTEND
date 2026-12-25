@@ -3,6 +3,9 @@
    outline around the row. */
 
 .panel {
+  /* The console's two steps above the panel. */
+  --step-1: #2a2b30;
+  --step-2: #33343a;
   background-color: var(--overlay-gray, #212225);
   border-radius: 14px;
   padding: 1.2rem;
@@ -56,15 +59,6 @@
   padding: 0;
 }
 
-.stage {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  background-color: #2a2b30;
-  border-radius: 12px;
-  padding: 0.85rem 1rem;
-}
-
 .order {
   display: inline-flex;
   align-items: center;
@@ -99,9 +93,6 @@
   font-size: 0.88rem;
   line-height: 1.5;
 }
-
-.done { color: var(--v-ent-success, #4caf50); font-size: 0.84rem; }
-.running { color: var(--v-ent-gold, #e0b357); font-size: 0.84rem; }
 
 .close,
 .ghost,
@@ -153,25 +144,6 @@
 }
 
 /* ----------------------------------------------------------- the composer */
-
-.editor {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  margin-top: 1.1rem;
-}
-
-.row {
-  background-color: #2a2b30;
-  border-radius: 12px;
-  padding: 0.9rem 1rem;
-}
-
-.rowTop {
-  display: flex;
-  align-items: center;
-  gap: 0.6rem;
-}
 
 .rowActions {
   display: inline-flex;
@@ -243,21 +215,7 @@
 .select:disabled,
 .number:disabled { opacity: 0.55; }
 
-.editorActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin-top: 0.4rem;
-}
-
 /* ---------------------------------------------- confirming who goes through */
-
-.confirm {
-  background-color: #2a2b30;
-  border-radius: 12px;
-  padding: 1rem;
-  margin-top: 1.1rem;
-}
 
 .previewList {
   list-style: none;
@@ -281,41 +239,6 @@
   font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 1rem;
   font-weight: var(--fw-semi-bold, 600);
-}
-
-.through {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  list-style: none;
-  margin: 0.9rem 0;
-  padding: 0;
-}
-
-.throughRow {
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  background-color: #33343a;
-  border-radius: 10px;
-  padding: 0.5rem 0.7rem;
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 0.92rem;
-}
-
-@media (max-width: 720px) {
-  .panel { padding: 1rem 0.9rem; }
-  .stage { flex-wrap: wrap; }
-  .close { width: 100%; }
-}
-
-/* A stage that is played somewhere or sometime the tournament is not.
-
-   Only drawn when the stage carries its own, so the common case stays a clean
-   two-line row rather than repeating the tournament's date on every stage. */
-.stageWhen {
-  font-size: 0.82rem;
-  color: var(--ink-55, rgba(255, 255, 255, 0.55));
 }
 
 /* The stage builder's own switches, 27 September 2026. Filled chips with
@@ -368,8 +291,6 @@
   overflow-wrap: anywhere;
 }
 
-.row .ghost { margin-top: 0.5rem; }
-
 .idRow {
   display: flex;
   flex-wrap: wrap;
@@ -387,13 +308,6 @@
 /* The tools on a drawn stage: change its format, undo its draw, open it
    again. A row of filled buttons beside the stage, wrapping under it on a
    phone. */
-.stageTools {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: flex-end;
-}
-
 /* The press that throws results away. Red fill, never a ring. */
 .danger {
   min-height: 44px;
@@ -421,11 +335,6 @@
   min-width: 0;
 }
 .lockSet:disabled { opacity: 0.6; }
-
-@media (max-width: 720px) {
-  .stageTools { width: 100%; justify-content: stretch; }
-  .stageTools > button { flex: 1 1 auto; }
-}
 
 /* A stage's scoring: points, then tie-breakers in the organiser's order (P0). */
 .scoring {
@@ -563,4 +472,384 @@
   border-radius: 10px;
   padding: 0.7rem 0.8rem;
   margin-top: 0.5rem;
+}
+
+/* ------------------------------------------- the folded planner (inbox 720)
+   A stage is one row until opened. Filled surfaces and space, no strokes. */
+
+.editorActions,
+.barActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+}
+
+.stage {
+  background-color: var(--step-1);
+  border-radius: 12px;
+  padding: 0.85rem 1rem;
+  scroll-margin: 90px 0 110px;
+}
+
+.stageRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem 0.85rem;
+}
+
+.stageRow .stageText { flex: 1 1 14rem; }
+
+.acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.done,
+.running,
+.waiting,
+.said { font-size: 0.84rem; line-height: 1.5; }
+.done { color: var(--v-ent-success, #4caf50); font-weight: var(--fw-semi-bold, 600); }
+.running { color: var(--v-ent-light-gold, #E8C760); font-weight: var(--fw-semi-bold, 600); }
+.waiting { color: var(--ink-55, rgba(255, 255, 255, 0.55)); }
+.said { color: var(--v-ent-success-light, #66bb6a); margin-top: 0.2rem; }
+
+.list .stageText .problem { margin-top: 0.2rem; }
+
+.openBody { margin-top: 0.8rem; }
+
+/* The four things a row opens to. */
+.four {
+  display: grid;
+  grid-template-columns: 1.4fr 0.8fr 1.3fr 1.5fr;
+  gap: 0.7rem;
+  align-items: start;
+}
+
+.four > .field { justify-content: flex-start; }
+.fieldWide { grid-column: 1 / -1; }
+
+.fixed {
+  color: var(--ink-80, rgba(255, 255, 255, 0.8));
+  font-size: 0.92rem;
+  line-height: 1.5;
+  padding: 0.5rem 0;
+}
+
+.moreBtn,
+.foldHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  width: 100%;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--step-2);
+  color: rgba(255, 255, 255, 0.88);
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  font-size: 0.9rem;
+  text-align: left;
+  outline: none;
+}
+
+.moreBtn { min-height: 46px; margin-top: 0.8rem; padding: 0 0.9rem; }
+
+.moreBtn:focus-visible,
+.foldHead:focus-visible,
+.shape:focus-visible,
+.barProblem:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.moreSide {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.84rem;
+}
+
+.folds {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.fold {
+  background-color: var(--step-2);
+  border-radius: 10px;
+}
+
+.foldHead {
+  min-height: 46px;
+  padding: 0.5rem 0.9rem;
+  background-color: transparent;
+}
+
+.foldHead b { font-weight: var(--fw-semi-bold, 600); flex: 0 0 8.5rem; }
+.foldHead small {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  font-size: 0.82rem;
+  overflow-wrap: anywhere;
+}
+.foldHead span { color: var(--ink-62, rgba(255, 255, 255, 0.62)); font-size: 0.82rem; }
+
+.foldBody { padding: 0 0.9rem 0.9rem; }
+
+/* Inside a group, controls step once more so they read as controls. */
+.foldBody .select,
+.foldBody .number,
+.foldBody .text,
+.foldBody .chip:not(.chipOn),
+.foldBody .quiet,
+.foldBody .ghost,
+.foldBody .iconBtn,
+.foldBody .tieName,
+.foldBody .schemaBox { background-color: var(--step-1); }
+.foldBody .lineRow,
+.foldBody .bandRow { background-color: transparent; padding-left: 0; padding-right: 0; }
+
+/* The sentence between two rows: who goes from one to the next. */
+.link {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  min-height: 44px;
+  padding: 0 1rem;
+  color: var(--ink-72, rgba(255, 255, 255, 0.72));
+  font-size: 0.85rem;
+  line-height: 1.4;
+}
+
+.linkDone { color: var(--v-ent-success, #4caf50); }
+.link span { padding: 0.5rem 0; }
+
+.list { gap: 0; }
+.list > .stage + .stage { margin-top: 0.6rem; }
+
+/* The ready shapes. */
+.shapes .hint { margin: 0.2rem 0 0.6rem; }
+
+.shape {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.25rem 1rem;
+  align-items: center;
+  width: 100%;
+  min-height: 62px;
+  margin-top: 0.4rem;
+  padding: 0.75rem 0.9rem;
+  border: none;
+  border-radius: 12px;
+  background-color: var(--step-1);
+  color: #fff;
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  text-align: left;
+  outline: none;
+}
+
+.shape:hover { background-color: var(--step-2); }
+.shape:disabled { opacity: 0.5; cursor: not-allowed; }
+.shape b { font-weight: var(--fw-semi-bold, 600); font-size: 0.98rem; }
+.shape small { color: var(--ink-62, rgba(255, 255, 255, 0.62)); font-size: 0.84rem; line-height: 1.45; }
+.shape em {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  font-style: normal;
+  font-size: 0.8rem;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  white-space: nowrap;
+}
+
+/* Save and Cancel stay in reach while the plan is open. */
+.bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0.8rem;
+  padding: 0.7rem 0 0.4rem;
+  background-color: var(--overlay-gray, #212225);
+}
+
+.bar p,
+.barProblem {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+}
+
+.barProblem {
+  min-height: 44px;
+  padding: 0.4rem 0.8rem;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--step-1);
+  color: var(--v-ent-light-red, #ff2a31);
+  cursor: pointer;
+  font-family: 'ClashGrotesk-Variable', sans-serif;
+  text-align: left;
+}
+
+.confirm {
+  background-color: var(--step-2);
+  border-radius: 10px;
+  padding: 0.9rem 1rem;
+  margin-top: 0.8rem;
+}
+
+.confirm .chip:not(.chipOn),
+.confirm .quiet,
+.confirm .select,
+.confirm .number,
+.confirm .previewRow,
+.confirm .iconBtn { background-color: var(--step-1); }
+
+.through {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.4rem;
+  list-style: none;
+  margin: 0.8rem 0 0;
+  padding: 0;
+}
+
+.throughRow {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 56px;
+  padding: 0.35rem 0.5rem 0.35rem 0.8rem;
+  border-radius: 10px;
+  background-color: var(--step-1);
+  color: rgba(255, 255, 255, 0.9);
+  font-size: 0.92rem;
+}
+
+.throughName { display: flex; flex-direction: column; }
+.throughName b { font-weight: var(--fw-semi-bold, 600); }
+.throughName small { color: var(--ink-62, rgba(255, 255, 255, 0.62)); font-size: 0.78rem; }
+.moves { display: inline-flex; gap: 0.3rem; flex: 0 0 auto; }
+
+.extras { margin-top: 0.8rem; }
+.extras .moreBtn { margin-top: 0; background-color: var(--step-1); }
+
+.skeleton {
+  height: 64px;
+  margin-top: 0.6rem;
+  border-radius: 12px;
+  background-color: var(--step-1);
+}
+
+@media (max-width: 900px) {
+  .four { grid-template-columns: 1fr 1fr; }
+}
+
+@media (max-width: 560px) {
+  .panel { padding: 1rem 0.75rem; }
+  .stage { padding: 0.8rem 0.75rem; }
+  .four { grid-template-columns: 1fr; }
+  .stageRow .stageText { flex-basis: 10rem; }
+  .acts { width: 100%; }
+  .acts > button { flex: 1 1 100%; }
+  .foldHead { flex-wrap: wrap; }
+  .foldHead b { flex: 1 1 auto; }
+  .foldHead small { order: 3; flex-basis: 100%; }
+  .shape { grid-template-columns: 1fr; }
+  .shape em { grid-column: 1; grid-row: auto; white-space: normal; }
+  .through { grid-template-columns: 1fr; }
+}
+
+/* The date field's own trigger, at the planner's tap size. */
+.foldBody .field button { min-height: 44px; }
+
+/* The bottom menu (70px, fixed) is drawn under 1024px: the bar sits above it. */
+@media (max-width: 1023px) {
+  .bar { bottom: calc(70px + env(safe-area-inset-bottom, 0px)); }
+}
+
+@media (max-width: 560px) {
+  .bar p, .barProblem { flex-basis: 100%; }
+  .bar .quiet, .bar .save { flex: 1 1 0; }
+}
+
+/* Placing by hand (inbox 705): the knockout's first round, one filled row a
+   match, each name a chip one step up from its row. Pressed = the gold fill
+   every chip here uses for "on". */
+.pairs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  list-style: none;
+  margin: 0.9rem 0;
+  padding: 0;
+}
+
+.pairRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 0.8rem;
+  background-color: var(--step-1);
+  border-radius: 10px;
+  padding: 0.5rem 0.7rem;
+}
+
+.pairLabel {
+  flex: 0 0 4.6rem;
+  color: var(--ink-60, rgba(255, 255, 255, 0.6));
+  font-size: 0.84rem;
+}
+
+.pairSides {
+  display: flex;
+  flex: 1 1 16rem;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pairSide {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.pairVs {
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.84rem;
+}
+
+.pairName {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+/* A name is a button: one step off its row, so it reads as one. */
+.confirm .pairRow .pairName:not(.chipOn) { background-color: var(--step-2); color: rgba(255, 255, 255, 0.92); }
+.confirm .pairRow .pairName:not(.chipOn):hover:enabled { background-color: var(--step-3, #3d3e45); }
+
+.pairBye {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+  font-size: 0.88rem;
 }

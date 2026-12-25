@@ -1,6 +1,6 @@
 /* ── V-ENT Anime · Co-Read Room ── */
 
-.pageContainer { width: 100%; min-height: 100vh; background-color: #0e0e10; overflow-x: hidden; }
+.pageContainer { width: 100%; min-height: 100vh; background-color: #0e0e10; overflow-x: clip; }
 .mainContainer { width: 100%; }
 .rightPaneContainer {
   width: 100%;

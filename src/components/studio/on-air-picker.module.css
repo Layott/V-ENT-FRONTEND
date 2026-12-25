@@ -29,6 +29,23 @@
   line-height: 1.45;
 }
 
+.now {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: var(--fw-semi-bold);
+  line-height: 1.4;
+  color: var(--white);
+  overflow-wrap: anywhere;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--v-ent-success-light);
+  font-weight: var(--fw-semi-bold);
+}
+
 .chips {
   display: flex;
   flex-wrap: wrap;

@@ -27,6 +27,7 @@ const plate = plateFields({ only: ['logo', 'partner_logo', 'bg_from', 'bg_to', '
 
 export const streamerSingle = {
   kind: 'streamer_single',
+  pieces: ['name', 'logo', 'partner_logo'],
   durationMs: 1500,
   pictures: ['logo', 'partner_logo'],
   fields: [
@@ -37,13 +38,14 @@ export const streamerSingle = {
   draw(ctx, t, p, r) {
     const T = p.animated === false ? 1e9 : t;
     drawPlate(ctx, T, p, [{ x: 324, y: 198, w: 1263, h: 715 }]);
-    if (p.show_tag !== false) drawNameTag(ctx, { x: 608, y: 924, w: 703, h: 94 }, p.name, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)) });
+    if (p.show_tag !== false) drawNameTag(ctx, { x: 608, y: 924, w: 703, h: 94 }, p.name, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)), r, id: 'name' });
     drawCornerLogos(ctx, T, r, 800);
   },
 };
 
 export const streamerDouble = {
   kind: 'streamer_double',
+  pieces: ['name_left', 'name_right', 'logo', 'partner_logo'],
   durationMs: 1600,
   pictures: ['logo', 'partner_logo'],
   fields: [
@@ -56,8 +58,8 @@ export const streamerDouble = {
     const T = p.animated === false ? 1e9 : t;
     drawPlate(ctx, T, p, [{ x: 74, y: 331, w: 870, h: 494 }, { x: 976, y: 331, w: 870, h: 494 }]);
     if (p.show_tag !== false) {
-      drawNameTag(ctx, { x: 236, y: 860, w: 577, h: 78 }, p.name_left, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)) });
-      drawNameTag(ctx, { x: 1106, y: 860, w: 577, h: 78 }, p.name_right, { ...tagStyle(p, r), e: ease.out(step(T, 550, 500)) });
+      drawNameTag(ctx, { x: 236, y: 860, w: 577, h: 78 }, p.name_left, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)), r, id: 'name_left' });
+      drawNameTag(ctx, { x: 1106, y: 860, w: 577, h: 78 }, p.name_right, { ...tagStyle(p, r), e: ease.out(step(T, 550, 500)), r, id: 'name_right' });
     }
     drawCornerLogos(ctx, T, r, 900);
   },
@@ -65,6 +67,7 @@ export const streamerDouble = {
 
 export const streamerGameplay = {
   kind: 'streamer_gameplay',
+  pieces: ['name', 'logo', 'partner_logo'],
   durationMs: 1500,
   pictures: ['logo', 'partner_logo'],
   fields: [
@@ -80,7 +83,7 @@ export const streamerGameplay = {
     const game = p.swap ? { x: 108, y: 385, w: 857, h: 487 } : { x: 955, y: 385, w: 857, h: 487 };
     drawPlate(ctx, T, p, [cam, game]);
     if (p.show_tag) {
-      drawNameTag(ctx, { x: cam.x + 120, y: 1000 - 12, w: 600, h: 70 }, p.name, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)) });
+      drawNameTag(ctx, { x: cam.x + 120, y: 1000 - 12, w: 600, h: 70 }, p.name, { ...tagStyle(p, r), e: ease.out(step(T, 400, 500)), r, id: 'name' });
     }
     drawCornerLogos(ctx, T, r, 800);
   },

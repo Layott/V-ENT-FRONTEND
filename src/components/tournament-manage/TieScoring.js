@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './tie-scoring.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -44,11 +45,16 @@ export default function TieScoring({ tie, token, onRecorded, showToast }) {
   // The seats and who is in them come from the tie itself, not from the
   // bracket list: a match row says who is playing, and a tie says who is in
   // each seat, which is the thing being scored.
+  // K22: keyed on the tie's id, never the object. The console hands a new one
+  // on every render, and each refresh wiped the goals being typed.
   useEffect(() => {
-    setDetail(tie);
+    setDetail(null);
     setDraft({});
     reload();
-  }, [tie, reload]);
+  }, [tieId, reload]);
+
+  useUnsaved(Object.values(draft).some(d => Object.values(d || {}).some(v => v !== '')),
+    { discard: () => setDraft({}) });
 
   /** What a seat's boxes show: what has been typed, else what is recorded. */
   const shown = (f) => {
@@ -154,6 +160,10 @@ export default function TieScoring({ tie, token, onRecorded, showToast }) {
 
       {error && <p className={styles.error}>{error}</p>}
 
+      {!(detail.fixtures || []).length && (
+        <p className={styles.sub}>{tt('tie.noSeats', 'Nobody is seated on this tie, so there is no score to enter here.')}</p>
+      )}
+
       <div className={styles.seats}>
         {(detail.fixtures || []).map((f) => {
           const done = f.status === 'completed';
@@ -161,7 +171,9 @@ export default function TieScoring({ tie, token, onRecorded, showToast }) {
           // Sendable when both boxes hold something, whether typed now or
           // recorded earlier. A correction that changes one number is the
           // common one, and it must not need the other retyped.
-          const sendable = v1 !== '' && v2 !== '';
+          // A seat with nobody in it cannot be recorded (K101).
+          const unfilled = !done && !openRow(f) && (!f.player_1 || !f.player_2);
+          const sendable = v1 !== '' && v2 !== '' && !unfilled;
           return (
             <div key={f.slot} className={`${styles.seat} ${done ? styles.seatDone : ''}`}>
               <div className={styles.seatHead}>

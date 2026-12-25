@@ -32,7 +32,8 @@ function Fixture({ fixture, format, tt }) {
   const state = decided
     ? `${fixture.score_p1} - ${fixture.score_p2}`
     : fixture.status === 'in_progress' ? tt('embed.playingNow', 'Playing now')
-      : fixture.status === 'bye' ? tt('bracket.bye', 'Through without playing') : '';
+      : fixture.forfeit_reason === 'both_no_show' ? tt('bracket.neitherTurnedUp', 'Neither side turned up')
+        : fixture.status === 'bye' ? tt('bracket.bye', 'Through without playing') : '';
   return (
     <li className={styles.fixture}>
       <span className={styles.fixtureTime}>

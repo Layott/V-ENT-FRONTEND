@@ -2,7 +2,7 @@
   width: 100%;
   min-height: 100vh;
   background-color: #131316;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .mainContainer { width: 100%; }
@@ -137,6 +137,7 @@
   align-items: center;
   justify-content: center;
   gap: 0.3rem;
+  min-height: 44px;
   padding: 0.5rem 0.85rem;
   border-radius: 8px;
   font-family: inherit;
@@ -169,7 +170,7 @@
 }
 
 .deleteBtn {
-  width: 38px;
+  width: 44px;
   flex: none;
 
   color: var(--v-ent-red);

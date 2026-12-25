@@ -134,7 +134,7 @@ const PlanBySlug = async props => {
           ]),
         ]}
       />
-      <Suspense fallback={<ServedSummary title={plan?.name} description={described?.description} />}>
+      <Suspense fallback={<ServedSummary kind="page" title={plan?.name} description={described?.description} />}>
         <PlanPageClient slug={slug} />
       </Suspense>
     </>

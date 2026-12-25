@@ -1,6 +1,5 @@
 'use client';
 
-import { appLocale } from '@/lib/appLocale';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import LeagueScoring from '@/components/view-tournament/standings/LeagueScoring';
 import { apiMessage } from '@/lib/apiMessage';
@@ -17,10 +16,9 @@ import { can, tabsFor } from '@/lib/tournamentAccess';
 import BlueprintForm, { defaultName } from '@/components/blueprints/BlueprintForm';
 import blueprintStyles from '@/components/blueprints/blueprints.module.css';
 import BattleRoyaleConsole from '@/components/tournament-manage/br/BattleRoyaleConsole';
-import TieScoring from '@/components/tournament-manage/TieScoring';
 import { formatKey } from '@/lib/formatLabel';
-import { slotsText } from '@/lib/slots';
-import { matchName } from '@/lib/matchName';
+import { capacityOf, slotsText } from '@/lib/slots';
+import { matchTitles } from '@/lib/matchTitles';
 import { sideLabel } from '@/lib/slotLabel';
 import { LuRadio, LuCheck, LuEye, LuArrowRight, LuTrophy, LuExternalLink, LuPencil, LuCopy, LuRotateCw } from 'react-icons/lu';
 import Header from '@/components/header/Header';
@@ -37,15 +35,21 @@ import StagesPanel from '@/components/tournament-manage/StagesPanel';
 import BracketEditTools from '@/components/tournament-manage/BracketEditTools';
 import BracketVisualizer from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
 import MatchRoom from '@/components/view-tournament/match-room/MatchRoom';
-import MatchDiagram from '@/components/tournament-manage/MatchDiagram';
-import { statusWord as matchStatusWord } from '@/components/view-tournament/match-room/matchWords';
+import MatchControlPanel from '@/components/tournament-manage/MatchControlPanel';
+import DrawBox from '@/components/tournament-manage/DrawBox';
+import EndBox from '@/components/tournament-manage/EndBox';
+import RunningOrder from '@/components/view-tournament/running-order/RunningOrder';
+import { drawBoxState, drawIsDue, toRecord } from '@/lib/consoleState';
 import LineupPicker from '@/components/cards/LineupPicker';
 import LineupRulesPanel from '@/components/cards/LineupRulesPanel';
 import DiscordChannels from '@/components/discord/DiscordChannels';
 import SquadRulesPanel from '@/components/cards/SquadRulesPanel';
 import SubmittedLineups from '@/components/cards/SubmittedLineups';
-import OverlaysPanel from '@/components/overlays/OverlaysPanel';
 import StudioPanel from '@/components/studio/StudioPanel';
+import { LeaveAsk, askToLeave, useUnsaved } from '@/components/overlays/leaveGuard';
+import FeedsReady from '@/components/tournament-manage/FeedsReady';
+import bringIntoView from '@/lib/bringIntoView';
+import { dropMatchFromAddress } from '@/lib/matchAddress';
 import RunOfShowPanel from '@/components/run-of-show/RunOfShowPanel';
 import MoneyPanel from '@/components/tournament-manage/MoneyPanel';
 import StudioConnectPanel from '@/components/studio-connect/StudioConnectPanel';
@@ -128,15 +132,6 @@ const TABS = [{
   id: 'game',
   label: 'Game integration'
 }];
-const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
-  day: 'numeric',
-  month: 'short'
-}) : '-';
-const formatTime = d => d ? new Date(d).toLocaleTimeString(appLocale(), {
-  hour: '2-digit',
-  minute: '2-digit'
-}) : '';
-
 // A bracket match, flattened for the match list / scoreboard.
 const flattenMatches = (rounds = []) => rounds.flatMap(r => (r.matches || []).map(m => ({
   id: m.match_id,
@@ -159,6 +154,7 @@ const flattenMatches = (rounds = []) => rounds.flatMap(r => (r.matches || []).ma
   scheduled_at: m.scheduled_at || null,
   station: m.station || '',
   wave: m.wave || '',
+  forfeit_reason: m.forfeit_reason || null,
   // What the match is for, so the console can name it the way the bracket
   // does: a stepladder's final, a match for places 5 and 6.
   is_final: Boolean(m.is_final),
@@ -167,6 +163,13 @@ const flattenMatches = (rounds = []) => rounds.flatMap(r => (r.matches || []).ma
   places: m.places || null
 })));
 const regIdOf = p => p?.registration_id ?? p?.id ?? null;
+
+// Each match's name, the bracket's own words for its round (roundTitle), with
+// the group in front and the match number where the round holds more than one.
+const titledMatches = (tt, rounds, format) => {
+  const titles = matchTitles(tt, rounds, format);
+  return flattenMatches(rounds).map(m => ({ ...m, title: titles.get(m.id) }));
+};
 const ManageContent = ({ slug }) => {
   const tx = useTx();
   const tt = useT();
@@ -205,7 +208,8 @@ const ManageContent = ({ slug }) => {
     const asked = searchParams.get('tab');
     return TABS.some(t => t.id === asked) ? asked : 'actions';
   });
-  const openTab = useCallback((next) => {
+  const tabsRef = useRef(null);
+  const openTab = useCallback((next) => askToLeave(() => {
     setTab(next);
     if (typeof window === 'undefined') return;
     // Built from the current address rather than a literal, so the two routes
@@ -213,7 +217,8 @@ const ManageContent = ({ slug }) => {
     const url = new URL(window.location.href);
     url.searchParams.set('tab', next);
     window.history.replaceState(null, '', url.toString());
-  }, []);
+    // Pressing the tab already open takes nothing away.
+  }, next === tab ? [] : undefined), [tab]);
   const [toast, setToast] = useState(null);
   // Bumped when the organiser changes the lineup deadline, so the picker below
   // remounts and reads the new window instead of the one it loaded on mount.
@@ -283,7 +288,49 @@ const ManageContent = ({ slug }) => {
     if (viewer.loading) return;
     load();
   }, [viewer.loading, load]);
-  const matches = useMemo(() => flattenMatches(rounds), [rounds]);
+  const matches = useMemo(
+    () => titledMatches(tt, rounds, tournament?.bracket_type || tournament?.format),
+    [tt, rounds, tournament?.bracket_type, tournament?.format]);
+
+  // One match room for the page: Needs you, the list, the diagram and a
+  // notification's `?match=` all open the same one.
+  const askedMatch = Number(searchParams.get('match')) || null;
+  const [openMatch, setOpenMatch] = useState(askedMatch);
+  useEffect(() => { if (askedMatch) setOpenMatch(askedMatch); }, [askedMatch]);
+  const closeMatch = () => {
+    setOpenMatch(null);
+    dropMatchFromAddress();
+  };
+
+  // A draw changes what comes next: say so and show the bracket, whichever
+  // button drew it.
+  const isDrawn = tournament ? Boolean(tournament.bracket_drawn) || matches.length > 0 : null;
+  const lastDrawn = useRef(null);
+  const [justDrawn, setJustDrawn] = useState(false);
+  useEffect(() => {
+    if (isDrawn === null) return;
+    if (isDrawn && lastDrawn.current === false) {
+      setJustDrawn(true);
+      bringIntoView('[data-goto="drawn"]');
+    }
+    if (!isDrawn) setJustDrawn(false);
+    lastDrawn.current = isDrawn;
+  }, [isDrawn]);
+
+  // A result corrected after the end can open the tournament again, and the
+  // end box then goes: say why.
+  const status = tournament?.status;
+  const lastStatus = useRef(null);
+  const [reopened, setReopened] = useState(false);
+  useEffect(() => {
+    if (!status) return;
+    if (status === 'completed' || status === 'cancelled') {
+      setReopened(false);
+      // It ended while this page was open: show how.
+      if (lastStatus.current && lastStatus.current !== status) bringIntoView('[data-goto="end"]');
+    } else if (lastStatus.current === 'completed') setReopened(true);
+    lastStatus.current = status;
+  }, [status]);
 
   // What this viewer may do here, from the server. One code path for the
   // organiser, a scorekeeper they named, an admin and a stranger; the API
@@ -305,7 +352,8 @@ const ManageContent = ({ slug }) => {
       }
     })();
     return () => { cancelled = true; };
-  }, [id, viewer.loading, viewer.token]);
+  // Asked again when the tournament moves on: what is refused changes with it.
+  }, [id, viewer.loading, viewer.token, tournament?.status, tournament?.bracket_drawn]);
 
   // Whether the viewer runs this tournament. Compared both ways because
   // session.user.id can be a username on some accounts, and never with
@@ -327,7 +375,13 @@ const ManageContent = ({ slug }) => {
   // tournament is one, or one of its stages is.
   const battleRoyale = formatKey(tournament?.bracket_type || tournament?.format) === 'battle_royale'
     || (tournament?.stages || []).some(s => formatKey(s.format) === 'battle_royale');
-  const visibleTabs = runsIt ? TABS.map(t => t.id) : tabsFor(access, { battleRoyale });
+  // Over: nobody is invited or reminded any more.
+  const over = tournament?.status === 'completed' || tournament?.status === 'cancelled';
+  const visibleTabs = (runsIt ? TABS.map(t => t.id)
+    : tabsFor(access, { battleRoyale, lineups: tournament?.lineups !== 'off' }))
+    .filter(t => !(over && (t === 'invitations' || t === 'reminders')))
+    // Over and it never used lineups: there is nothing to pick or to set.
+    .filter(t => !(over && t === 'lineup' && tournament?.lineups === 'off'));
   const holds = permission => runsIt || can(access, permission);
   // A helper: somebody the organiser gave part of the tournament to.
   const helps = !runsIt && (access?.permissions || []).length > 0;
@@ -450,15 +504,65 @@ const ManageContent = ({ slug }) => {
           <Sidebar />
           <div className={styles.rightPaneContainer}>
             <Link href={`/tournaments/${ref}`} className={styles.backLink}>{tt("ui.view.public.page.13b1", "View Public Page")}</Link>
-            <h1 className={styles.pageTitle}>{tt("manage.tournamentRefusedTitle", "This console is not yours")}</h1>
-            <p className={styles.panelSub}>{tt("manage.tournamentRefusedHint", "Only the person running this tournament can open its console. The tournament page itself is open to everybody.")}</p>
+            <h1 className={styles.pageTitle}>{access?.is_entrant
+              ? tt('manage.entrantNothingTitle', 'Nothing for you in this console')
+              : tt("manage.tournamentRefusedTitle", "This console is not yours")}</h1>
+            <p className={styles.panelSub}>{access?.is_entrant
+              ? tt('manage.entrantNothingHere', 'There is nothing for you to do in this console. Your matches are on the tournament page.')
+              : tt("manage.tournamentRefusedHint", "Only the person running this tournament can open its console. The tournament page itself is open to everybody.")}</p>
             <Link href={`/tournaments/${ref}`} className={styles.outlineBtn}>{tt("manage.viewTournamentPage", "View the tournament page")}</Link>
           </div>
         </main>
         <BottomMenu />
       </div>;
   }
-  const statusLabel = tournamentStatusLabel(tt, tournament.status || 'draft');
+  const statusLabel = tournamentStatusLabel(tt, tournament.status || 'draft', tournament.registration_closes_at);
+  const reference = tournament.slug || tournament.tournament_id;
+  const staged = (tournament.stages || []).length > 0;
+  const drawn = Boolean(tournament.bracket_drawn) || matches.length > 0;
+  // Lobbies are drawn too, and there is no bracket to show for them.
+  const hasBracket = matches.length > 0 || (drawn && !battleRoyale);
+  const boxState = drawBoxState({ status: tournament.status, drawn, staged, battleRoyale });
+  // What the server's list does not carry: the draw, and results to record.
+  const extra = [];
+  if (holds('place') && !battleRoyale && drawIsDue({
+    status: tournament.status, drawn, confirmed: participants.filter(p => p.status === 'confirmed').length,
+    capacity: capacityOf(tournament), closesAt: tournament.registration_end_date,
+  })) {
+    extra.push({
+      key: 'draw',
+      text: tt('todo.draw', 'Entries are in and the bracket is not drawn yet.'),
+      // A plan in stages is drawn by the stage's own button: one name and
+      // one colour for it.
+      label: staged ? tt('stages.drawNow', 'Draw this stage') : tt('draw.title', 'Draw the bracket'),
+      tone: staged ? 'green' : undefined,
+      onPress: () => {
+        openTab('brackets');
+        bringIntoView(staged ? '[data-press="draw"] || [data-stage-id]' : '[data-goto="draw"]');
+      },
+    });
+  }
+  const lobbiesDue = battleRoyale && holds('place') && drawIsDue({
+    status: tournament.status, drawn, confirmed: participants.filter(p => p.status === 'confirmed').length,
+    capacity: capacityOf(tournament), closesAt: tournament.registration_end_date,
+  });
+  const records = holds('report') && !over ? toRecord(matches) : [];
+  if (records.length) {
+    const first = records[0];
+    const names = [1, 2].map(n => sideLabel(tt, first, n, tournament.bracket_type || tournament.format, n === 1 ? first.p1 : first.p2));
+    extra.push({
+      key: 'record',
+      text: records.length === 1
+        ? tt('todo.recordOne', '1 match is waiting for its result.')
+        : tt('todo.recordMany', '{n} matches are waiting for their results.').replace('{n}', () => records.length),
+      label: tt('todo.recordFirst', 'Record {a} v {b}').replace('{a}', () => names[0]).replace('{b}', () => names[1]),
+      onPress: () => {
+        if (!isLeague) { setOpenMatch(first.id); return; }
+        openTab('match-control');
+        bringIntoView('[data-goto="tie-score"] || [data-goto="matches"]');
+      },
+    });
+  }
   return <div className={styles.pageContainer}>
       <Header />
       <MobileHeader />
@@ -524,8 +628,6 @@ const ManageContent = ({ slug }) => {
                              submitLabel={tt('blueprint.createIt', 'Save the blueprint')}
                              onCancel={() => setBlueprinting(false)} onSubmit={saveBlueprint} />
             </section>}
-          {/* Repeats (inbox 665): the same blueprint the create wizard makes. */}
-          {ownsIt && <RepeatsPanel slug={tournament.slug} token={token} />}
           {blueprintSaved && <p className={blueprintStyles.note} role="status">
               {tt('blueprint.savedFromConsole', 'Saved. {name} makes its editions from now on.').replace('{name}', blueprintSaved)}{' '}
               <Link href="/tournaments/my-tournaments?tab=blueprints">{tt('blueprint.seeThem', 'See your blueprints')}</Link>
@@ -534,13 +636,25 @@ const ManageContent = ({ slug }) => {
           {/* Needs you (P4a): what the people running this must settle, above
               the tabs that settle it. Only for somebody who runs something here;
               the server sends each helper the kinds their permissions reach. */}
+          {decided && (runsIt || helps) && over && <EndBox
+            tournament={tournament} participants={participants} tournamentRef={reference} token={token}
+            canPrize={Boolean(access?.can_manage)} canCorrect={holds('report') && !battleRoyale} showToast={showToast} onOpenTab={openTab}
+            onChanged={() => load({ quiet: true })} />}
+          {reopened && <p className={blueprintStyles.note} role="status">
+              {battleRoyale
+                ? tt('console.reopenedRoyale', 'The tournament is open again. Finish it again once the results are right.')
+                : tt('console.reopenedAgain', 'The tournament is open again. It ends once every match has a result.')}
+            </p>}
           {decided && (runsIt || helps) && <ActionsList
             tournamentRef={tournament.tournament_id || tournament.id}
-            token={token} slug={tournament.slug} onOpenTab={openTab} />}
+            token={token} slug={tournament.slug} onOpenTab={openTab}
+            onOpenMatch={isLeague ? undefined : setOpenMatch}
+            extra={extra} battleRoyale={battleRoyale}
+            canPlace={holds('place') && !over} lobbiesDue={lobbiesDue} />}
 
           {/* Sub-tab nav. A helper sees the tabs their permissions open: a tab
               they cannot use is a control the API would refuse. */}
-          <div className={styles.tabBar}>
+          <div className={styles.tabBar} ref={tabsRef}>
             {TABS.filter(t => visibleTabs.includes(t.id))
               .map(t => <button key={t.id} type="button" aria-pressed={shown === t.id} className={`${styles.tabBtn} ${shown === t.id ? styles.tabBtnActive : ''}`} onClick={() => openTab(t.id)}>{tx(t.label)}</button>)}
           </div>
@@ -550,20 +664,18 @@ const ManageContent = ({ slug }) => {
               together (CEO, 4 December 2026, inbox 612: "shouldnt there be
               proper spacing?"). The spacing between panels is the tab's. */}
           <div className={styles.tabBody}>
-            {shown === 'actions' && <>
-              <ActionsPanel slug={slug} embedded onChanged={() => load({ quiet: true })} />
+            {/* Read again when the tournament moves on: it keeps its own copy. */}
+            {shown === 'actions' && <ActionsPanel key={tournament.status} slug={slug} embedded onChanged={() => load({ quiet: true })}
+                onOpenTab={openTab} drawn={drawn} battleRoyale={battleRoyale} cancelRefusal={access?.cancel_refusal || null}>
               {/* Who helps run it, and with what (P7). The organiser's alone:
                   a helper never adds or changes another. */}
               {access?.can_manage && (
                 <StaffPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} />
               )}
-            </>}
+              {/* Repeats (inbox 665): the same blueprint the create wizard makes. */}
+              {ownsIt && <RepeatsPanel slug={tournament.slug} token={token} />}
+            </ActionsPanel>}
             {shown === 'match-control' && <>
-              {/* The stations matches are played on, and each one's phone page
-                  (build list B6). First, because placing a match reads them. */}
-              <StationsPanel tournamentRef={tournament.slug || tournament.tournament_id}
-                             tournamentSlug={tournament.slug || tournament.tournament_id}
-                             token={token} showToast={showToast} />
               {/* Entering results, and who may. A league tie is one game per
                   seat and is decided on total goals, so it gets its own
                   screen; a knockout match is one score. Both are here, and a
@@ -572,20 +684,32 @@ const ManageContent = ({ slug }) => {
                   2026). Renders nothing for a tournament with no battle royale. */}
               <BattleRoyaleConsole tournamentRef={tournament.slug || tournament.tournament_id} token={token}
                                    gameTitle={tournament.game || ''} showToast={showToast}
+                                   cancelled={tournament.status === 'cancelled'}
                                    onChanged={() => load({ quiet: true })} />
               {/* Entering results is the results desk's part ('report'); a
                   helper here for the battle royale's lobbies or seats alone
                   is not shown it. */}
               {holds('report') && (
-                <MatchControlPanel tournamentRef={tournament.slug || tournament.tournament_id} matches={matches} token={token} showToast={showToast} onSaved={() => load({ quiet: true })} isLeague={isLeague}
+                <MatchControlPanel tournamentRef={reference} matches={matches} token={token} showToast={showToast} onSaved={() => load({ quiet: true })} isLeague={isLeague}
+                                   onOpenMatch={setOpenMatch} over={over}
                                    hideWhenEmpty={formatKey(tournament.bracket_type || tournament.format) === 'battle_royale'}
                                    format={tournament.bracket_type || tournament.format} />
               )}
+              {/* The venue's running order: the organiser's, once there are
+                  matches to put in it. */}
+              {access?.can_manage && matches.length > 0 && !over && (
+                <RunningOrder tournamentId={tournament.tournament_id} token={token} />
+              )}
+              {/* The stations matches are played on, and each one's phone page
+                  (build list B6): one line under the matches. */}
+              {!over && <StationsPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                                       tournamentSlug={tournament.slug || tournament.tournament_id}
+                                       token={token} showToast={showToast} canRecord={holds('report')} />}
             </>}
             {shown === 'lineup' && <>
               {/* The organiser's half: when lineups open and close. Above the
                   picker because the deadline governs it. */}
-              {access?.can_manage && (
+              {access?.can_manage && !over && (
                 <LineupRulesPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                   token={token} showToast={showToast}
                                   onChanged={() => setLineupEpoch((n) => n + 1)} />
@@ -595,7 +719,7 @@ const ManageContent = ({ slug }) => {
                   every submission and says the organiser has not set the rules
                   yet - so with no screen here, EAFC squads could not be
                   submitted on any tournament at all. */}
-              {access?.can_manage && (
+              {access?.can_manage && !over && (
                 <SquadRulesPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                  token={token} showToast={showToast} />
               )}
@@ -619,7 +743,8 @@ const ManageContent = ({ slug }) => {
                             token={token} showToast={showToast}
                             onSubmitted={() => setLineupEpoch((n) => n + 1)} />
             </>}
-            {shown === 'participants' && <ParticipantsPanel participants={participants} />}
+            {shown === 'participants' && <ParticipantsPanel participants={participants}
+                                                         onDecide={visibleTabs.includes('actions') ? () => openTab('actions') : null} />}
             {shown === 'pictures' && <PlayerPicturesPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                                          token={token} participants={participants} />}
             {shown === 'invitations' && <>
@@ -633,51 +758,72 @@ const ManageContent = ({ slug }) => {
               <ImportPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} onChanged={() => load({ quiet: true })} />
             </>}
             {shown === 'brackets' && <>
+              {/* Places waiting to go to, or come from, another tournament. */}
+              {holds('place') && <FeedsReady tournamentRef={reference} token={token} over={over}
+                                             showToast={showToast} onChanged={() => load({ quiet: true })} />}
+              {battleRoyale && !staged && !drawn && !over && <p className={blueprintStyles.note}>
+                  {tt('br.onMatchControl', 'Lobbies are set up and drawn on Match Control.')}{' '}
+                  <button type="button" className={styles.outlineBtn} onClick={() => {
+                    openTab('match-control');
+                    bringIntoView('[data-goto="br-setup"] || [data-goto="br"]');
+                  }}>{tt('actions.toMatches', 'Open Match Control')}</button>
+                </p>}
+              {/* Where a one-format bracket is made, and nowhere else. */}
+              {boxState && holds('place') && (
+                <DrawBox tournament={tournament} participants={participants} tournamentRef={reference}
+                         token={token} isDraft={boxState === 'draft'} canEdit={runsIt}
+                         onDrawn={() => load({ quiet: true })} />
+              )}
               {/* What shape the whole thing is, above the bracket it produces:
                   groups into a playoff, Swiss into a top cut. The backend has
                   composed tournaments out of stages since the catalogue learned
                   which format can feed which, and no screen ever read it. */}
-              <StagesPanel tournamentRef={tournament.slug || tournament.tournament_id}
-                           token={token}
-                           can={{ structure: can(access, 'structure'), place: can(access, 'place'),
-                                  manage: Boolean(access?.can_manage) }}
-                           showToast={showToast} onChanged={() => load({ quiet: true })} />
+              {/* A cancelled one that was never drawn has no plan to read. */}
+              {tournament.status === 'cancelled' && !drawn
+                ? <p className={styles.panelSub}>{tt('match.nonePlayed', 'Nothing was played here.')}</p>
+                : <StagesPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                               token={token}
+                               can={{ structure: can(access, 'structure'), place: can(access, 'place'),
+                                      manage: Boolean(access?.can_manage) }}
+                               showToast={showToast} onChanged={() => load({ quiet: true })} />}
               {/* The organiser's game settings (B5): half length, team rating,
                   shown to players or kept to the staff, and a different
                   value for a stage or round. The structure's job. */}
               {can(access, 'structure') && (
                 <GameSettingsPanel tournamentRef={tournament.slug || tournament.tournament_id}
-                                   token={token} showToast={showToast} />
+                                   token={token} showToast={showToast} over={over} />
               )}
               {/* Who is where inside the drawn bracket: swap, replace, and the
                   record of every change after the start (inbox 452). Placing
                   entrants ('place'); the doors refuse anybody else too. */}
-              {can(access, 'place') && (
+              {can(access, 'place') && drawn && !battleRoyale && (
                 <BracketEditTools tournamentRef={tournament.slug || tournament.tournament_id}
-                                  token={token} showToast={showToast} />
+                                  token={token} showToast={showToast} over={over}
+                                  onChanged={() => load({ quiet: true })} />
               )}
               {/* A result recorded here can finish the tournament; the
                   header has to hear about it (it kept "live" until a reload). */}
-              <BracketVisualizer tournamentId={tournament.slug || tournament.tournament_id}
+              {justDrawn && hasBracket && !over && <p className={blueprintStyles.note} role="status" data-goto="drawn">
+                  {tt('console.drawn', 'The bracket is drawn. Results are recorded on Match Control.')}{' '}
+                  <button type="button" className={styles.outlineBtn} onClick={() => {
+                    openTab('match-control');
+                    bringIntoView('[data-goto="matches"]');
+                  }}>{tt('actions.toMatches', 'Open Match Control')}</button>
+                </p>}
+              {hasBracket && <BracketVisualizer tournamentId={tournament.slug || tournament.tournament_id}
                                  tournamentRef={tournament.slug || tournament.tournament_id} token={token}
-                                 onChanged={() => load({ quiet: true })} path={false} />
+                                 onChanged={() => load({ quiet: true })} path={false} />}
             </>}
             {shown === 'run-of-show' && (
               <RunOfShowPanel kind="tournament"
                               ownerRef={tournament.slug || tournament.tournament_id}
                               token={token} showToast={showToast} />
             )}
-            {shown === 'production' && <>
-              {/* The studio. V-ENT's own graphics, bound to this tournament,
-                  each with a URL for a browser source. Replaces a panel that
-                  told organisers broadcast tooling was "still being built"
-                  while showing them four dead cards. */}
-              <StudioPanel tournamentRef={tournament.slug || tournament.tournament_id} />
-              {/* Uploading an overlay, the URL for OBS, and the prompt that
-                  converts a design into one. On this tab because this is
-                  where somebody is already setting up their stream. */}
-              <OverlaysPanel kind="tournament" ownerRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} />
-            </>}
+            {shown === 'production' && (
+              /* The studio and the organiser's own overlay files, in one grid. */
+              <StudioPanel tournamentRef={tournament.slug || tournament.tournament_id}
+                           showToast={showToast} tabsRef={tabsRef} />
+            )}
             {shown === 'website' && <TournamentEmbedPanel tournament={tournament} token={token}
                                                           showToast={showToast} canManage={!!access?.can_manage} />}
             {shown === 'reminders' && <>
@@ -714,6 +860,13 @@ const ManageContent = ({ slug }) => {
       </main>
 
       <BottomMenu />
+      <LeaveAsk />
+
+      {openMatch && decided && <MatchRoom matchId={openMatch} tournamentRef={reference} token={token}
+                                          canRecord={holds('report')} onClose={closeMatch}
+                                          // Quiet, so the console refreshes underneath
+                                          // the room instead of blanking it away.
+                                          onChanged={() => { load({ quiet: true }); }} />}
 
       {toast && <div className={styles.toast}>{toast}</div>}
     </div>;
@@ -744,6 +897,9 @@ const StatsPanel = ({ tournamentId, matches, token, showToast }) => {
   const [entry, setEntry] = useState({});
   const [overrideTo, setOverrideTo] = useState('');
   const [overrideWhy, setOverrideWhy] = useState('');
+
+  useUnsaved(Boolean(player.trim() || overrideTo.trim() || Object.values(entry).some(v => v !== '')),
+    { discard: () => { setPlayer(''); setEntry({}); setOverrideTo(''); setOverrideWhy(''); } });
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!token || !tournamentId) return;
@@ -1003,10 +1159,17 @@ const RemindersPanel = ({ tournamentId, token, showToast }) => {
   // The diary: reminders set now for the platform to send later.
   const [scheduled, setScheduled] = useState([]);
   const [anchors, setAnchors] = useState([]);
+  // Words typed and not sent or scheduled yet.
+  const planned = useRef(null);
   const [plan, setPlan] = useState({
     kind: 'check_in', anchor: 'check_in_opens', offset_minutes: 60,
     subject: '', body: '',
   });
+
+  if (!planned.current) planned.current = plan;
+  useUnsaved(Boolean(draft.subject.trim() || draft.body.trim()
+    || plan.subject !== planned.current.subject || plan.body !== planned.current.body),
+    { discard: () => { setDraft({ subject: '', body: '' }); setPlan(planned.current); } });
 
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!token || !tournamentId) return;
@@ -1250,164 +1413,9 @@ const RemindersPanel = ({ tournamentId, token, showToast }) => {
     </div>;
 };
 
-/* ──────────────── MATCH CONTROL ──────────────── */
-/*
- * Every match of the stage being played, and the match room for the one
- * picked. The scoreboard that used to sit here refused a level score ("a
- * winner is required"), so a group-stage draw could not be entered from the
- * console, and had nowhere for penalties. The match room decides by the same
- * rule the server does (results.py): a draw where the match allows one, a
- * shoot-out when a knockout is level.
- */
-const MatchControlPanel = ({
-  tournamentRef,
-  matches,
-  token,
-  showToast,
-  onSaved,
-  isLeague = false,
-  hideWhenEmpty = false,
-  format = ''
-}) => {
-  const tt = useT();
-  const [selected, setSelected] = useState(null);
-  const [openRoom, setOpenRoom] = useState(null);
-  // The order the day is played in: time, then wave, then station. Matches with
-  // no time yet go last, in bracket order. The helper sets all three in the
-  // match room, so this list is the running order the venue screens follow.
-  // Three ways to see the same matches: the list in bracket order, the list in
-  // play order, and the whole competition drawn as a diagram (inbox 682). The
-  // choice is kept for the tab, so a reload comes back to it.
-  const [view, setViewState] = useState('bracket');
-  const byTime = view === 'play';
-  const viewKey = `vent.matchControl.view.${tournamentRef}`;
-  useEffect(() => {
-    try {
-      const kept = window.sessionStorage.getItem(viewKey);
-      if (['bracket', 'play', 'diagram'].includes(kept)) setViewState(kept);
-    } catch { /* not kept */ }
-  }, [viewKey]);
-  const setView = next => {
-    setViewState(next);
-    try { window.sessionStorage.setItem(viewKey, next); } catch { /* not kept */ }
-  };
-  // Pressing a match, from the list or the diagram, does the same thing.
-  const pressMatch = (id, ready) => {
-    setSelected(id);
-    if (!isLeague && ready) setOpenRoom(id);
-  };
-  // Changes whenever a result, a side or a status does, so the diagram reads
-  // its own data again at once after a save.
-  const revision = useMemo(() => matches.map(m => `${m.id}:${m.status}:${m.score_p1}-${m.score_p2}:${m.p1?.registration_id ?? ''}:${m.p2?.registration_id ?? ''}`).join('|'), [matches]);
-  const shownMatches = byTime
-    ? [...matches].sort((x, y) => {
-        const tx_ = x.scheduled_at ? Date.parse(x.scheduled_at) : Infinity;
-        const ty_ = y.scheduled_at ? Date.parse(y.scheduled_at) : Infinity;
-        if (tx_ !== ty_) return tx_ < ty_ ? -1 : 1;
-        return String(x.wave).localeCompare(String(y.wave), undefined, { numeric: true })
-          || String(x.station).localeCompare(String(y.station), undefined, { numeric: true });
-      })
-    : matches;
-  const live = matches.find(m => m.id === selected) || matches[0] || null;
-  // A battle royale has no head-to-head matches until (unless) a knockout
-  // follows it; the console above runs it, and "no bracket yet" beside a
-  // finished battle royale was simply wrong (walk, 28 September 2026).
-  if (!matches.length && hideWhenEmpty) return null;
-  const sortToggle = (
-    <div className={styles.matchListSort}>
-      <button type="button" aria-pressed={view === 'bracket'} onClick={() => setView('bracket')}
-              className={`${styles.tabBtn} ${view === 'bracket' ? styles.tabBtnActive : ''}`}>{tt('match.sortBracket', 'Bracket order')}</button>
-      <button type="button" aria-pressed={view === 'play'} onClick={() => setView('play')}
-              className={`${styles.tabBtn} ${view === 'play' ? styles.tabBtnActive : ''}`}>{tt('match.sortPlay', 'Play order')}</button>
-      <button type="button" aria-pressed={view === 'diagram'} onClick={() => setView('diagram')}
-              className={`${styles.tabBtn} ${view === 'diagram' ? styles.tabBtnActive : ''}`}>{tt('match.viewDiagram', 'Diagram')}</button>
-    </div>
-  );
-  const matchRoom = openRoom && <MatchRoom matchId={openRoom} tournamentRef={tournamentRef} token={token}
-                              canRecord onClose={() => setOpenRoom(null)}
-                              // Quiet, so the console refreshes underneath the
-                              // room instead of blanking to its loading state,
-                              // which unmounted the room before the person who
-                              // recorded the result could read that it went in.
-                              onChanged={() => { onSaved?.({ quiet: true }); }} />;
-  const noMatches = !matches.length;
-  // The diagram: never remounted by a refresh, so where the person moved it
-  // stays put while the scores change underneath.
-  if (view === 'diagram') {
-    // The whole content width: inside the list's two-column grid the canvas
-    // was the list column's width and "fit" landed at 18% (walk, 11 Dec).
-    return <div className={isLeague && live ? styles.matchCtrlGrid : undefined}>
-        <div>
-          <h2 className={styles.panelTitle}>{tt('match.diagramTitle', 'Competition diagram')}</h2>
-          {sortToggle}
-          <MatchDiagram tournamentRef={tournamentRef} token={token} revision={revision}
-                        onPressMatch={m => pressMatch(m.match_id, Boolean(m.participant_1 && m.participant_2))} />
-        </div>
-        {isLeague && live && <div>
-          <TieScoring tie={{ tie_id: live.id }} token={token} showToast={showToast} onRecorded={onSaved} />
-        </div>}
-        {matchRoom}
-      </div>;
-  }
-  // No matches yet: the diagram can still say which stage draws when, so the
-  // toggle stays; only the list view has nothing to show.
-  if (noMatches) {
-    return <div>
-        <h2 className={styles.panelTitle}>{tt("ui.match.control.9540", "Match Control")}</h2>
-        {sortToggle}
-        <p className={styles.panelSub}>
-          {tt("ui.no.bracket.has.been.fd5b", "No bracket has been generated for this tournament yet. Once the bracket exists,\n          every match appears here for live scoring.")}
-        </p>
-      </div>;
-  }
-  return <div className={styles.matchCtrlGrid}>
-      <div className={styles.matchList}>
-        <h2 className={styles.panelTitle}>{tt("ui.all.matches.dfb5", "All Matches")}</h2>
-        {sortToggle}
-        {shownMatches.map(m => <button key={m.id} className={`${styles.matchListItem} ${live?.id === m.id ? styles.matchListActive : ''}`}
-                                  onClick={() => pressMatch(m.id, Boolean(m.p1 && m.p2))}>
-            <div className={styles.matchListTop}>
-              <span className={styles.matchRound}>
-                {m.group ? `${tt('bracket.groupN', 'Group {g}').replace('{g}', String.fromCharCode(64 + m.group))} · ` : ''}
-                {matchName(tt, m, format)
-                  || `${m.side === 'losers' ? 'L' : m.side === 'grand_final' ? 'GF' : 'R'}${m.round} · M${m.match_number}`}
-              </span>
-              <span className={`${styles.matchStatusBadge} ${styles[`matchStatus_${m.status}`]}`}>{matchStatusWord(tt, m.status)}</span>
-            </div>
-            <p className={styles.matchListLabel}>{sideLabel(tt, m, 1, format, m.p1)} {tt('match.vs', 'v')} {sideLabel(tt, m, 2, format, m.p2)}</p>
-            {m.scheduled_at && <p className={styles.matchListTime}>{formatDate(m.scheduled_at)} · {formatTime(m.scheduled_at)}{[m.wave, m.station].filter(Boolean).length ? ` · ${[m.wave, m.station].filter(Boolean).join(' · ')}` : ''}</p>}
-            {!m.scheduled_at && (m.wave || m.station) && <p className={styles.matchListTime}>{[m.wave, m.station].filter(Boolean).join(' · ')}</p>}
-            {m.status !== 'scheduled' && <p className={styles.matchListScore}>
-              {m.score_p1} - {m.score_p2}
-              {m.pens_p1 != null && m.pens_p2 != null ? ` (${m.pens_p1}-${m.pens_p2} p)` : ''}
-            </p>}
-          </button>)}
-      </div>
-
-      {/* A league tie is one game per seat, decided on total goals across
-          them. Scoring it as a single number would throw away the seats and
-          give the wrong winner, so it gets its own screen. */}
-      {isLeague ? (
-        <div>
-          {live && <TieScoring tie={{ tie_id: live.id }} token={token}
-                      showToast={showToast} onRecorded={onSaved} />}
-        </div>
-      ) : (
-        <div>
-          <h2 className={styles.panelTitle}>{tt("ui.live.scoring.e82b", "Live Scoring")}</h2>
-          <p className={styles.panelSub}>
-            {tt('match.controlHint', 'Press a match to open it: record the result, post the room, see who has checked in. A level knockout asks for the penalties.')}
-          </p>
-        </div>
-      )}
-
-      {matchRoom}
-    </div>;
-};
-
 /* ──────────────── PARTICIPANTS ──────────────── */
 const ParticipantsPanel = ({
-  participants
+  participants, onDecide
 }) => {
   const tx = useTx();
   const tt = useT();
@@ -1419,6 +1427,12 @@ const ParticipantsPanel = ({
   }
   return <div>
       <h2 className={styles.panelTitle}>{tt("ui.participants.1fd9", "Participants (")}{participants.length})</h2>
+      {/* The list says who is waiting, so it opens the place that lets them in. */}
+      {onDecide && participants.some((p) => p.status === 'pending') && (
+        <button type="button" className={`${styles.btn} ${styles.decideBtn} grnBTN`} onClick={onDecide}>
+          {tt('participants.decide', 'Accept or decline who is waiting')}
+        </button>
+      )}
       <div className={styles.partTable}>
         <div className={styles.partTableHeader}>
           <span>{tt("ui.seed.32fe", "Seed")}</span>

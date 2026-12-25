@@ -21,13 +21,14 @@
 //                 the overlay looks broken when it is fine.
 //   It replays.   A browser source loads once and the entry animation plays
 //                 once, so the only way to see the load-in again is to load
-//                 again. `replay` remounts the frame.
+//                 again. The next play loads behind the one on show and takes
+//                 its place when it has loaded, so the box never goes black.
 //   It stops.     Each frame is a real page polling a real feed. Eight on
 //                 screen is fine; eight more scrolled past is an organiser's
 //                 battery and a burst of requests from one address, which is
 //                 what got the console rate limited on 3 September.
 
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import useOnScreen from '@/lib/useOnScreen';
 import { useSlot } from '@/lib/previewSlots';
@@ -36,22 +37,60 @@ import styles from './overlay-preview.module.css';
 // `slotGroup` caps how many previews of that group play at once (`maxLive`).
 // A card that has no slot rests and plays when pressed. Without a group there
 // is no cap, which is how the studio's own few graphics behave.
-export default function OverlayPreview({ url, title, replay = 0, extraQuery = '', slotGroup = '', maxLive = 4, slotId = '' }) {
+export default function OverlayPreview({ url, title, replay = 0, extraQuery = '', slotGroup = '', maxLive = 4, slotId = '', fill = false }) {
   const tt = useT();
   const box = useRef(null);
-  const onScreen = useOnScreen(box, { rootMargin: slotGroup ? '60px' : '200px' });
+  // With places to share, a card out of view gives its place back at once, and
+  // a sliver does not hold one.
+  const onScreen = useOnScreen(box, slotGroup
+    ? { rootMargin: '0px', keepAlive: 0, ratio: 0.25 }
+    : { rootMargin: '200px' });
   const slot = useSlot(slotGroup, slotId || url || title, onScreen && !!url, maxLive);
   const playing = slotGroup ? slot.live : onScreen;
 
+  // `fill` takes the width it is given, at 16 by 9, and says it is loading
+  // until the page has answered once (a replay does not say it again).
+  const [width, setWidth] = useState(0);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    const node = box.current;
+    if (!fill || !node) return undefined;
+    const watch = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    watch.observe(node);
+    return () => watch.disconnect();
+  }, [fill]);
+  useEffect(() => { if (!playing) setLoaded(false); }, [playing, url]);
+
+  // `plays` holds the play on show and, while it loads, the one after it. One
+  // load at a time: on a slow line a new play never cuts off the one arriving.
+  const [plays, setPlays] = useState([replay]);
+  useEffect(() => { if (!playing) setPlays((p) => p.slice(0, 1)); }, [playing, url]);
+  useEffect(() => {
+    if (playing && loaded && plays.length === 1 && plays[0] !== replay) setPlays([plays[0], replay]);
+  }, [playing, loaded, plays, replay]);
+  const arrived = (n) => {
+    setLoaded(true);
+    setPlays((p) => (p[1] === n ? [n] : p));
+  };
+
   const joiner = url && url.includes('?') ? '&' : '?';
-  const src = url ? `${url}${joiner}${extraQuery ? `${extraQuery}&` : ''}vent_replay=${replay}` : '';
+  const srcOf = (n) => `${url}${joiner}${extraQuery ? `${extraQuery}&` : ''}vent_replay=${n}`;
 
   return (
-    <div className={styles.preview} ref={box}>
+    <div className={fill ? styles.fill : styles.preview} ref={box}>
       {playing && url
         ? (
-          <iframe key={`${url}-${replay}`} className={styles.frame}
-                  title={title} src={src} loading="lazy" scrolling="no" />
+          <>
+            {plays.map((n, i) => (
+              <iframe key={`${url}-${n}`} className={i ? `${styles.frame} ${styles.next}` : styles.frame}
+                      title={title} src={srcOf(n)} scrolling="no" aria-hidden={i > 0} tabIndex={-1}
+                      style={fill ? { transform: `scale(${width / 1920})` } : undefined}
+                      onLoad={() => arrived(n)} />
+            ))}
+            {fill && !loaded && (
+              <span className={styles.loading}>{tt('production.previewLoading', 'LOADING')}</span>
+            )}
+          </>
         )
         : (
           slotGroup && onScreen && url

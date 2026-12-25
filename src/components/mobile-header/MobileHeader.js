@@ -18,7 +18,8 @@ import { useRouter } from 'next/navigation';
 import { useRoutePath } from '@/lib/routePath';
 import MobileSidebar from '../mobile-sidebar/MobileSidebar';
 import { useT, useTx } from '@/i18n/LanguageProvider';
-import { signOut, useSession } from "next-auth/react"; // Import signOut function from next-auth
+import { useSession } from "next-auth/react";
+import { askToLeave } from '@/lib/unsaved';
 
 const MobileHeader = ({
   className = ''
@@ -121,8 +122,10 @@ const MobileHeader = ({
     const trimmed = searchQuery.trim();
     // Always navigate to /search - see Header.js for rationale. This makes the
     // Enter key behaviour predictable regardless of nested-form weirdness.
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
-    setIsSearchBarVisible(false);
+    askToLeave(() => {
+      router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+      setIsSearchBarVisible(false);
+    });
   };
   const handleKeyDown = event => {
     if (event.key === 'Enter') {
@@ -138,18 +141,6 @@ const MobileHeader = ({
   const toggleSearchBar = () => setIsSearchBarVisible(prev => !prev);
   const toggleMobileMenu = () => setIsMobileMenuOpen(prev => !prev);
   const toggleDropdown = () => setIsDropdownOpen(prev => !prev);
-  const handleLogout = () => {
-    // Remove the user profile and session data from localStorage
-    localStorage.removeItem('userProfile');
-    localStorage.removeItem('authToken');
-
-    // Sign out the user using NextAuth's signOut function
-    // Absolute: next-auth's client baseUrl falls back to localhost:3000 in the
-    // browser, so a relative callbackUrl points at the wrong host in production.
-    signOut({
-      callbackUrl: `${window.location.origin}/login`
-    });
-  };
   return <div className={`${styles.profileHeader} ${className}`}>
       <div className={styles.headerContent}>
 

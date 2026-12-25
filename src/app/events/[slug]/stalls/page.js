@@ -15,7 +15,7 @@ const VendorShopBySlug = async props => {
   const described = await describe(props);
 
   return (
-    <Suspense fallback={<ServedSummary title={described?.title} description={described?.description} />}>
+    <Suspense fallback={<ServedSummary kind="list" title={described?.title} description={described?.description} />}>
       <VendorShopContent slug={decodeURIComponent(params.slug)} />
     </Suspense>
   );

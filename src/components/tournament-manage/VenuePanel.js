@@ -12,6 +12,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { downloadWithToken } from '@/lib/download';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import styles from './venue-panel.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -35,6 +36,7 @@ export default function VenuePanel({ tournamentRef, token, onChanged }) {
   const [file, setFile] = useState(null);
   const [check, setCheck] = useState(null);
   const [done, setDone] = useState(null);
+  useUnsaved(Boolean(file && !done), { discard: () => setFile(null) });
   const auth = useMemo(() => ({ Authorization: `Bearer ${token}` }), [token]);
 
   const copyDown = async () => {

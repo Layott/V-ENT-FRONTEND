@@ -1,0 +1,28 @@
+# Changelog
+
+Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one product.
+
+## v1.5.0 - 2026-12-25
+
+### Added
+- Overlay library at `/overlays`: 94 ready overlays, sorted by game and by moment of the show, readable without an account. "Use it" adds one to a tournament or event.
+- Overlay editor: press a piece of any overlay to change its colour, font, size, place or picture, colour single words, and add pictures, words and shapes that can follow live data.
+- Production kit: upload fonts, colours and logos once and use them on one overlay, on ticked ones or on all of them.
+- Several overlay files can be uploaded at once. A file can be replaced with its link kept, and the previous file put back.
+- Stage planner: set up a tournament of several stages and see how many go through before anything is saved.
+- Helpers see the tournaments they were given a role on, drafts included, in "My tournaments".
+
+### Changed
+- The picker that connects an overlay to live data finds the places by itself and lets you press any place in the design to connect it.
+- The Production tab is one list with its links, what is on air and what a broadcast adds.
+- The tournament form asks only what the chosen format needs.
+- Brackets, tables and match rooms were gone through for every format, and options that do nothing for a format are no longer shown.
+- The prompt for turning a design into an overlay asks for what the picker needs.
+
+### Fixed
+- Panels that follow the page while scrolling now do.
+- Leaving an editor with unsaved work asks first, from the header search and logout too.
+- The overlay editor never offers a guess for a place the design already fills itself.
+- Tournament pictures show on the search, home and listing pages.
+- On older phone browsers the scores in a bracket line up, and the steps of the create form are a full touch size.
+- The participants list opens the place where waiting entries are accepted or declined.

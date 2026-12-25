@@ -22,6 +22,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import styles from './running-order.module.css';
 import DateField from '@/components/date-field/DateField';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import { ENDED } from '@/lib/consoleState';
 import { slotLabel, slotOf } from '@/lib/slotLabel';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -161,6 +162,9 @@ export default function RunningOrder({ tournamentId, token }) {
     save(nextDays, unscheduled);
   };
 
+  // A match already played needs no slot; it stays in what is saved.
+  const waiting = unscheduled.filter(f => !ENDED.has(f.status));
+
   const total = useMemo(
     () => days.reduce((n, d) => n + d.fixtures.length, 0) + unscheduled.length,
     [days, unscheduled]);
@@ -245,17 +249,17 @@ export default function RunningOrder({ tournamentId, token }) {
         </div>
       ))}
 
-      {unscheduled.length > 0 && (
+      {waiting.length > 0 && (
         <div className={styles.day}>
           <p className={styles.dayName}>
             {tt('order.unscheduled', 'Still needs a slot')}
-            <span className={styles.count}>{unscheduled.length}</span>
+            <span className={styles.count}>{waiting.length}</span>
           </p>
           {days.length === 0 && <p className={styles.emptyDay}>
             {tt('order.addDayFirst', 'Add a day above, then put fixtures on it.')}
           </p>}
           <ol className={styles.list}>
-            {unscheduled.map(f => row(f, null, 0, 0))}
+            {waiting.map(f => row(f, null, 0, 0))}
           </ol>
         </div>
       )}

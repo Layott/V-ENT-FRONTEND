@@ -20,6 +20,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { useSession } from "next-auth/react";
 import { logOut } from '@/lib/logout';
+import { askToLeave } from '@/lib/unsaved';
 import FounderBadge from '@/components/founder-badge/FounderBadge';
 import { useViewer } from '@/lib/gating';
 
@@ -172,7 +173,7 @@ const Header = ({
     // recent/empty state. This guarantees the Enter key binding is reliable
     // even on pages that nest the Header inside another <form> or rich-text
     // editor that may try to swallow the event.
-    router.push(`/search?q=${encodeURIComponent(trimmed)}`);
+    askToLeave(() => router.push(`/search?q=${encodeURIComponent(trimmed)}`));
   };
   const handleKeyDown = event => {
     if (event.key === 'Enter') {

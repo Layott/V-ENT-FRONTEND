@@ -30,6 +30,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { formatKey, formatSummary } from '@/lib/formatLabel';
 import { useFormatShape, structureLines } from '@/lib/formatCatalogue';
 import WatchFormat from '@/components/format-explainer/WatchFormat';
+import { accessKind, placesOf, runsAlone, takesTeams } from '@/lib/tournamentChoices';
 
 // One English string per format, which is both the dictionary fallback and
 // what the screen shows if the catalogue cannot be reached. The keys are the
@@ -42,7 +43,7 @@ const WORDS = {
     blurbKey: 'ui.participants.eliminated.after.one.d1bb',
     blurb: 'Participants are eliminated after one loss, and only the winners advance until a champion is crowned.',
     noteKey: 'format.noteSingle',
-    note: 'A field that is not a power of two needs byes in the first round, which the strongest seeds should receive.',
+    note: 'With 8, 16 or 32 players everybody plays in round one. With any other number the top seeds start in round two.',
   },
   double_elimination: {
     nameKey: 'ui.double.elimination.261d',
@@ -75,7 +76,7 @@ const WORDS = {
     blurbKey: 'ui.participants.compete.set.number.7eef',
     blurb: 'Participants compete in a set number of rounds, paired against opponents with similar records.',
     noteKey: 'format.noteSwiss',
-    note: 'Rounds are usually enough to separate the field: 5 rounds for 16, 6 for 32. Teams reaching three wins advance and three losses are out, which is the shape a Counter-Strike major runs.',
+    note: 'Everybody plays the same number of rounds and nobody is knocked out: 4 rounds settle 16 players, 5 settle 32. To send the best through to a knockout, press Run this in stages after you publish.',
   },
   battle_royale: {
     nameKey: 'ui.battle.royale.853c',
@@ -145,13 +146,14 @@ const OFFLINE_ORDER = [
 
 /** However many entrants this tournament is being built for, or 0. */
 export const plannedCount = (formData = {}) => {
-  const raw = formData.number_of_teams ?? formData.max_number_of_participants;
-  const n = parseInt(raw, 10);
+  const n = parseInt(placesOf(formData), 10);
   return Number.isFinite(n) ? n : 0;
 };
 
 /** How many players each side fields inside one fixture. */
 export const plannedSeats = (formData = {}) => {
+  // Seats only exist where a side is a team.
+  if (formData.tournament_access && !takesTeams(accessKind(formData.tournament_access))) return 1;
   const n = parseInt(formData.players_per_team ?? formData.team_size, 10);
   return Number.isFinite(n) && n > 1 ? n : 1;
 };
@@ -173,9 +175,15 @@ const TournamentFormat = ({ formData = {}, updateFormData }) => {
   // The catalogue when it answers, the offline list when it does not. Either
   // way each row is a catalogue key with the words attached.
   const rows = (entries && entries.length
-    ? entries.map(f => ({ key: f.key, label: f.label, summary: f.summary }))
+    ? entries.map(f => ({ key: f.key, label: f.label, summary: f.summary, alone: runsAlone(f) }))
     : OFFLINE_ORDER.map(key => ({ key, label: '', summary: '' }))
   ).filter(row => WORDS[row.key] || row.label);
+
+  // A format that cannot be a whole tournament by itself is not offered here;
+  // the line under the cards says where it is set up.
+  const cards = rows.filter(row => row.alone !== false);
+  const later = rows.filter(row => row.alone === false)
+    .map(row => (WORDS[row.key] ? tt(WORDS[row.key].nameKey, row.label || WORDS[row.key].name) : row.label));
 
   const lines = structureLines(tt, entry);
   const words = chosenKey ? WORDS[chosenKey] : null;
@@ -190,26 +198,31 @@ const TournamentFormat = ({ formData = {}, updateFormData }) => {
         </h3>
 
         <div className={createTournamentStyles.twoBoxesInRowContainer}>
-          {rows.map(row => {
+          {cards.map(row => {
             const w = WORDS[row.key];
             const isChosen = chosenKey === row.key;
             return <div
               key={row.key}
-              className={`${createTournamentStyles.halfBoxContainer} ${isChosen ? createTournamentStyles.activeBox : ''}`}
-              onClick={() => handleOptionClick(row.key)}>
-                <div className={`${createTournamentStyles.option} ${isChosen ? createTournamentStyles.selected : ''}`} />
-                <div className={createTournamentStyles.boxTextContainer}>
-                  <h4>{w ? tt(w.nameKey, row.label || w.name) : row.label}</h4>
-                  <p>{w ? tt(w.blurbKey, row.summary || w.blurb) : formatSummary(tt, row.key, row.summary)}</p>
-                  {/* The format played out in a short moving bracket (inbox
-                      476). Watching is not choosing: the button stops its
-                      press reaching the card. A format with no explainer
-                      draws nothing here. */}
-                  <WatchFormat formats={row.key} className={styles.watch} />
-                </div>
+              className={`${createTournamentStyles.halfBoxContainer} ${styles.card} ${isChosen ? createTournamentStyles.activeBox : ''}`}>
+                <button type="button" aria-pressed={isChosen} className={styles.choose} onClick={() => handleOptionClick(row.key)}>
+                  <span className={`${createTournamentStyles.option} ${isChosen ? createTournamentStyles.selected : ''}`} />
+                  <span className={createTournamentStyles.boxTextContainer}>
+                    <span className={createTournamentStyles.cardTitle}>{w ? tt(w.nameKey, row.label || w.name) : row.label}</span>
+                    <span className={createTournamentStyles.cardText}>{w ? tt(w.blurbKey, row.summary || w.blurb) : formatSummary(tt, row.key, row.summary)}</span>
+                  </span>
+                </button>
+                {/* The format played out in a short moving bracket (inbox
+                    476). Watching is not choosing, so it is its own button. A
+                    format with no explainer draws nothing here. */}
+                <WatchFormat formats={row.key} className={styles.watch} />
               </div>;
           })}
         </div>
+
+        {later.length > 0 && <p className={styles.noteBody}>
+          {tt('tChoice.setUpLater', '{names} are set up after you publish: open Brackets and press Run this in stages.')
+            .replace('{names}', later.join(', '))}
+        </p>}
 
         {/* What picking it actually commits the organiser to. Shown only once
             something is chosen, because eight notes at once is a wall nobody

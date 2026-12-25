@@ -168,7 +168,8 @@
      actually shrink to it. */
   flex: 1 1 0;
   min-width: 0;
-  padding: 0.25rem 0.15rem;
+  /* Nothing at the sides: at 412px a column is 66px and "Tournaments" needs 64. */
+  padding: 0.25rem 0;
   border-radius: 8px;
   transition: background-color 120ms ease-in-out;
 }
@@ -241,6 +242,7 @@
    (audit 557). Same element, more specific selector. */
 .sidebarItem a.iconTextLink {
   font-size: 0.6875rem;
+  letter-spacing: -0.02em;
 }
 
 .activeLink a {

@@ -37,6 +37,8 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
   const signedIn = status === 'authenticated';
   const [board, setBoard] = useState(null);
   const [problem, setProblem] = useState('');
+  // A press that failed is said beside the board, never in place of it (K37).
+  const [refused, setRefused] = useState(null);
   const [loading, setLoading] = useState(true);
   const [openMatch, setOpenMatch] = useState(null);
   // The live score (B7): the moderator's taps are the match's own score, which
@@ -59,7 +61,8 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
         return;
       }
       setBoard(body.data);
-      if (!quiet) setProblem('');
+      // A background read that works clears a first load that did not (K37).
+      setProblem('');
     } catch {
       if (!quiet) setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
     } finally {
@@ -78,6 +81,7 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
 
   const sendLive = async (m, body) => {
     setSending(true);
+    setRefused(null);
     try {
       const res = await fetch(`${API}/tournament/match/${m.match_id}/live/`, {
         method: 'POST',
@@ -86,13 +90,14 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
       });
       const data = await res.json();
       if (!res.ok || data.status !== 'success') {
-        setProblem(apiMessage(tt, data, 'station.couldNotScore', 'The score did not change.'));
+        setRefused({ match: m.match_id,
+          text: apiMessage(tt, data, 'station.couldNotScore', 'The score did not change.') });
+        await load({ quiet: true });
         return;
       }
-      setProblem('');
       await load({ quiet: true });
     } catch {
-      setProblem(tt('api.networkProblem', 'The network is not answering. Try again.'));
+      setRefused({ match: m.match_id, text: tt('api.networkProblem', 'The network is not answering. Try again.') });
     } finally {
       setSending(false);
     }
@@ -104,13 +109,31 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
     sendLive(m, { score_p1: s1, score_p2: s2 });
   };
 
+  const whole = v => /^\d+$/.test(String(v).trim());
   const savePens = (m) => {
     const p = pens[m.match_id] || {};
+    const a = p.a ?? (m.penalties_p1 ?? '');
+    const b = p.b ?? (m.penalties_p2 ?? '');
+    // Refused in words: an empty box is not 0, and 1.5 is not 15.
+    if (!whole(a) || !whole(b)) {
+      setRefused({ match: m.match_id,
+        text: tt('station.pensWhole', 'Enter both shoot-out scores as whole numbers: 0, 1, 2 and so on.') });
+      return;
+    }
     sendLive(m, {
       score_p1: m.score_p1 ?? 0, score_p2: m.score_p2 ?? 0,
-      penalties_p1: Number(p.a || 0), penalties_p2: Number(p.b || 0),
+      penalties_p1: Number(a), penalties_p2: Number(b),
     });
   };
+
+  // Penalties settle a level match that needs a winner: never a group match
+  // that may be drawn (K92), never a series still being played.
+  const mayShoot = m => !m.draw_allowed && !(Number(m.best_of) > 2 && Number(m.legs || 1) <= 1)
+    && (m.score_p1 ?? 0) === (m.score_p2 ?? 0);
+  // A result waiting to be confirmed or disputed takes no live score.
+  const held = m => (m.status === 'pending_opponent_confirm'
+    ? tt('station.waitingConfirm', 'A result was sent. Waiting for the other side to confirm it.')
+    : m.status === 'disputed' ? tt('station.disputed', 'This result is disputed. The organiser decides.') : null);
 
   const liveControls = (m) => (
     <div className={styles.live}>
@@ -130,7 +153,7 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
                 aria-label={tt('station.minusFor', 'One less for {name}').replace('{name}', side(m.participant_2, tt))}
                 onClick={() => bump(m, 2, -1)}>-1</button>
       </div>
-      {(m.score_p1 ?? 0) === (m.score_p2 ?? 0) && !pens[m.match_id]?.open && m.penalties_p1 == null && (
+      {mayShoot(m) && (m.score_p1 ?? 0) > 0 && !pens[m.match_id]?.open && m.penalties_p1 == null && (
         <div className={styles.pensRow}>
           <button type="button" className={styles.quiet} disabled={sending}
                   onClick={() => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), open: true } })}>
@@ -138,18 +161,18 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
           </button>
         </div>
       )}
-      {(m.score_p1 ?? 0) === (m.score_p2 ?? 0) && (pens[m.match_id]?.open || m.penalties_p1 != null) && (
+      {mayShoot(m) && (pens[m.match_id]?.open || m.penalties_p1 != null) && (
         <div className={styles.pensRow}>
           <span className={styles.pensLabel}>{tt('station.shootout', 'Penalties')}</span>
-          <input className={styles.pensInput} inputMode="numeric" maxLength={2}
+          <input className={styles.pensInput} inputMode="numeric" maxLength={4}
                  aria-label={tt('station.pensFor', 'Penalties scored by {name}').replace('{name}', side(m.participant_1, tt))}
                  value={pens[m.match_id]?.a ?? (m.penalties_p1 ?? '')}
-                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), a: e.target.value.replace(/\D/g, '') } })} />
+                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), a: e.target.value } })} />
           <span className={styles.pensDash}>:</span>
-          <input className={styles.pensInput} inputMode="numeric" maxLength={2}
+          <input className={styles.pensInput} inputMode="numeric" maxLength={4}
                  aria-label={tt('station.pensFor', 'Penalties scored by {name}').replace('{name}', side(m.participant_2, tt))}
                  value={pens[m.match_id]?.b ?? (m.penalties_p2 ?? '')}
-                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), b: e.target.value.replace(/\D/g, '') } })} />
+                 onChange={e => setPens({ ...pens, [m.match_id]: { ...(pens[m.match_id] || {}), b: e.target.value } })} />
           <button type="button" className={styles.quiet} disabled={sending} onClick={() => savePens(m)}>
             {tt('station.savePens', 'Save penalties')}
           </button>
@@ -193,7 +216,9 @@ export default function StationBoard({ tournamentRef, stationSlug }) {
             </button>
           </span>}
       </div>
-      {kind === 'now' && signedIn && board?.may_record && liveControls(m)}
+      {held(m) && <p className={styles.held}>{held(m)}</p>}
+      {refused?.match === m.match_id && <p className={styles.problem} role="alert">{refused.text}</p>}
+      {kind === 'now' && !held(m) && signedIn && board?.may_record && liveControls(m)}
     </li>
   );
 

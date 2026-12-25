@@ -15,12 +15,13 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import GameSettingsList from '@/components/game-settings/GameSettingsList';
+import { useUnsaved } from '@/components/overlays/leaveGuard';
 import base from './staff-panel.module.css';
 import gs from '@/components/game-settings/game-settings.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-export default function GameSettingsPanel({ tournamentRef, token, showToast }) {
+export default function GameSettingsPanel({ tournamentRef, token, showToast, over = false }) {
   const tt = useT();
   const [list, setList] = useState([]);
   const [draft, setDraft] = useState(null); // the list being edited, or null
@@ -61,6 +62,12 @@ export default function GameSettingsPanel({ tournamentRef, token, showToast }) {
   // so a refresh never moves the row being typed in.
   useAutoRefresh(() => load({ quiet: true }), [tournamentRef, token],
     { interval: 30000, enabled: draft === null && scope === null });
+
+  const stored = scope && stages.find(s => String(s.id) === scope.stageId)?.game_settings;
+  const storedValues = (scope?.round ? stored?.rounds?.[String(scope.round)] : stored?.all) || {};
+  useUnsaved(Boolean(draft && JSON.stringify(draft) !== JSON.stringify(list))
+    || Boolean(scope && JSON.stringify(scope.values) !== JSON.stringify(storedValues)),
+    { discard: () => { setDraft(null); setScope(null); } });
 
   const post = async (path, body, okText) => {
     setBusy(true);
@@ -149,15 +156,15 @@ export default function GameSettingsPanel({ tournamentRef, token, showToast }) {
               </ul>
             )}
           {problem && !scope && <p className={base.error} role="alert">{problem}</p>}
-          {mayEdit && (
-            <button type="button" className={base.primary} onClick={() => setDraft(list.map(s => ({ ...s })))}>
+          {mayEdit && !over && (
+            <button type="button" className={base.ghost} onClick={() => setDraft(list.map(s => ({ ...s })))}>
               {list.length ? tt('gameSettings.edit', 'Change the game settings') : tt('gameSettings.add', 'Add a setting')}
             </button>
           )}
         </>
       )}
 
-      {mayEdit && !draft && list.length > 0 && stages.length > 0 && (
+      {mayEdit && !over && !draft && list.length > 0 && stages.length > 0 && (
         <div className={base.add}>
           <p className={base.addTitle}>{tt('gameSettings.scopeTitle', 'A different value for one stage or round')}</p>
           <div className={base.addRow}>

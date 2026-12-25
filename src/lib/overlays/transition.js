@@ -13,7 +13,8 @@
  * `rest` is the covered frame: it is the moment to cut the scene underneath,
  * the "transition point" OBS asks for, and what the still export shows.
  */
-import { W, H, step, ease, colour, shade, drawPicture, clamp } from './engine';
+import { W, H, step, ease, colour, shade, clamp } from './engine';
+import { picture } from './looks';
 
 const DIAGONAL = Math.hypot(W, H);
 
@@ -25,6 +26,12 @@ export default {
   rest: (p) => Math.round(durationOf(p) / 2),
   tailMs: 150,
   pictures: ['logo'],
+  pieces: ['logo'],
+  // What was added is on screen only while the bands cover it.
+  presence(t, p) {
+    const mid = durationOf(p) / 2;
+    return ease.out(step(t, mid * 0.72, mid * 0.28)) * (1 - ease.in(step(t, mid * 1.05, mid * 0.25)));
+  },
   fields: [
     { key: 'colour_a', type: 'colour', role: 'primary', default: '#C8102E', label: ['overlay.f.colourA', 'First colour'] },
     { key: 'colour_b', type: 'colour', role: 'secondary', default: '#141416', label: ['overlay.f.colourB', 'Second colour'] },
@@ -84,7 +91,7 @@ export default {
         ctx.globalAlpha = alpha;
         ctx.translate(W / 2, H / 2);
         ctx.scale(k, k);
-        drawPicture(ctx, img, -330, -170, 660, 340, 'center');
+        picture(ctx, r, 'logo', img, { x: -330, y: -170, w: 660, h: 340 }, alpha, (put) => put(-330, -170, 660, 340, 'center'));
         ctx.restore();
       }
     }

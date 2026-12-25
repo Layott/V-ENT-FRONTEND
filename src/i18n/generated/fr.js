@@ -1981,7 +1981,6 @@ const table = {
  "production.title": "Production",
  "production.sub": "Des graphiques pour un stream, tirés d'un tournoi ou d'un événement et collés dans OBS, vMix ou tout logiciel qui accepte une source navigateur. Tout se pilote depuis la console de ce qui les alimente.",
  "production.studioTitle": "Le studio",
- "production.studioBody": "Huit graphiques dessinés par V-ENT : barre de score, classement, bandeau, fiche joueur, tableau, bandeau défilant, intro et outro. Lancez une diffusion, copiez une URL par graphique dans votre logiciel de streaming, puis mettez chacun à l'antenne, corrigez-le ou retirez-le depuis la console. Les chiffres viennent du tableau ; vous ne retapez jamais un score.",
  "production.overlaysTitle": "Vos propres overlays",
  "production.overlaysBody": "Envoyez un fichier HTML fait par un designer, balisé avec les noms que le flux envoie, et il se remplit tout seul avec le classement, les effectifs et les scores en direct. Ou partez d'un des nôtres et changez-en le style.",
  "production.loading": "Chargement de ce que vous gérez...",

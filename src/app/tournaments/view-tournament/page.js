@@ -1,6 +1,6 @@
 'use client';
 
-import { withLocalDatesAsISO, formatNumber } from '@/lib/datetime';
+import { withLocalDatesAsISO, formatNumber, formatDateTime } from '@/lib/datetime';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { formatLabel, formatRuns, stageFormatLabel } from '@/lib/formatLabel';
 import { explainersFor, tournamentFormats } from '@/lib/explainers';
@@ -10,7 +10,7 @@ import Link from 'next/link';
 import Avatar from '@/components/avatar/Avatar';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useSession } from 'next-auth/react';
-import { LuTrophy, LuCalendar, LuUsers, LuMapPin, LuRadio, LuFileText, LuMessageCircle, LuSearch, LuTicket } from 'react-icons/lu';
+import { LuTrophy, LuCalendar, LuUsers, LuNetwork, LuRadio, LuFileText, LuMessageCircle, LuSearch, LuTicket } from 'react-icons/lu';
 import { FaTwitter, FaInstagram, FaTwitch, FaYoutube, FaFacebookF, FaTiktok } from 'react-icons/fa';
 import { SiKick } from 'react-icons/si';
 import { coinsAsNgn } from '@/lib/currency';
@@ -26,7 +26,13 @@ import { linkTo } from '@/lib/share';
 import ShareCard from '@/components/share/ShareCard';
 import StandingsPanel from '@/components/view-tournament/standings/StandingsPanel';
 import BracketVisualizer from '@/components/view-tournament/bracket-visualizer/BracketVisualizer';
-import RunningOrder from '@/components/view-tournament/running-order/RunningOrder';
+import StageTables, { TABLE_STAGES } from '@/components/view-tournament/standings/StageTables';
+import TopBox from '@/components/view-tournament/top-box/TopBox';
+import { dropMatchFromAddress } from '@/lib/matchAddress';
+import MatchRoom from '@/components/view-tournament/match-room/MatchRoom';
+import NeedsAccount from '@/components/needs-account/NeedsAccount';
+import { formatOf, placeEndedWords } from '@/lib/playerState';
+import { useViewer } from '@/lib/gating';
 import { isLeagueFormat } from '@/components/create-tournament-component/format-participants/league-setup/LeagueSetup';
 import CheckInStrip from '@/components/view-tournament/check-in/CheckInStrip';
 import NextActions from '@/components/view-tournament/next-actions/NextActions';
@@ -37,13 +43,12 @@ import { useT } from '@/i18n/LanguageProvider';
 import AdminBar, { adminSaveResult } from '@/components/admin-bar/AdminBar';
 import InvitationBanner from '@/components/view-tournament/invitation-banner/InvitationBanner';
 import { useTx } from '@/i18n/LanguageProvider';
-import { appLocale } from '@/lib/appLocale';
 import UserChip from '@/components/user-chip/UserChip';
 import Tag from '@/components/tag/Tag';
 import LegacyIdRoute from '@/components/legacy-id-route/LegacyIdRoute';
-import { slotsText } from '@/lib/slots';
+import { capacityOf, slotsText } from '@/lib/slots';
 import { plural } from '@/lib/plural';
-import { mediaUrl } from '@/lib/mediaUrl';
+import { bannerStyle, mediaUrl } from '@/lib/mediaUrl';
 import { entryStatusLabel } from '@/lib/labels';
 import { fuzzyMatches } from '@/lib/fuzzy';
 import { prizeText, prizeRowText, prizeOf, coinText, formatPrizeMoney } from '@/lib/prize';
@@ -98,13 +103,14 @@ const TABS = [{
   id: 'stream',
   label: 'Stream'
 }];
-const formatDate = d => d ? new Date(d).toLocaleDateString(appLocale(), {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit'
-}) : '-';
+const formatDate = d => d ? formatDateTime(d) : '-';
+
+const STARTED = ['live', 'in_progress', 'completed'];
+const hasPrize = t => {
+  const prize = prizeOf(t);
+  return prize.amount != null || prize.vc > 0;
+};
+const hasStream = t => STREAM_SOURCES.some(s => t?.[s.key]);
 
 // Pick the first defined/non-empty value - used to tolerate field-name drift
 // between the mock shape and the real backend contract (e.g. start_date vs.
@@ -157,6 +163,9 @@ const SOCIAL_CHANNELS = [{
   label: 'TikTok',
   Icon: FaTiktok
 }];
+
+const MATCH_ACTIONS = ['check_in_match', 'confirm_score', 'report', 'play'];
+const REMOVED_SKIP = [...MATCH_ACTIONS, 'register', 'check_in'];
 
 /* ──────────────── SHELL STATES (loading / error / 404) ──────────────── */
 
@@ -280,8 +289,35 @@ export const ViewTournamentContent = ({
       .catch(() => { if (!gone) setConsoleAccess(null); });
     return () => { gone = true; };
   }, [token, draftRef]);
-  // Sharing needs somewhere to say what happened, including the case where the
-  // clipboard is refused and the link itself has to be shown.
+  // The match room is held here, so it stays open after whatever opened it is
+  // gone (N37), and a link may name it (?match=).
+  const [openMatchId, setOpenMatchId] = useState(null);
+  const [entry, setEntry] = useState(null);
+  // Registered, and no place to play under: taken out (K47).
+  const [removed, setRemoved] = useState(false);
+  const seeEntry = useCallback((mine, out) => { setEntry(mine); setRemoved(out); }, []);
+  const linked = Number(searchParams.get('match')) || null;
+  // Once the session has answered: signed out, the link opens the public view.
+  const viewer = useViewer();
+  useEffect(() => { if (!viewer.loading && linked) setOpenMatchId(linked); }, [viewer.loading, token, linked]);
+  const refreshTournament = useCallback(async () => {
+    try {
+      setTournament(toTournament(await ventFetch(API.TOURNAMENT.VIEW(id), { token })));
+    } catch { /* what is on screen stays */ }
+  }, [id, token]);
+  useAutoRefresh(() => { if (tournament) refreshTournament(); });
+  // Closing drops ?match=, or a reload would open the room again.
+  const closeMatch = useCallback(() => {
+    setOpenMatchId(null);
+    dropMatchFromAddress();
+  }, []);
+  // Every tab has an address (N24, K144).
+  const openTab = useCallback(tab => {
+    setActiveTab(tab);
+    const url = new URL(window.location.href);
+    url.searchParams.set('tab', tab);
+    window.history.replaceState(null, '', url);
+  }, []);
 
   // Keep tab in sync with URL when search params change (the audit checks
   // that ?tab=prize actually selects the prize tab regardless of mount order).
@@ -366,7 +402,8 @@ export const ViewTournamentContent = ({
     return body.data.link.url;
   }, [id, session?.user?.sessionToken]);
 
-  const registrationClosed = ['live', 'in_progress', 'completed', 'cancelled', 'registration_closed'].includes(tournament?.status);
+  const registrationClosed = ['live', 'in_progress', 'completed', 'cancelled', 'registration_closed'].includes(tournament?.status)
+    || (!!tournament?.registration_closes_at && new Date(tournament.registration_closes_at) < new Date());
   if (!id) return <NotFoundShell />;
   if (loading) return <SkeletonShell />;
   if (error) {
@@ -379,10 +416,38 @@ export const ViewTournamentContent = ({
   // taking entries showed the raw enum: "REGISTRATION_OPEN".
   // In the reader's language: a Portuguese page read "COMPLETED" (second
   // bracket walk, 28 September 2026). One set of keys, shared with the console.
-  const statusLabel = tournamentStatusLabel(tt, tournament.status);
+  const statusLabel = tournamentStatusLabel(tt, tournament.status, tournament.registration_closes_at);
   const organizer = getOrganizer(tournament);
   const organizerDisplayName = organizer?.full_name || organizer?.username || 'Unknown organizer';
-  const bannerUrl = mediaUrl(tournament.banner_image || tournament.banner);
+  // A tab with nothing in it is not offered (K105, K104).
+  const stageFormats = (tournament.stages || []).map(s => formatOf(s.format));
+  const tableTournament = isLeagueFormat(tournament.bracket_type) || formatOf(tournament.bracket_type).startsWith('swiss')
+    || stageFormats.some(f => TABLE_STAGES.has(f));
+  const stagedTables = stageFormats.length > 1 || formatOf(tournament.bracket_type).startsWith('swiss');
+  const played = STARTED.includes(tournament.status);
+  const tabs = TABS.filter(t => (t.id !== 'table' || tableTournament)
+    && (!['players', 'stats'].includes(t.id) || played)
+    && (t.id !== 'prize' || hasPrize(tournament))
+    && (t.id !== 'stream' || hasStream(tournament)));
+  const tab = tabs.some(t => t.id === activeTab) ? activeTab : 'overview';
+  // The one thing the top of the page offers somebody who is not running it
+  // (K48, K112): a press that works, or why not.
+  const capacity = capacityOf(tournament);
+  const opensAt = tournament.registration_opens_at;
+  // A declined entry or a place given up: said, and no Register anywhere.
+  const ended = tournament.status === 'cancelled' ? null : tournament.place_ended;
+  const blocked = ended ? placeEndedWords(tt, ended).short
+    : entry?.status === 'pending' ? tt('tournament.awaitingApproval', 'Waiting for approval')
+    : tournament.status === 'cancelled' ? tt('tournament.cancelled', 'Cancelled')
+      : tournament.status === 'completed' ? tx('Tournament over')
+        : removed ? tt('topbox.removed', 'Your place was removed')
+        : tournament.is_registered || entry ? tt('ui.registered.b109', 'You are registered')
+          : registrationClosed ? tx('Registration closed')
+            : tournament.status === 'draft' ? tt('tournament.notOpen', 'Not open yet')
+              : opensAt && new Date(opensAt) > new Date()
+                ? tt('tournament.opensOn', 'Entry opens {date}').replace('{date}', () => formatDateTime(opensAt))
+                : capacity > 0 && Number(tournament.current_participants) >= capacity
+                  ? tt('tournament.full', 'Full') : null;
   return <div className={styles.pageContainer}>
       <Header />
       <MobileHeader />
@@ -438,9 +503,7 @@ export const ViewTournamentContent = ({
         }} />}
 
           {/* Hero banner */}
-          <div className={styles.heroBanner} style={bannerUrl ? {
-          backgroundImage: `url(${bannerUrl})`
-        } : undefined}>
+          <div className={styles.heroBanner} style={bannerStyle(tournament)}>
             <div className={styles.heroOverlay}>
               <BackLink href="/tournaments" className={styles.backLink}>{tt("ui.back.tournaments.407d", "Back to Tournaments")}</BackLink>
               <div className={styles.heroContent}>
@@ -480,7 +543,7 @@ export const ViewTournamentContent = ({
                   {/* The EAFC lineup, for somebody with a place here. Nothing
                       led a player to the picker until 16 October 2026; it
                       opens the console on the one tab they may use. */}
-                  {!isOrganizer && tournament?.is_registered && tournament?.lineups
+                  {!isOrganizer && !removed && tournament?.is_registered && tournament?.lineups
                     && tournament.lineups !== 'off' && <Link
                     className={styles.runOfShowLink}
                     href={`/tournaments/${tournament?.slug || id}/manage?tab=lineup`}>
@@ -492,25 +555,21 @@ export const ViewTournamentContent = ({
                       <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.manage.bf58", "Manage")}</button>
                     </Link> : isHelper ? <Link href={`/tournaments/${id}/manage`}>
                       <button className={`${styles.primaryBtn} redBTN`}>{tt("helper.openConsole", "Help run this tournament")}</button>
-                    </Link> : tournament.is_registered ?
-                // The API refuses a second registration, so say so instead
-                // of offering a button that always errors.
-                <button className={styles.primaryBtn} disabled>
-                      {tt("ui.registered.b109", "You are registered")}
-                    </button> : registrationClosed ?
-                // The API refuses registrations once the bracket is live or
-                // the tournament is over, so do not offer the button.
-                <button className={styles.primaryBtn} disabled>
-                      {tournament.status === 'completed' ? tx("Tournament over") : tx("Registration closed")}
-                    </button> : <Link href={`/tournaments/${id}/register`}>
-                      <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.register.d672", "Register")}</button>
-                    </Link>}
+                    </Link> : blocked
+                    // The API refuses, so say why instead of offering a
+                    // button that always errors.
+                    ? <button className={styles.primaryBtn} disabled>{blocked}</button>
+                    : <NeedsAccount compact action={tt('next.registerAction', 'enter this tournament')}>
+                      <Link href={`/tournaments/${id}/register`}>
+                        <button className={`${styles.primaryBtn} redBTN`}>{tt("ui.register.d672", "Register")}</button>
+                      </Link>
+                    </NeedsAccount>}
                 </div>
               </div>
             </div>
           </div>
 
-          {!isOrganizer && !tournament.is_registered && !registrationClosed && myDraft && <ResumeCard
+          {!isOrganizer && !ended && !tournament.is_registered && !registrationClosed && myDraft && <ResumeCard
             draft={myDraft} token={token} showTitle={false} onGone={() => setMyDraft(null)} />}
 
           {/* The viewer's panels under the banner, in one column with the
@@ -518,20 +577,29 @@ export const ViewTournamentContent = ({
               sidebar and ran into each other as one band (design review,
               inbox 629). Empty when none of them has anything to say. */}
           <div className={styles.viewerPanels}>
-          {/* The welcome for somebody whose place is confirmed (inbox 663). */}
-          {!isOrganizer && tournament.my_welcome && <div className={styles.welcomePanel}>
-              <p className={styles.welcomeTitle}>{tt('tournament.youreIn', "You're in")}</p>
+          {/* What is happening: cancelled, who won, or where the reader
+              stands (N40, N41, N46). */}
+          <TopBox tournament={tournament} tournamentRef={id} token={token} onEntry={seeEntry}
+                  onOpenMatch={setOpenMatchId} onOpenTab={openTab} />
+          {/* The welcome for somebody whose place is confirmed (inbox 663),
+              until the play starts and the box above takes over (N39). */}
+          {!isOrganizer && !removed && tournament.my_welcome && !STARTED.includes(tournament.status)
+            && tournament.status !== 'cancelled' && <div className={styles.welcomePanel}>
+              <p className={styles.welcomeTitle}>{tt('tournament.fromOrganiser', 'From the organiser')}</p>
               <p className={styles.welcomeBody}>{tournament.my_welcome}</p>
             </div>}
           {/* What to do next for this viewer, with its deadline (P4a). One
               list for the check-in, the match and the register button, so
               they cannot disagree. Renders nothing when there is nothing due. */}
           <NextActions tournamentRef={tournament.tournament_id || tournament.id || id}
-                       slug={tournament.slug} token={token} onOpenTab={setActiveTab} />
+                       slug={tournament.slug} token={token} onOpenTab={openTab}
+                       onOpenMatch={setOpenMatchId}
+                       skip={removed || ended ? REMOVED_SKIP : entry ? MATCH_ACTIONS : undefined} />
 
           {/* Check-in. Renders only when this tournament uses one and the
               viewer is either an entrant or the organiser. */}
-          <CheckInStrip tournamentId={tournament.tournament_id || tournament.id || id} session={session} isOrganizer={isOrganizer} />
+          {(isOrganizer || (!removed && !ended)) && <CheckInStrip tournamentId={tournament.tournament_id || tournament.id || id} session={session} isOrganizer={isOrganizer}
+                        status={tournament.status} />}
 
           {/* Parent event. Only rendered when this tournament runs inside one. */}
           {tournament.event && <div className={styles.eventStrip}>
@@ -555,13 +623,13 @@ export const ViewTournamentContent = ({
 
           {/* Meta strip */}
           <div className={styles.metaStrip}>
-            <div className={styles.metaItem}>
+            {hasPrize(tournament) && <div className={styles.metaItem}>
               <LuTrophy className={styles.metaIcon} />
               <div>
                 <p className={styles.metaLabel}>{tt("ui.prize.pool.548a", "Prize Pool")}</p>
                 <p className={styles.metaValueBig}>{prizeText(tournament)}</p>
               </div>
-            </div>
+            </div>}
             <div className={styles.metaItem}>
               <LuCalendar className={styles.metaIcon} />
               <div>
@@ -577,7 +645,7 @@ export const ViewTournamentContent = ({
               </div>
             </div>
             <div className={`${styles.metaItem} ${styles.metaFormat}`}>
-              <LuMapPin className={styles.metaIcon} />
+              <LuNetwork className={styles.metaIcon} />
               <div>
                 <p className={styles.metaLabel}>{tt("ui.format.041a", "Format")}</p>
                 {/* A tournament in stages is its plan, not its bracket_type:
@@ -607,13 +675,13 @@ export const ViewTournamentContent = ({
           {/* An invitation addressed to this viewer, with the two buttons that
               answer it. Above the tabs because it is about whether they are in
               this tournament at all, not about one part of it. */}
-          <InvitationBanner tournamentRef={id} token={session?.user?.sessionToken} />
+          <InvitationBanner tournamentRef={id} token={session?.user?.sessionToken} closed={registrationClosed} />
 
           {/* Sticky tab nav */}
           <div className={styles.stickyTabs}>
             <div className={styles.tabBar} data-edge-fade="" suppressHydrationWarning>
-              {TABS.filter(t => !t.leagueOnly || isLeagueFormat(tournament?.bracket_type))
-                .map(t => <button key={t.id} className={`${styles.tabBtn} ${activeTab === t.id ? styles.tabBtnActive : ''}`} onClick={() => setActiveTab(t.id)}>
+              {tabs.map(t => <button key={t.id} className={`${styles.tabBtn} ${tab === t.id ? styles.tabBtnActive : ''}`}
+                  aria-pressed={tab === t.id} onClick={() => openTab(t.id)}>
                   {tx(t.label)}
                 </button>)}
             </div>
@@ -621,25 +689,33 @@ export const ViewTournamentContent = ({
 
           {/* Panel content */}
           <div className={styles.panel}>
-            {activeTab === 'overview' && <OverviewPanel tournament={tournament} token={token}
-              isOrganizer={isOrganizer} isHelper={isHelper} tournamentRef={id} />}
-            {activeTab === 'rules' && <RulesPanel tournament={tournament} />}
-            {activeTab === 'bracket' && <BracketPanel tournamentId={id}
+            {tab === 'overview' && <OverviewPanel tournament={tournament} token={token}
+              isOrganizer={isOrganizer} isHelper={isHelper} tournamentRef={id}
+              entrant={!removed && !!(tournament.is_registered || entry)} closed={registrationClosed || !!ended} />}
+            {tab === 'rules' && <RulesPanel tournament={tournament} />}
+            {tab === 'bracket' && <BracketPanel tournamentId={id}
               /* The fixtures endpoint takes the numeric id, not the slug, and
                  the panel is addressed by slug like the rest of the page. */
               numericId={tournament?.tournament_id || tournament?.id}
-              isOrganizer={isOrganizer} token={token} tournament={tournament} />}
-            {activeTab === 'table' && <StandingsPanel
+              token={token} tournament={tournament} tables={!tableTournament}
+              onChanged={refreshTournament} />}
+            {tab === 'table' && (stagedTables
+              ? <StageTables tournamentRef={tournament.slug || id}
+                             fallback={<StandingsPanel tournamentId={tournament.tournament_id || tournament.id} />} />
+              : <StandingsPanel tournamentId={tournament.tournament_id || tournament.id} />)}
+            {tab === 'players' && <MvpPanel
               tournamentId={tournament?.tournament_id || tournament?.id} />}
-            {activeTab === 'players' && <MvpPanel
-              tournamentId={tournament?.tournament_id || tournament?.id} />}
-            {activeTab === 'stats' && <StatsPanel tournamentId={id} />}
-            {activeTab === 'participants' && <ParticipantsPanel tournamentId={id} token={token} />}
-            {activeTab === 'prize' && <PrizePanel tournament={tournament} />}
-            {activeTab === 'stream' && <StreamPanel tournament={tournament} session={session} />}
+            {tab === 'stats' && <StatsPanel tournamentId={id} />}
+            {tab === 'participants' && <ParticipantsPanel tournamentId={id} token={token}
+              br={formatOf(tournament.bracket_type) === 'battle_royale'} />}
+            {tab === 'prize' && <PrizePanel tournament={tournament} />}
+            {tab === 'stream' && <StreamPanel tournament={tournament} session={session} />}
           </div>
         </div>
       </main>
+
+      {openMatchId && !viewer.loading && <MatchRoom matchId={openMatchId} tournamentRef={tournament.slug || id}
+        token={token} onClose={closeMatch} onChanged={refreshTournament} />}
 
       <BottomMenu />
     </div>;
@@ -654,7 +730,9 @@ const OverviewPanel = ({
   // "Manage" on the hero was the only one anywhere.
   isOrganizer,
   isHelper,
-  tournamentRef
+  tournamentRef,
+  entrant,
+  closed
 }) => {
   const tt = useT();
   const organizer = getOrganizer(tournament);
@@ -662,9 +740,9 @@ const OverviewPanel = ({
   const sponsors = Array.isArray(tournament?.sponsors) ? tournament.sponsors : [];
   const startDate = pick(tournament?.start_date, tournament?.start_date_and_time);
   const endDate = pick(tournament?.end_date, tournament?.end_date_and_time);
-  const regDeadline = tournament?.registration_deadline;
-  const createdAt = tournament?.created_at;
-  const hasSchedule = !!(startDate || endDate || regDeadline || createdAt);
+  const regDeadline = tournament?.registration_closes_at;
+  const regOpens = tournament?.registration_opens_at;
+  const hasSchedule = !!(startDate || endDate || regDeadline || regOpens);
   const entryFee = entryFeeVc(tournament);
   // The API sends the organizer's blurb as `tournament_description`. Reading
   // only `description` meant the About section never appeared on any tournament.
@@ -684,7 +762,7 @@ const OverviewPanel = ({
             The numeric id, not the route's slug: the requirements endpoint is
             addressed by id, and a slug reaches it as a 404 that shows up as an
             empty list rather than an error. */}
-        {tournament?.id && token && (
+        {tournament?.id && token && !isOrganizer && !entrant && !closed && (
           <EntryChecklist tournamentId={tournament.id} token={token} />
         )}
 
@@ -700,9 +778,9 @@ const OverviewPanel = ({
         {hasSchedule && <section className={styles.section}>
             <h2 className={styles.sectionTitle}>{tt("ui.schedule.0a8a", "Schedule")}</h2>
             <div className={styles.scheduleGrid}>
-              {createdAt && <div>
+              {regOpens && <div>
                   <p className={styles.metaLabel}>{tt("ui.registration.opens.1695", "Registration Opens")}</p>
-                  <p className={styles.metaValue}>{formatDate(createdAt)}</p>
+                  <p className={styles.metaValue}>{formatDate(regOpens)}</p>
                 </div>}
               {regDeadline && <div>
                   <p className={styles.metaLabel}>{tt("ui.registration.closes.f600", "Registration Closes")}</p>
@@ -894,31 +972,26 @@ const RulesPanel = ({
  * It is now the one bracket everybody reads (BracketVisualizer), stage by
  * stage, and the one match room everybody who plays or runs a match opens
  * from it (MatchRoom): the two sides check in, share the room and report,
- * staff record. The organiser's running order stays underneath.
+ * staff record. The running order is edited in the console (N25).
  */
 const BracketPanel = ({
   tournamentId,
   numericId,
-  isOrganizer,
   token,
-  tournament
+  tournament,
+  tables,
+  onChanged
 }) => <div className={styles.bracketWrap}>
     <BracketVisualizer tournamentId={numericId || tournamentId}
-      tournamentRef={tournament?.slug || tournamentId} token={token} />
-
-    {/* The organiser's schedule builder, under the picture of the fixtures
-        it schedules. Only they see it: it is an editing surface, and the
-        resulting order is public through the visualizer above. */}
-    {/* Not once it is over: a finished tournament offered to slot four
-        played matches into a day (walk, 28 September 2026). */}
-    {isOrganizer && !['completed', 'cancelled'].includes(tournament?.status) && <RunningOrder tournamentId={numericId || tournamentId}
-      token={token} />}
+      tournamentRef={tournament?.slug || tournamentId} token={token}
+      myStrip={false} tables={tables} onChanged={onChanged} />
   </div>;
 
 /* ──────────────── PARTICIPANTS ──────────────── */
 const ParticipantsPanel = ({
   tournamentId,
-  token
+  token,
+  br
 }) => {
   const tx = useTx();
   const tt = useT();
@@ -955,7 +1028,9 @@ const ParticipantsPanel = ({
 
   // The API nests the entrant under `participant` and does not send `team` or
   // `user` at the top level. Reading those made every row render as "Unknown".
-  const normalized = useMemo(() => rows.map((r, i) => {
+  // Somebody who left or was taken out is not a participant (K140).
+  const normalized = useMemo(() => rows.filter(r => !['withdrawn', 'disqualified', 'rejected'].includes(r?.status))
+    .map((r, i) => {
     const entrant = r?.participant || {};
     const played = Number(r?.matches_played ?? 0);
     return {
@@ -964,17 +1039,20 @@ const ParticipantsPanel = ({
       name: entrant.name || entrant.username || tt('participants.unknown', 'Unknown'),
       tag: r?.type === 'team' ? tt('participants.teamTag', 'Team') : entrant.username && entrant.username !== entrant.name ? `@${entrant.username}` : '',
       region: entrant.country || '-',
-      captain: entrant.captain || '-',
+      captain: entrant.captain ? `@${entrant.captain}` : '-',
+      logo: entrant.logo ? mediaUrl(entrant.logo) : null,
       played,
       // Through t(): French and Portuguese readers got "2W 1L" and "Not
       // played yet" in English (walk, 17 October 2026).
-      record: played
-        ? tt('participants.recordWL', '{w}W {l}L').replace('{w}', r?.wins ?? 0).replace('{l}', r?.losses ?? 0)
+      record: br ? '-' : played
+        ? (r?.draws > 0
+          ? tt('participants.recordWDL', '{w}W {d}D {l}L').replace('{d}', r.draws)
+          : tt('participants.recordWL', '{w}W {l}L')).replace('{w}', r?.wins ?? 0).replace('{l}', r?.losses ?? 0)
         : tt('participants.notPlayed', 'Not played yet'),
       winRate: r?.win_rate === null || r?.win_rate === undefined ? null : Number(r.win_rate),
       status: r?.status || 'pending'
     };
-  }), [rows, tt]);
+  }), [rows, tt, br]);
   const filtered = normalized.filter(r => {
     if (!search.trim()) return true;
     const q = search.trim().toLowerCase();
@@ -1014,7 +1092,11 @@ const ParticipantsPanel = ({
 
       {!loading && !error && normalized.length === 0 && <p className={styles.errText}>{tt("ui.no.participants.yet.8847", "No participants yet.")}</p>}
 
-      {!loading && !error && normalized.length > 0 && <>
+      {!loading && !error && normalized.length > 0 && filtered.length === 0 && (
+        <p className={styles.errText}>{tt('participants.noMatch', 'Nobody matches that search.')}</p>
+      )}
+
+      {!loading && !error && filtered.length > 0 && <>
           {/* Desktop table */}
           <div className={styles.tableWrap}>
             <div className={styles.tableHeader}>
@@ -1037,7 +1119,7 @@ const ParticipantsPanel = ({
                   </div>
                 </div>
                 <div>{r.region}</div>
-                <div>@{r.captain}</div>
+                <div>{r.captain}</div>
                 <div className={styles.colWR}>
                   {r.winRate === null ? <span>{r.record}</span> : <>
                       <div className={styles.wrBar}>
@@ -1071,7 +1153,7 @@ const ParticipantsPanel = ({
                 </div>
                 <div className={styles.partCardBody}>
                   <div><span className={styles.cardLabel}>{tt("ui.country.d523", "Country")}</span><span>{r.region}</span></div>
-                  <div><span className={styles.cardLabel}>{tt("ui.captain.0a98", "Captain")}</span><span>@{r.captain}</span></div>
+                  <div><span className={styles.cardLabel}>{tt("ui.captain.0a98", "Captain")}</span><span>{r.captain}</span></div>
                   <div><span className={styles.cardLabel}>{tt("ui.record.1c54", "Record")}</span><span style={{
                 color: 'var(--v-ent-gold)',
                 fontWeight: 600
@@ -1122,7 +1204,7 @@ const PrizePanel = ({
             <p className={styles.prizeFiat}>{coinText(total)}</p>
           </> : <>
             <p className={styles.prizeAmount}>{formatNumber(total)} <span className={styles.vcUnit}>VC</span></p>
-            <p className={styles.prizeFiat}>≈ ₦{coinsAsNgn(total)}</p>
+            <p className={styles.prizeFiat}>≈ {coinsAsNgn(total)}</p>
           </>}
       </div>
 

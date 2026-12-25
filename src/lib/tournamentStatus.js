@@ -17,8 +17,13 @@ const FALLBACK = {
   cancelled: 'Cancelled',
 };
 
-export function tournamentStatusLabel(tt, status) {
-  const key = String(status || '').toLowerCase();
+/** `closesAt`: registration that has passed its closing time takes nobody, so it
+ *  is not called open while the stored status waits for the draw. */
+export function tournamentStatusLabel(tt, status, closesAt = null) {
+  let key = String(status || '').toLowerCase();
+  if (key === 'registration_open' && closesAt && new Date(closesAt).getTime() < Date.now()) {
+    key = 'registration_closed';
+  }
   if (!FALLBACK[key]) return key ? key.replace(/_/g, ' ') : tt('tstatus.unknown', 'Status unknown');
   return tt(`tstatus.${key === 'in_progress' || key === 'ongoing' ? 'live' : key}`, FALLBACK[key]);
 }

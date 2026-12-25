@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
+import { moving, usedByNames } from '@/lib/overlayLooks';
 import styles from './studio-media.module.css';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -151,15 +152,25 @@ export default function StudioMedia({ kind = 'tournament', ownerRef, token, onPl
     }
   };
 
+  // A file something uses is asked about first, with the names of what uses it.
+  const [asking, setAsking] = useState(null);
+
   const remove = async (asset) => {
+    if (asset.used_by?.length && asking !== asset.id) {
+      setAsking(asset.id);
+      return;
+    }
+    setAsking(null);
     setBusy(true);
     setError('');
     setNote('');
     try {
-      const res = await fetch(`${base}${asset.id}/`, {
-        method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+      const { res, body } = await moving(async () => {
+        const answer = await fetch(`${base}${asset.id}/`, {
+          method: 'DELETE', headers: { Authorization: `Bearer ${token}` },
+        });
+        return { res: answer, body: await answer.json().catch(() => ({})) };
       });
-      const body = await res.json().catch(() => ({}));
       if (res.ok && body.status === 'success') {
         take(body);
         setNote(tt('media.removed', '{name} removed.').replace('{name}', asset.name));
@@ -246,8 +257,19 @@ export default function StudioMedia({ kind = 'tournament', ownerRef, token, onPl
                 </button>
                 <button type="button" className={styles.ghost} disabled={busy}
                         onClick={() => remove(a)}>
-                  {tt('media.remove', 'Remove')}
+                  {asking === a.id ? tt('media.removeAnyway', 'Remove it anyway') : tt('media.remove', 'Remove')}
                 </button>
+                {asking === a.id && (
+                  <>
+                    <p className={styles.note} role="status">
+                      {tt('kit.usedBy', 'Used by: {names}. Removing it takes it off them.')
+                        .replace('{names}', usedByNames(a.used_by, tt('kit.theKit', 'the kit')).join(', '))}
+                    </p>
+                    <button type="button" className={styles.ghost} onClick={() => setAsking(null)}>
+                      {tt('overlay.keep', 'Keep it')}
+                    </button>
+                  </>
+                )}
               </div>
             ))}
           </div>

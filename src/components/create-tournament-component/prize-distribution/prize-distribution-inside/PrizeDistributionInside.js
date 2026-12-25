@@ -3,13 +3,15 @@
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { FaAsterisk, FaTrash, FaPlus } from "react-icons/fa6";
+import { FaTrash, FaPlus } from "react-icons/fa6";
 import { FiInfo } from "react-icons/fi";
 import createTournamentStyles from '@/styles/create-tournament/create-tournament.module.css';
 import styles from './prize-distribution-inside.module.css';
 import { useT } from '@/i18n/LanguageProvider';
-import { useTx } from '@/i18n/LanguageProvider';
+import { PRIZE_CARDS, placesOf, toCoins as coinsFor } from '@/lib/tournamentChoices';
 import { formatNumber } from '@/lib/datetime';
+import usePrizeRates from '@/hooks/usePrizeRates';
+import { placeLabel as placeWords } from '../../review/reviewFields';
 
 // Reconstructs the position/prize/extras working state from the persisted
 // formData.prize_distribution array so re-visiting this step (or opening a
@@ -46,11 +48,17 @@ const PrizeDistributionInside = ({
   formData = {},
   updateFormData
 }) => {
-  const tx = useTx();
   const tt = useT();
   const initial = buildInitialPrizeState(formData);
-  const [selectedOption, setSelectedOption] = useState(formData?.prize_distribution_type || "");
+  const [selectedOption, setSelectedOption] = useState(
+    String(formData?.prize_distribution_type || '').replace(/-/g, '_'));
   const [positions, setPositions] = useState(initial.positions);
+  // Nobody finishes third of two, so a place past the field is neither shown nor sent (K90).
+  const most = Number(placesOf(formData)) || Infinity;
+  const shown = positions.filter(position => position <= most);
+  // A knockout names a third only when a match is played for it.
+  const noThird = formData?.bracket_type === 'single_elimination' && most > 3
+    && !formData?.options?.third_place_match && !formData?.options?.every_place;
   const [prizes, setPrizes] = useState(initial.prizes);
   const [extraBonuses, setExtraBonuses] = useState(initial.extraBonuses);
   const [winnerPrize, setWinnerPrize] = useState(formData?.winner_prize ?? '');
@@ -63,37 +71,10 @@ const PrizeDistributionInside = ({
   const [currency, setCurrency] = useState(formData?.prize_currency || 'VC');
   const [poolTotal, setPoolTotal] = useState(formData?.prize_pool_total ?? '');
   const [bonusAmounts, setBonusAmounts] = useState(initial.bonusAmounts || {});
-  const [rates, setRates] = useState({
-    ngn_per_coin: 1000,
-    ngn_per_usd: 1500
-  });
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/tournament/prize-rates/`);
-        if (!res.ok) return;
-        const body = await res.json();
-        if (!cancelled && body?.data) setRates(body.data);
-      } catch {
-        /* the defaults match the published rate */
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const rates = usePrizeRates();
 
-  // Same rule as the server: coins are whole, and a half rounds up so a pool
-  // never quietly pays less than what was announced.
-  const toCoins = amount => {
-    const value = parseFloat(amount);
-    if (!value || value <= 0) return 0;
-    if (currency === 'VC') return Math.round(value);
-    if (currency === 'NGN') return Math.round(value / rates.ngn_per_coin);
-    if (currency === 'USD') return Math.round(value * rates.ngn_per_usd / rates.ngn_per_coin);
-    return 0;
-  };
+  // Whole coins, half up, as the server works them out.
+  const toCoins = amount => coinsFor(amount, currency, rates);
   const symbol = {
     VC: 'VC',
     NGN: '\u20a6',
@@ -104,7 +85,7 @@ const PrizeDistributionInside = ({
     return coins ? `${formatNumber(coins)} VC` : '0 VC';
   };
   useEffect(() => {
-    const formattedPrizeDistribution = positions.map(position => ({
+    const formattedPrizeDistribution = shown.map(position => ({
       position,
       // `amount` is what was typed, in `currency`. `prize` stays for older
       // drafts; the server ignores it and converts `amount` itself.
@@ -118,17 +99,18 @@ const PrizeDistributionInside = ({
     updateFormData('prize_distribution', formattedPrizeDistribution);
     updateFormData('prize_currency', currency);
     updateFormData('prize_pool_total', poolTotal);
-    if (selectedOption === 'winner-takes-all') {
+    if (selectedOption === 'winner_takes_all') {
       updateFormData('winner_prize', winnerPrize);
     }
-  }, [selectedOption, prizes, extraBonuses, bonusAmounts, positions, winnerPrize, currency, poolTotal, updateFormData]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `shown` follows positions and most
+  }, [selectedOption, prizes, extraBonuses, bonusAmounts, positions, most, winnerPrize, currency, poolTotal, updateFormData]);
   const handleOptionClick = option => {
     setSelectedOption(option);
     if (option !== 'distributed') {
       setPrizes({});
       setExtraBonuses({});
     }
-    if (option !== 'winner-takes-all') {
+    if (option !== 'winner_takes_all') {
       setWinnerPrize('');
     }
   };
@@ -173,46 +155,34 @@ const PrizeDistributionInside = ({
       [`extraBonus${position}`]: value
     }));
   };
-  const totalPrize = Object.values(prizes).reduce((total, prize) => total + (parseFloat(prize) || 0), 0);
-  const formatNumber = num => new Intl.NumberFormat().format(num);
+  const totalPrize = shown.reduce((total, position) => total + (parseFloat(prizes[`prizePosition${position}`]) || 0), 0);
+  const currencyField = <div className={createTournamentStyles.inputGroup}>
+    <label htmlFor="prizeCurrency" className={createTournamentStyles.labelWithAsterisk}>
+      <span className="fieldLabelRow">{tt("ui.currency.e070", "Currency")} <InfoTip id="prizeCurrency" /></span>
+    </label>
+    <select id="prizeCurrency" className={createTournamentStyles.inputText} value={currency} onChange={e => setCurrency(e.target.value)}>
+      <option value="VC">{tt("ui.vent.coins.536d", "VENT COINS")}</option>
+      <option value="NGN">{tt("ui.nigerian.naira.3a42", "Nigerian Naira")}</option>
+      <option value="USD">{tt("ui.us.dollar.21c0", "US Dollar")}</option>
+    </select>
+  </div>;
   return <div className={createTournamentStyles.createSubSectionContainer}>
       <div className={createTournamentStyles.innerCreateSubSectionContainer}>
         <p>{tt("ui.how.should.prize.distributed.b5d6", "How should the prize be distributed between participants?")}</p>
 
         <div className={createTournamentStyles.threeBoxesInRowContainer}>
-          {[{
-          id: "distributed",
-          title: "Distributed",
-          description: "Reward is distributed between winners."
-        }, {
-          id: "winner-takes-all",
-          title: "Winner takes all",
-          description: "Winner takes the whole reward."
-        }, {
-          id: "no-prize",
-          title: "No Prize",
-          description: "No reward is given to winners."
-        }].map(option => <div key={option.id} className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === option.id ? createTournamentStyles.activeBox : ""}`} onClick={() => handleOptionClick(option.id)}>
-              <div className={`${createTournamentStyles.option} ${selectedOption === option.id ? createTournamentStyles.selected : ""}`} />
-              <div className={createTournamentStyles.boxTextContainer}>
-                <h4>{tx(option.title)}</h4>
-                <p>{tx(option.description)}</p>
-              </div>
-            </div>)}
+          {PRIZE_CARDS.map(([id, nameKey, name, hintKey, hint]) => <button type="button" key={id} aria-pressed={selectedOption === id} className={`${createTournamentStyles.oneThirdBoxContainer} ${selectedOption === id ? createTournamentStyles.activeBox : ""}`} onClick={() => handleOptionClick(id)}>
+              <span className={`${createTournamentStyles.option} ${selectedOption === id ? createTournamentStyles.selected : ""}`} />
+              <span className={createTournamentStyles.boxTextContainer}>
+                <span className={createTournamentStyles.cardTitle}>{tt(nameKey, name)}</span>
+                <span className={createTournamentStyles.cardText}>{tt(hintKey, hint)}</span>
+              </span>
+            </button>)}
         </div>
 
         {selectedOption === "distributed" && <div className={styles.distributedContainer}>
             <div className={styles.currencyRow}>
-              <div className={createTournamentStyles.inputGroup}>
-                <label htmlFor="prizeCurrency" className={createTournamentStyles.labelWithAsterisk}>
-                  <span className="fieldLabelRow">{tt("ui.currency.e070", "Currency")} <InfoTip id="prizeCurrency" /></span>
-                </label>
-                <select id="prizeCurrency" className={createTournamentStyles.inputText} value={currency} onChange={e => setCurrency(e.target.value)}>
-                  <option value="VC">{tt("ui.vent.coins.536d", "VENT COINS")}</option>
-                  <option value="NGN">{tt("ui.nigerian.naira.3a42", "Nigerian Naira")}</option>
-                  <option value="USD">{tt("ui.us.dollar.21c0", "US Dollar")}</option>
-                </select>
-              </div>
+              {currencyField}
 
               <div className={createTournamentStyles.inputGroup}>
                 <label htmlFor="prizePoolTotal" className={createTournamentStyles.labelWithAsterisk}>
@@ -231,13 +201,10 @@ const PrizeDistributionInside = ({
               {' '}{rates.ngn_per_coin.toLocaleString()} {tt("ui.ngn.vc.converted.figure.9bb9", "NGN to 1 VC, and the converted figure is\n              shown under every field. A position left empty is omitted.")}
             </p>
 
-            {positions.map(position => <div key={position} className={`${createTournamentStyles.twoInputContainer} ${styles.twoInputContainer}`}>
+            {shown.map(position => <div key={position} className={`${createTournamentStyles.twoInputContainer} ${styles.twoInputContainer}`}>
                 <div className={createTournamentStyles.inputGroup}>
                   <label htmlFor={`prizePosition${position}`} className={createTournamentStyles.labelWithAsterisk}>
-                    <span className="fieldLabelRow">{position} {tt("ui.place.c32a", "Place")} {position === 1 && tt('prize.winnerNote', '(Winner)')}
-                    <span className={createTournamentStyles.asteriskSpan}>
-                      <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                    </span> <InfoTip id="prizePlace" /></span>
+                    <span className="fieldLabelRow">{placeWords(tt, position)} <InfoTip id="prizePlace" /></span>
                   </label>
                   <input id={`prizePosition${position}`} type="number" placeholder={tt('prize.forPlace', 'Prize for place {n} in {currency}').replace('{n}', position).replace('{currency}', currency)} className={createTournamentStyles.inputNumber} value={prizes[`prizePosition${position}`] || ""} onChange={e => handlePrizeChange(position, e.target.value)} />
                   <span className={styles.conversionHint}>
@@ -247,10 +214,7 @@ const PrizeDistributionInside = ({
 
                 <div className={createTournamentStyles.inputGroup}>
                   <label htmlFor={`extraBonus${position}`} className={createTournamentStyles.labelWithAsterisk}>
-                    <span className="fieldLabelRow">{tt("ui.extras.e.g.bonuses.5e9f", "Extras (e.g., Bonuses)")}
-                    <span className={createTournamentStyles.asteriskSpan}>
-                      <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                    </span> <InfoTip id="prizeExtras" /></span>
+                    <span className="fieldLabelRow">{tt("ui.extras.e.g.bonuses.5e9f", "Extras (e.g., Bonuses)")} <InfoTip id="prizeExtras" /></span>
                   </label>
                   <input id={`extraBonus${position}`} type="text" placeholder={tt("ui.what.bonus.e.g.c411", "What the bonus is, e.g. a gaming chair")} className={`${createTournamentStyles.inputText} ${styles.inputText}`} value={extraBonuses[`extraBonus${position}`] || ""} onChange={e => handleBonusChange(position, e.target.value)} />
                   {/* A bonus can be a thing ("gaming chair") and a value. The
@@ -266,33 +230,30 @@ const PrizeDistributionInside = ({
                   </button>}
               </div>)}
 
-            <div>
+            {noThird && prizes.prizePosition3 && <p className={createTournamentStyles.infoParagraph}>
+                {tt('prize.noThird', 'Third place has a prize but no match is played for it. Turn on "Play a third-place match" in step 2, or play for every place.')}
+              </p>}
+
+            {Math.max(...positions) < most && <div>
               <button type="button" className={styles.addAnotherBTN} onClick={addAnotherPosition}>
                 <FaPlus className={styles.plusIcon} />
-                {tt("ui.add.another.e8ac", "Add Another")}
+                {tt('prize.addPlace', 'Add a place')}
               </button>
+            </div>}
+          </div>}
+
+        {selectedOption === "winner_takes_all" && <div className={styles.winnerTakesAllContainer}>
+            <div className={styles.currencyRow}>
+              {currencyField}
+              <div className={createTournamentStyles.inputGroup}>
+                <label htmlFor="winnerPrize">{tt("ui.prize.d597", "Prize")}</label>
+                <input id="winnerPrize" type="number" min="0" placeholder={tt("ui.enter.amount.prize.ea29", "Enter Amount for Prize")} className={createTournamentStyles.inputNumber} value={winnerPrize} onChange={e => setWinnerPrize(e.target.value)} />
+                <span className={styles.conversionHint}>{showCoins(winnerPrize)}</span>
+              </div>
             </div>
           </div>}
 
-        {selectedOption === "winner-takes-all" && <div className={styles.winnerTakesAllContainer}>
-            <div className={`${createTournamentStyles.inputGroup} ${styles.inputGroup}`}>
-              <label htmlFor="winnerPrize" className={createTournamentStyles.labelWithAsterisk}>
-                {tt("ui.prize.d597", "Prize")}
-                <span className={createTournamentStyles.asteriskSpan}>
-                  <FaAsterisk className={createTournamentStyles.asteriskIcon} />
-                </span>
-              </label>
-              <input id="winnerPrize" type="number" placeholder={tt("ui.enter.amount.prize.ea29", "Enter Amount for Prize")} className={createTournamentStyles.inputNumber} value={winnerPrize} onChange={e => setWinnerPrize(e.target.value)} />
-            </div>
-            <p className={createTournamentStyles.infoParagraph}>
-              <span className={styles.infoSpan}>
-                <FiInfo />
-              </span>
-              {tt("ui.prize.amount.should.v.5ac8", "Prize amount should be in v-ent coins.")}
-            </p>
-          </div>}
-
-        {selectedOption === "no-prize" && <div className={styles.noPrizeContainer}>
+        {selectedOption === "no_prize" && <div className={styles.noPrizeContainer}>
             <p>{tt("ui.no.prize.will.given.d47f", "No prize will be given for this tournament.")}</p>
           </div>}
 
@@ -300,9 +261,9 @@ const PrizeDistributionInside = ({
             <p className={styles.totalPrizeText}>
               {tt("ui.positions.add.up.b127", "Positions add up to")}{' '}
               <span className={styles.totalPrizeAmount}>
-                {symbol}{formatNumber(totalPrize)}
+                {currency === 'VC' ? showCoins(totalPrize) : `${symbol}${formatNumber(totalPrize)}`}
               </span>
-              {' '}({showCoins(totalPrize)})
+              {currency !== 'VC' && ` (${showCoins(totalPrize)})`}
             </p>
             {/* If they announced a pool, say whether the positions match it.
                 Saying it here is cheaper than an organiser finding out at
@@ -310,8 +271,11 @@ const PrizeDistributionInside = ({
             {parseFloat(poolTotal) > 0 && <p className={styles.totalPrizeText}>
                 {(() => {
             const diff = parseFloat(poolTotal) - totalPrize;
-            if (Math.abs(diff) < 0.005) return 'That matches the pool you announced.';
-            return diff > 0 ? `${symbol}${formatNumber(diff)} of the announced pool is still unassigned.` : `That is ${symbol}${formatNumber(Math.abs(diff))} more than the pool you announced.`;
+            if (Math.abs(diff) < 0.005) return tt('prize.poolMatches', 'That matches the pool you announced.');
+            return (diff > 0
+              ? tt('prize.poolLeft', '{amount} of the announced pool is still unassigned.')
+              : tt('prize.poolOver', 'That is {amount} more than the pool you announced.'))
+              .replace('{amount}', () => (currency === 'VC' ? showCoins(Math.abs(diff)) : `${symbol}${formatNumber(Math.abs(diff))}`));
           })()}
               </p>}
           </div>}
@@ -321,6 +285,7 @@ const PrizeDistributionInside = ({
 PrizeDistributionInside.propTypes = {
   formData: PropTypes.shape({
     prize_distribution_type: PropTypes.string,
+    prize_currency: PropTypes.string,
     prize_distribution: PropTypes.array,
     winner_prize: PropTypes.oneOfType([PropTypes.number, PropTypes.string])
   }),

@@ -48,7 +48,8 @@ const CheckInStrip = ({
   tournamentId,
   session,
   isOrganizer,
-  onChanged
+  onChanged,
+  status
 }) => {
   const tt = useT();
   const [state, setState] = useState(null);
@@ -146,7 +147,9 @@ const CheckInStrip = ({
     }
   };
   if (!state || !state.required) return null;
-  // The bracket is drawn: check-in is over for everybody, and closing it
+  // Over: nothing to check in to (K109, K110).
+  if (['completed', 'cancelled'].includes(status)) return null;
+  // The bracket or the lobbies are drawn: check-in is over for everybody, and closing it
   // would only be refused.
   if (state.bracket_drawn) return null;
   if (!state.registered && !isOrganizer) return null;

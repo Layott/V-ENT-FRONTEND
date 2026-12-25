@@ -14,6 +14,11 @@
 
 import { formatLabel } from '@/lib/formatLabel';
 import { formatNumber } from '@/lib/datetime';
+import { placesText } from '@/lib/slots';
+import {
+  ACCESS_NAMES, VISIBILITY_NAMES, accessKind, placesOf, playType, prizeType,
+  takesPlayers, takesTeams, toCoins,
+} from '@/lib/tournamentChoices';
 
 const DASH = '-';
 
@@ -52,24 +57,20 @@ const label = (t, prefix, value, fallbacks = {}) => {
 // ladder rather than printing their keys.
 export const bracketLabel = (t, value) => formatLabel(t, value, DASH);
 
-export const accessLabel = (t, value) => label(t, 'review.access', value, {
-  teams: 'Teams only',
-  individuals: 'Individuals only',
-  both: 'Teams and individuals',
-});
+const named = (t, list, value) => {
+  const row = list.find(([v]) => v === value);
+  return row ? t(row[1], row[2]) : show(value);
+};
 
-export const typeLabel = (t, value) => label(t, 'review.type', value, {
-  virtual: 'Online',
+export const accessLabel = (t, value) => named(t, ACCESS_NAMES, accessKind(value));
+
+export const typeLabel = (t, value) => label(t, 'review.type', playType(value), {
+  online: 'Online',
   physical: 'In person',
   hybrid: 'Both online and in person',
-  online: 'Online',
 });
 
-export const visibilityLabel = (t, value) => label(t, 'review.visibility', value, {
-  public: 'Public',
-  private: 'Private',
-  protected: 'Password protected',
-});
+export const visibilityLabel = (t, value) => named(t, VISIBILITY_NAMES, value || 'public');
 
 export const entryLabel = (t, value) => label(t, 'review.entry', value, {
   free: 'Free',
@@ -97,42 +98,62 @@ export const placeLabel = (t, position) => {
   if (n === 1) return t('review.place.1', '1st place (winner)');
   if (n === 2) return t('review.place.2', '2nd place');
   if (n === 3) return t('review.place.3', '3rd place');
+  // 21, 22, 23, 31 and on do not end in "th".
+  if (n > 20 && [1, 2, 3].includes(n % 10)) return t('review.placeN', 'Place {n}').replace('{n}', n);
   return t('review.place.n', '{n}th place').replace('{n}', n);
 };
 
-export const basicInfoRows = (t, d = {}, locale = 'en') => [
-  [t('review.row.type', 'Tournament type'), typeLabel(t, d.tournament_type)],
-  [t('review.row.start', 'Starts'), showDateTime(d.start_date_and_time, locale)],
-  [t('review.row.end', 'Ends'), showDateTime(d.end_date_and_time, locale)],
-  [t('review.row.venue', 'Venue'), show(d.tournament_location)],
-  [t('review.row.link', 'Link to play on'), show(d.virtual_link)],
-  [t('review.row.visibility', 'Who can see it'), visibilityLabel(t, d.tournament_visibility)],
-  [t('review.row.entryType', 'Entry'), entryLabel(t, d.entry_type)],
-  [t('review.row.entryFee', 'Entry fee'), showCoins(t, d.entry_fee)],
-  [t('review.row.regOpens', 'Registration opens'), showDate(d.reg_start_date_and_time, locale)],
-  [t('review.row.regCloses', 'Registration closes'), showDate(d.reg_end_date_and_time, locale)],
-];
+// Only what applies to what was chosen gets a row.
+export const basicInfoRows = (t, d = {}, locale = 'en') => {
+  const type = playType(d.tournament_type);
+  const venue = type === 'physical' || type === 'hybrid';
+  const online = type === 'online' || type === 'hybrid';
+  return [
+    [t('review.row.type', 'Tournament type'), typeLabel(t, d.tournament_type)],
+    [t('review.row.start', 'Starts'), showDateTime(d.start_date_and_time, locale)],
+    [t('review.row.end', 'Ends'), showDateTime(d.end_date_and_time, locale)],
+    venue && [t('review.row.venue', 'Venue'), show(d.tournament_location)],
+    online && [t('review.row.link', 'Link to play on'), show(d.virtual_link)],
+    [t('review.row.visibility', 'Who can see it'), visibilityLabel(t, d.tournament_visibility)],
+    [t('review.row.entryType', 'Entry'), entryLabel(t, d.entry_type)],
+    d.entry_type === 'Paid' && [t('review.row.entryFee', 'Entry fee'), showCoins(t, d.entry_fee)],
+    [t('review.row.regOpens', 'Registration opens'), showDate(d.reg_start_date_and_time, locale)],
+    [t('review.row.regCloses', 'Registration closes'), showDate(d.reg_end_date_and_time, locale)],
+  ].filter(Boolean);
+};
 
 export const formatRows = (t, d = {}) => [
   [t('review.row.format', 'Format'), bracketLabel(t, d.bracket_type)],
   [t('review.row.access', 'Who may enter'), accessLabel(t, d.tournament_access)],
-  [t('review.row.teamSize', 'Players per team'), show(d.team_size)],
-  [t('review.row.minPlayers', 'Fewest participants'), show(d.min_number_of_participants)],
-  [t('review.row.maxPlayers', 'Most participants'), show(d.max_number_of_participants)],
-];
+  takesTeams(d.tournament_access) && [t('review.row.teamSize', 'Players per team'), show(d.team_size)],
+  takesPlayers(d.tournament_access)
+    && [t('tChoice.fewestToStart', 'Fewest needed to start'), show(d.min_number_of_participants)],
+  [t('tChoice.places', 'Places'), placesText(t, placesOf(d))],
+].filter(Boolean);
 
-export const prizeRows = (t, d = {}) => {
-  const type = String(d.prize_distribution_type || '').toLowerCase().replace(/[\s-]+/g, '_');
-  const rows = [[t('review.row.prizeType', 'Prize'), prizeTypeLabel(t, d.prize_distribution_type)]];
+const SIGNS = { NGN: '\u20a6', USD: '$' };
+
+/** A typed prize in the currency it was typed in, with the coins it pays. */
+export const showPrize = (t, value, currency, rates) => {
+  if (value === undefined || value === null || String(value).trim() === '') return DASH;
+  const coins = showCoins(t, toCoins(value, currency, rates));
+  return SIGNS[currency] ? `${SIGNS[currency]}${formatNumber(Number(value))} (${coins})` : coins;
+};
+
+export const prizeRows = (t, d = {}, rates) => {
+  const type = prizeType(d.prize_distribution_type);
+  const currency = d.prize_currency || 'VC';
+  const rows = [[t('review.row.prizeType', 'Prize'), prizeTypeLabel(t, type)]];
 
   if (type === 'winner_takes_all') {
-    rows.push([placeLabel(t, 1), showCoins(t, d.winner_prize)]);
+    rows.push([placeLabel(t, 1), showPrize(t, d.winner_prize, currency, rates)]);
     return rows;
   }
   if (type === 'distributed') {
     const places = Array.isArray(d.prize_distribution) ? d.prize_distribution : [];
     const sorted = [...places].sort((a, b) => Number(a.position) - Number(b.position));
-    sorted.forEach((p) => rows.push([placeLabel(t, p.position), showCoins(t, p.prize)]));
+    sorted.forEach((p) => rows.push(
+      [placeLabel(t, p.position), showPrize(t, p.amount ?? p.prize, currency, rates)]));
   }
   return rows;
 };

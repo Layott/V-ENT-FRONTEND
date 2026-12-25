@@ -1,6 +1,15 @@
-/* Connect to the tournament (B9). The surface, chips and fields come from the
-   on-air picker; this adds the element list. Surfaces and space, no strokes,
-   nothing moves. Radius 12 on a row, 10 on a control. */
+/* Connect to the tournament (B9, inbox 719). The surface, chips and fields come
+   from the on-air picker; this adds the picture, the element list and the field
+   chooser. Surfaces and space, no strokes, nothing moves. Radius 14 on a panel,
+   10 on a control. Surface steps are mixed from the two theme variables. */
+
+.screen {
+  --step: color-mix(in srgb, var(--primary-bg) 7%, var(--overlay-gray));
+  --step-up: color-mix(in srgb, var(--primary-bg) 12%, var(--overlay-gray));
+  --step-top: color-mix(in srgb, var(--primary-bg) 17%, var(--overlay-gray));
+  container-type: inline-size;
+  min-width: 0;
+}
 
 .head {
   display: flex;
@@ -10,43 +19,10 @@
   gap: 0.6rem;
 }
 
-.list {
+.animation {
   display: flex;
   flex-direction: column;
   gap: 0.5rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.item {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-  padding: 0.75rem 0.85rem;
-  border-radius: 12px;
-  background-color: #33343a;
-  min-width: 0;
-}
-
-.what {
-  color: var(--primary-bg);
-  font-weight: var(--fw-semi-bold);
-  font-size: 0.9rem;
-  overflow-wrap: anywhere;
-}
-
-.delay {
-  flex: 0 0 120px;
-}
-
-.rowWiring {
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
-  padding: 0.6rem 0.75rem;
-  border-radius: 10px;
-  background-color: #2a2b30;
 }
 
 .check {
@@ -62,43 +38,38 @@
 .check input {
   width: 18px;
   height: 18px;
-  accent-color: var(--v-ent-grn, #4caf50);
+  accent-color: var(--v-ent-success);
 }
 
-/* Controls and the live preview side by side (inbox 670). The preview column
-   sticks, so scrolling a long list of elements never hides what a change did.
-   On a phone it stacks with the preview on top and still sticks. Filled
-   surfaces only. */
+/* The picture first and pinned, the list under it. A flex column, not a grid:
+   a pinned item can only travel as far as its parent's box. */
 .workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+  display: flex;
+  flex-direction: column;
   gap: 1rem;
-  align-items: start;
 }
 
 .previewColumn {
-  min-width: 0;
   position: sticky;
-  top: 0.75rem;
-  align-self: start;
+  top: 64px; /* under the fixed 60px header */
   z-index: 2;
+  min-width: 0;
 }
 
 .previewStick {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-  padding: 0.7rem;
-  border-radius: 12px;
-  background-color: var(--overlay-gray, #212225);
+  gap: 0.5rem;
+  padding: 0.5rem;
+  border-radius: 14px;
+  background-color: var(--overlay-gray);
 }
 
-.controls {
-  display: flex;
-  flex-direction: column;
-  gap: 0.6rem;
-  min-width: 0;
-  order: 2;
+.pickLine {
+  margin: 0;
+  color: var(--primary-bg);
+  font-size: 0.86rem;
+  line-height: 1.4;
 }
 
 .stage {
@@ -107,7 +78,7 @@
   aspect-ratio: 16 / 9;
   overflow: hidden;
   border-radius: 10px;
-  background-color: #34353b;
+  background-color: var(--step-up);
 }
 
 .frame {
@@ -118,7 +89,6 @@
   height: 1080px;
   border: 0;
   transform-origin: 0 0;
-  pointer-events: none;
 }
 
 .resting {
@@ -129,47 +99,167 @@
   justify-content: center;
   padding: 1rem;
   text-align: center;
-  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  color: var(--ink-62);
   font-size: 0.86rem;
 }
 
-.previewNote {
+/* Over the picture, never in its way: a press still reaches the page. */
+.emptyNote {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max-content;
+  max-width: 85%;
   margin: 0;
-  color: var(--ink-62, rgba(255, 255, 255, 0.62));
+  padding: 0.6rem 0.8rem;
+  border-radius: 14px;
+  transform: translate(-50%, -50%);
+  background-color: var(--overlay-gray);
+  color: var(--primary-bg);
+  font-size: 0.86rem;
+  line-height: 1.4;
+  text-align: center;
+  pointer-events: none;
+}
+
+.saveBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.unsaved {
+  color: var(--primary-bg);
+  font-size: 0.86rem;
+  font-weight: var(--fw-semi-bold);
+}
+
+.said {
+  flex: 1 1 200px;
+  color: var(--v-ent-success);
+  font-size: 0.86rem;
+  line-height: 1.4;
+}
+
+.previewNote {
+  display: none;
+  margin: 0;
+  color: var(--ink-62);
   font-size: 0.8rem;
   line-height: 1.4;
 }
 
-.said {
+.controls {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-width: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
   margin: 0;
-  padding: 0.6rem 0.9rem;
+  padding: 0;
+  list-style: none;
+}
+
+.item,
+.itemOn {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  min-width: 0;
+  padding: 0.5rem 0.75rem;
   border-radius: 10px;
-  background-color: rgba(76, 175, 80, 0.18);
-  color: var(--v-ent-grn, #4caf50);
+  scroll-margin-top: calc(var(--stuck, 0px) + 72px);
+  scroll-margin-bottom: 96px; /* clear of the phone's bottom menu */
 }
 
-@media (max-width: 900px) {
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  /* Smaller on a phone so the controls under it still have room. */
-  .previewStick {
-    padding: 0.5rem;
-  }
-
-  .previewNote {
-    display: none;
-  }
+.item {
+  background-color: var(--step);
 }
 
+.itemOn {
+  background-color: var(--step-up);
+}
+
+.rowButton {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.what {
+  min-width: 0;
+  color: var(--primary-bg);
+  font-weight: var(--fw-semi-bold);
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.heading {
+  color: var(--ink-62);
+  font-weight: var(--fw-semi-bold);
+  margin-right: 0.35rem;
+}
+
+.hint {
+  color: var(--ink-62);
+  font-weight: var(--fw-regular);
+  font-size: 0.8rem;
+}
+
+.connected,
+.unconnected {
+  min-width: 0;
+  font-size: 0.84rem;
+  overflow-wrap: anywhere;
+}
+
+.connected {
+  color: var(--v-ent-success);
+}
+
+.unconnected {
+  color: var(--ink-62);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--ink-62);
+  font-size: 0.84rem;
+}
+
+.suggestRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.suggest,
 .explain {
   display: flex;
   flex-direction: column;
   gap: 0.6rem;
   padding: 0.8rem 0.9rem;
-  border-radius: 12px;
-  background-color: #33343a;
+  border-radius: 14px;
+  background-color: var(--step-up);
 }
 
 .explainText {
@@ -184,4 +274,137 @@
   display: inline-flex;
   align-items: center;
   text-decoration: none;
+}
+
+.settings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.delay {
+  max-width: 220px;
+}
+
+.rowPart {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 10px;
+  background-color: var(--overlay-gray);
+}
+
+.chooser {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+}
+
+.search {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 0.85rem;
+  border: none;
+  border-radius: 10px;
+  background-color: var(--step-top);
+  color: var(--primary-bg);
+  font: inherit;
+}
+
+.options {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 320px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.optionGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.groupName {
+  padding: 0.6rem 0.65rem 0.25rem;
+  color: var(--ink-62);
+  font-size: 0.78rem;
+  font-weight: var(--fw-semi-bold);
+}
+
+.option {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.2rem 0.75rem;
+  min-height: 44px;
+  padding: 0.35rem 0.65rem;
+  border: none;
+  border-radius: 8px;
+  background-color: var(--overlay-gray);
+  color: var(--primary-bg);
+  font: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.optionLabel {
+  min-width: 0;
+}
+
+.optionLive {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ink-62);
+  font-size: 0.8rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.option:hover,
+.optionActive {
+  background-color: var(--step-top);
+}
+
+.optionOn {
+  color: var(--v-ent-success);
+  font-weight: var(--fw-semi-bold);
+}
+
+.rowButton:focus-visible,
+.search:focus-visible {
+  outline: 2px solid var(--primary-bg);
+  outline-offset: 2px;
+}
+
+/* Wide enough for both: picture left and pinned, list right. */
+@container (min-width: 720px) {
+  .workspace {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(280px, 2fr);
+    align-items: start;
+  }
+
+  .previewStick {
+    padding: 0.7rem;
+  }
+
+  .previewNote {
+    display: block;
+  }
+
+  .item,
+  .itemOn {
+    scroll-margin-top: 72px;
+    scroll-margin-bottom: 1rem;
+  }
 }

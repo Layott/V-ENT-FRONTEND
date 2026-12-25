@@ -172,7 +172,9 @@ export default function StandingsPanel({ tournamentId }) {
   if (!data) return null;
 
   const rules = data.rules || {};
-  const seats = Number(rules.players_per_team || 1);
+  // A round robin or a Swiss is one side against one side, whatever the
+  // default rules say a team fixture would hold.
+  const seats = /^(round_robin|swiss)/.test(data.format || '') ? 1 : Number(rules.players_per_team || 1);
   const settings = data.stat_settings || {};
 
   return (
@@ -215,21 +217,22 @@ export default function StandingsPanel({ tournamentId }) {
         tt={tt}
         detailed={detailed}
         onPick={setPicked}
-        title={tt('table.teams', 'Team table')}
+        title={seats > 1 ? tt('table.teams', 'Team table') : tt('table.one', 'Table')}
         subtitle={seats > 1
           ? tt('table.teamsSub', 'Scored on the fixture: the aggregate across all its matches.')
           : null}
         rows={data.team_table}
       />
 
-      <Table
+      {/* Only a fixture of several matches has a second table to keep (K107). */}
+      {seats > 1 && <Table
         tt={tt}
         detailed={detailed}
         onPick={setPicked}
         title={tt('table.players', 'Player table')}
         subtitle={tt('table.playersSub', "Scored on each player's own match. Somebody can win here while their side loses the fixture.")}
         rows={data.player_table}
-      />
+      />}
 
       <HeadToHead tournamentId={tournamentId} tt={tt}
                   names={[...(data.team_table || []), ...(data.player_table || [])]

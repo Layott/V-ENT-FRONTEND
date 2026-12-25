@@ -108,6 +108,14 @@ export const bannerOf = (record) =>
   pickMedia(record, 'banner', 'banner_image', 'banner_url', 'cover', 'cover_image',
             'tournament_banner', 'event_banner', 'team_banner');
 
+/** That image as the style of a card, or undefined when there is none. The one
+ *  way a record's picture becomes a background: written by hand it was asked of
+ *  the site instead of the API, and `url(undefined)` asked for a page. */
+export const bannerStyle = (record) => {
+  const url = bannerOf(record);
+  return url ? { backgroundImage: `url("${String(url).replace(/["\\\n]/g, encodeURIComponent)}")` } : undefined;
+};
+
 /** Somebody's picture, under any of the names the API uses for it. */
 export const avatarOf = (user) =>
   pickMedia(user, 'avatar', 'avatar_url', 'profile_picture', 'profile_pic', 'image');

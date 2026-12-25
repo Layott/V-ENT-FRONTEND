@@ -27,7 +27,7 @@ const test = (name, fn) => {
   }
 };
 
-const ALL_TABS = ['actions', 'match-control', 'participants', 'lineup', 'invitations', 'brackets',
+const ALL_TABS = ['actions', 'match-control', 'participants', 'pictures', 'lineup', 'invitations', 'brackets',
   'run-of-show', 'production', 'reminders', 'money', 'stats'];
 const helper = (permissions, extra = {}) => ({
   role: 'staff', can_manage: false, can_record_results: permissions.includes('report'),
@@ -45,31 +45,32 @@ if (!blueprints) {
     assert.deepEqual(tabsFor(organiser), ALL_TABS);
   });
 
+  // Anybody on the staff may take player pictures (inbox 660).
   test('report only sees match control', () => {
-    assert.deepEqual(tabsFor(helper(['report'])), ['match-control']);
+    assert.deepEqual(tabsFor(helper(['report'])), ['match-control', 'pictures']);
   });
 
   test('caster only sees production and run of show', () => {
-    assert.deepEqual(tabsFor(helper(['caster'])), ['run-of-show', 'production']);
+    assert.deepEqual(tabsFor(helper(['caster'])), ['pictures', 'run-of-show', 'production']);
   });
 
   test('structure sees brackets alone when there is no battle royale', () => {
-    assert.deepEqual(tabsFor(helper(['structure'])), ['brackets']);
+    assert.deepEqual(tabsFor(helper(['structure'])), ['pictures', 'brackets']);
   });
 
   test('structure sees match control and brackets with a battle royale', () => {
-    assert.deepEqual(tabsFor(helper(['structure']), { battleRoyale: true }), ['match-control', 'brackets']);
+    assert.deepEqual(tabsFor(helper(['structure']), { battleRoyale: true }), ['match-control', 'pictures', 'brackets']);
   });
 
   // Who is in is `place` too (inbox 633): invitations, putting somebody in,
   // squads and the import all sit on the Invitations tab.
   test('place sees invitations and brackets when there is no battle royale', () => {
-    assert.deepEqual(tabsFor(helper(['place'])), ['invitations', 'brackets']);
+    assert.deepEqual(tabsFor(helper(['place'])), ['pictures', 'invitations', 'brackets']);
   });
 
   test('place sees match control, invitations and brackets with a battle royale', () => {
     assert.deepEqual(tabsFor(helper(['place']), { battleRoyale: true }),
-      ['match-control', 'invitations', 'brackets']);
+      ['match-control', 'pictures', 'invitations', 'brackets']);
   });
 
   test('no other permission opens invitations', () => {
@@ -79,16 +80,16 @@ if (!blueprints) {
   });
 
   test('a battle royale does not open match control to a caster or standings helper', () => {
-    assert.deepEqual(tabsFor(helper(['caster']), { battleRoyale: true }), ['run-of-show', 'production']);
-    assert.deepEqual(tabsFor(helper(['standings']), { battleRoyale: true }), ['stats']);
+    assert.deepEqual(tabsFor(helper(['caster']), { battleRoyale: true }), ['pictures', 'run-of-show', 'production']);
+    assert.deepEqual(tabsFor(helper(['standings']), { battleRoyale: true }), ['pictures', 'stats']);
   });
 
   test('standings sees player stats', () => {
-    assert.deepEqual(tabsFor(helper(['standings'])), ['stats']);
+    assert.deepEqual(tabsFor(helper(['standings'])), ['pictures', 'stats']);
   });
 
   test('a helper who also plays adds the lineup tab', () => {
-    assert.deepEqual(tabsFor(helper(['report'], { is_entrant: true })), ['match-control', 'lineup']);
+    assert.deepEqual(tabsFor(helper(['report'], { is_entrant: true })), ['match-control', 'pictures', 'lineup']);
   });
 
   test('a player with no permissions sees the lineup alone', () => {
@@ -115,7 +116,7 @@ if (!blueprints) {
   });
 
   test('a name the server never sends opens nothing', () => {
-    assert.deepEqual(tabsFor(helper(['owner'])), []);
+    assert.deepEqual(tabsFor(helper(['owner'])), ['pictures']);
   });
 }
 

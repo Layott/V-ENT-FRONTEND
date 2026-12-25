@@ -2,6 +2,7 @@
 
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { prizeRows } from '../reviewFields';
+import usePrizeRates from '@/hooks/usePrizeRates';
 import styles from '../review-basic-info/review-basic-info.module.css';
 
 // The prize table as entered. Previously a fixed 100/80/50/30 split that bore
@@ -9,7 +10,8 @@ import styles from '../review-basic-info/review-basic-info.module.css';
 
 const ReviewPrizeDistribution = ({ formData = {} }) => {
   const { t } = useLanguage();
-  const rows = prizeRows(t, formData);
+  const rates = usePrizeRates();
+  const rows = prizeRows(t, formData, rates);
 
   return (
     <>
