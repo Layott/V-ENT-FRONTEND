@@ -74,12 +74,11 @@ const AuthProviders = ({ only, last = '', disabled = false, callbackUrl, onError
     })();
     (async () => {
       try {
-        // 503 with DISCORD_SIGNIN_NOT_SET is the honest "not set up yet", and
-        // 400 is "you are not signed in", which for THIS endpoint is fine
-        // because it is public. Anything that answers with a URL is live.
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/discord/start/`);
+        // Only whether the button can be offered: 200 either way, so a page
+        // visit is never an error in the server's log.
+        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/discord/start/?check=1`);
         const body = await res.json().catch(() => ({}));
-        if (!cancelled) setDiscordOn(Boolean(body?.data?.url));
+        if (!cancelled) setDiscordOn(Boolean(body?.data?.configured));
       } catch {
         /* the page works without it */
       }

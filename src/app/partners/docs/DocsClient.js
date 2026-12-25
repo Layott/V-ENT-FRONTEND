@@ -140,10 +140,10 @@ export default function DocsClient({ index, sso }) {
       <section className={styles.section}>
         <h2 className={styles.h2}>{t('docs.endpoints', 'Endpoints')}</h2>
         <p className={styles.body}>
-          {t('docs.endpointsBody2',
-            'All under /api/v1/ and all read-only except registrations, which takes a '
-            + 'POST. Lists are paginated and answer with results, count and the page '
-            + 'you asked for.')}
+          {t('docs.endpointsBody3',
+            'All under /api/v1/ and all read-only except two, each a POST: sending '
+            + 'registrations in, and setting the station a match is played on. Lists are '
+            + 'paginated and answer with results, count and the page you asked for.')}
         </p>
         {Object.keys(endpoints).length === 0
           ? <p className={styles.body}>
@@ -193,6 +193,28 @@ export default function DocsClient({ index, sso }) {
   -d '{"path": "data.players",
        "columns": {"PSN ID": "gamer_tag", "Full Name": "full_name", "Email": "email"},
        "data": {"players": [{"PSN ID": "KojoFC", "Full Name": "Kojo Mensah", "Email": "kojo@example.com"}]}}'`}
+        </Code>
+
+        {/* A match's station (inbox 744). */}
+        <h3 className={styles.h3}>{t('docs.stationsIn', 'Setting which station a match is played on')}</h3>
+        <p className={styles.body}>
+          {t('docs.stationsInBody',
+            'Read the stations and open matches with tournaments:brackets:read, then set one '
+            + 'with tournaments:stations:write. It works where the owner of the key organises the '
+            + 'tournament or records its results, or where the organiser allowed you under Venues '
+            + 'that may set stations. station is the name or slug of a station the organiser set '
+            + 'up, and an empty one clears it. Two matches at once answers '
+            + 'MATCH_CLASH with the list; send allow_clash: true to keep it. STATIONS_NOT_ALLOWED '
+            + 'means the permission is not there or was taken back.')}
+        </p>
+        <Code label={t('docs.exampleReq', 'Example')}>
+{`curl "${apiBase}/api/v1/tournaments/lagos-cup/stations/" \\
+  -H "Authorization: Bearer vent_pk_<key id>.<secret>"
+
+curl -X POST "${apiBase}/api/v1/tournaments/lagos-cup/matches/4821/station/" \\
+  -H "Authorization: Bearer vent_pk_<key id>.<secret>" \\
+  -H "Content-Type: application/json" \\
+  -d '{"station": "station-2"}'`}
         </Code>
       </section>
 

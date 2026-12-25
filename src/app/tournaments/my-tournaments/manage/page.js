@@ -271,7 +271,7 @@ const ManageContent = ({
                 <h2 className={styles.sectionTitle}>{tt("ui.actions.c3cd", "Actions")}</h2>
                 {/* Who may enter at all: the codes that open a closed
                     tournament, and the queue waiting to be accepted. */}
-                <TournamentAccess tournamentId={tournament?.tournament_id || tournament?.id || id}
+                <TournamentAccess tournamentId={tournament?.tournament_id || tournament?.id || id} tournamentSlug={tournament?.slug}
                   token={token} visibility={tournament?.tournament_visibility} over={over} />
                 {/* The venue fallback (B15): copy down before play, send back after. */}
                 {/* A quiet refresh only: a full reload remounted the panel and

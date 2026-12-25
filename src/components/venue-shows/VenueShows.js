@@ -32,7 +32,7 @@ const WHERE = {
   site: ['venueShows.site', 'Their screens and website'],
 };
 
-async function call(path, token, body) {
+export async function call(path, token, body) {
   const res = await fetch(`${API}${path}`, {
     method: body ? 'POST' : 'GET',
     headers: {
@@ -44,6 +44,41 @@ async function call(path, token, body) {
   });
   const data = await res.json().catch(() => ({}));
   return { ok: res.ok && data?.status === 'success', data };
+}
+
+// The permissions already given, each with its two-step "take back". Shared with
+// the station permissions (StationVenues), which differ only in their words.
+export function GrantRows({ grants, empty, describe, sure, asking, onAsk, busy, onTakeBack }) {
+  const tt = useT();
+  if (grants.length === 0) return <p className={styles.empty}>{empty}</p>;
+  return (
+    <ul className={styles.list}>
+      {grants.map((grant) => (
+        <li key={grant.ref} className={styles.row}>
+          <div className={styles.who}>
+            <p className={styles.name}>{grant.partner.name}</p>
+            <p className={styles.hint}>{describe(grant)}</p>
+          </div>
+          {asking === grant.ref ? (
+            <div className={styles.actions}>
+              <p className={styles.hint}>{sure(grant)}</p>
+              <button type="button" className={`${styles.chip} ${styles.danger}`} disabled={busy}
+                      onClick={() => onTakeBack(grant)}>
+                {tt('venueShows.sureYes', 'Yes, take it back')}
+              </button>
+              <button type="button" className={styles.chip} disabled={busy} onClick={() => onAsk('')}>
+                {tt('venueShows.keep', 'Keep it')}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className={styles.chip} disabled={busy} onClick={() => onAsk(grant.ref)}>
+              {tt('venueShows.takeBack', 'Take back')}
+            </button>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 export default function VenueShows({ kind, recordRef, token }) {
@@ -127,44 +162,20 @@ export default function VenueShows({ kind, recordRef, token }) {
 
       {status === 'ready' && (
         <>
-          {card.grants.length === 0 ? (
-            <p className={styles.empty}>{tt('venueShows.none', 'No venue may show this yet.')}</p>
-          ) : (
-            <ul className={styles.list}>
-              {card.grants.map((grant) => (
-                <li key={grant.ref} className={styles.row}>
-                  <div className={styles.who}>
-                    <p className={styles.name}>{grant.partner.name}</p>
-                    <p className={styles.hint}>
-                      {tt('venueShows.since', '{where}. Allowed on {date}.')
-                        .replace('{where}', whereWords(grant.show_on))
-                        .replace('{date}', formatDate(grant.given_at))}
-                    </p>
-                  </div>
-                  {asking === grant.ref ? (
-                    <div className={styles.actions}>
-                      <p className={styles.hint}>
-                        {tt('venueShows.sure', 'Take it back? {name} stops being able to show this at once.')
-                          .replace('{name}', grant.partner.name)}
-                      </p>
-                      <button type="button" className={`${styles.chip} ${styles.danger}`} disabled={busy}
-                              onClick={() => send(`${base}${grant.ref}/take-back/`, {},
-                                'venueShows.takeBackFailed', 'That could not be taken back.')}>
-                        {tt('venueShows.sureYes', 'Yes, take it back')}
-                      </button>
-                      <button type="button" className={styles.chip} disabled={busy} onClick={() => setAsking('')}>
-                        {tt('venueShows.keep', 'Keep it')}
-                      </button>
-                    </div>
-                  ) : (
-                    <button type="button" className={styles.chip} disabled={busy} onClick={() => setAsking(grant.ref)}>
-                      {tt('venueShows.takeBack', 'Take back')}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+          <GrantRows
+            grants={card.grants}
+            empty={tt('venueShows.none', 'No venue may show this yet.')}
+            describe={(grant) => tt('venueShows.since', '{where}. Allowed on {date}.')
+              .replace('{where}', whereWords(grant.show_on))
+              .replace('{date}', formatDate(grant.given_at))}
+            sure={(grant) => tt('venueShows.sure', 'Take it back? {name} stops being able to show this at once.')
+              .replace('{name}', () => grant.partner.name)}
+            asking={asking}
+            onAsk={setAsking}
+            busy={busy}
+            onTakeBack={(grant) => send(`${base}${grant.ref}/take-back/`, {},
+              'venueShows.takeBackFailed', 'That could not be taken back.')}
+          />
 
           {choices.length === 0 ? (
             <p className={styles.hint}>

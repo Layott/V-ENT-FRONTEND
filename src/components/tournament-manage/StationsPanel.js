@@ -14,6 +14,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useUnsaved } from '@/components/overlays/leaveGuard';
+import StationVenues from '@/components/venue-shows/StationVenues';
 import base from './staff-panel.module.css';
 import styles from './stations-panel.module.css';
 
@@ -31,7 +32,7 @@ function formFrom(station) {
   };
 }
 
-export default function StationsPanel({ tournamentRef, tournamentSlug, token, showToast, canRecord = false }) {
+export default function StationsPanel({ tournamentRef, tournamentSlug, token, showToast, canRecord = false, canManage = true }) {
   const tt = useT();
   const [rows, setRows] = useState([]);
   const [mayEdit, setMayEdit] = useState(false);
@@ -285,6 +286,9 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
           {tt('stations.add', 'Add a station')}
         </button>
       ))}
+
+      {/* Draws nothing for somebody who does not manage the tournament. */}
+      {mayEdit && canManage && <StationVenues tournamentRef={tournamentRef} token={token} />}
     </section>
   );
 }

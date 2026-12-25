@@ -25,6 +25,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { formatDateTime, formatNumber } from '@/lib/datetime';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import { inviteMessage } from '@/lib/invites';
 const EMPTY_PIN = ['', '', '', ''];
 const CoinIcon = ({
   size = 16
@@ -42,7 +43,9 @@ const PaymentModal = ({
   selectedTeam,
   teamMembers,
   registrationData,
-  resumeReference
+  resumeReference,
+  inviteCode = '',
+  onInviteRefused
 }) => {
   const tx = useTx();
   const tt = useT();
@@ -125,7 +128,7 @@ const PaymentModal = ({
       router.replace(`${pathname}`);
     } catch {/* ignore */}
   };
-  const doRegister = async pinValue => {
+  const doRegister = async (pinValue, { goAhead = overlapAcknowledged } = {}) => {
     setRegistering(true);
     setBlockedMessage('');
     try {
@@ -134,9 +137,10 @@ const PaymentModal = ({
         mode
       };
       if (pinValue) body.pin = pinValue;
+      if (inviteCode) body.invite_code = inviteCode;
       // Set once the person has seen which tournament this clashes with and
       // said to go ahead anyway.
-      if (overlapAcknowledged) body.acknowledge_overlap = true;
+      if (goAhead) body.acknowledge_overlap = true;
       if (mode === 'team') {
         body.team_id = team?.id ?? null;
         body.roster = roster;
@@ -167,6 +171,11 @@ const PaymentModal = ({
         // in one evening.
         setConflict(err?.data?.conflict || err?.conflict || null);
         setPhase('conflict');
+      } else if (String(err?.code || '').startsWith('INVITE_')) {
+        // The link shut while they were on the way through. Nothing was taken.
+        if (onInviteRefused) onInviteRefused();
+        setBlockedMessage(inviteMessage(tt, err, 'invite.notUsable', 'This link cannot be used.'));
+        setPhase('blocked');
       } else if (err?.code === 'INSUFFICIENT_BALANCE') {
         setPhase('insufficient');
       } else if (err?.code === 'KYC_REQUIRED') {
@@ -537,7 +546,13 @@ const PaymentModal = ({
   } else if (phase === 'conflict') {
     footerPrimary = <button className={`${styles.confirmButton} goldBTN`} onClick={() => {
       setOverlapAcknowledged(true);
-      setPhase(fee === 0 ? 'review' : 'pin');
+      if (fee > 0) {
+        setPhase('pin');
+        return;
+      }
+      // Nothing to pay, so nothing to review and no PIN to ask for.
+      setPhase('loading');
+      doRegister(null, { goAhead: true });
     }}>
         {tt("ui.register.anyway.748d", "Register anyway")}
       </button>;

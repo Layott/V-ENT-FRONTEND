@@ -951,6 +951,12 @@ export const GUIDES = {
     does: ['Join the team'],
     note: 'A link can expire or be used up. If it does not work, ask whoever sent it for a new one.',
   },
+  '/tournaments/:slug/join/:code': {
+    title: 'Join a tournament',
+    what: 'A link from the organiser of a tournament: what it is, when it starts and what entry costs.',
+    does: ['Register through the link', 'Say which of the names the organiser typed is you'],
+    note: 'A link can open later, close or be used up. If it does not work, ask whoever sent it for a new one.',
+  },
   '/tournaments/:slug/edit': {
     title: 'Editing a tournament',
     what: 'Changing a tournament you run, step by step, the same way it was created.',

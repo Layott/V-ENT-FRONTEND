@@ -363,6 +363,7 @@ export const PRIVATE_TITLES = {
   'studio/[...parts]': { en: 'Studio graphic' },  // fr and pt in the translation pass
   'teams/create-team': { en: 'Create team', fr: 'Créer une équipe', pt: 'Criar equipa' },
   'teams/join/[token]': { en: 'Join a team', fr: 'Rejoindre une équipe', pt: 'Juntar-se a uma equipa' },
+  'tournaments/[slug]/join/[code]': { en: 'Join a tournament' },  // fr and pt in the translation pass
   'tournaments/create-tournament': { en: 'Create a tournament', fr: 'Créer un tournoi', pt: 'Criar um torneio' },
   'tournaments/drafts': { en: 'Drafts', fr: 'Brouillons', pt: 'Rascunhos' },
   'tournaments/edit-tournament': { en: 'Edit tournament', fr: 'Modifier le tournoi', pt: 'Editar torneio' },

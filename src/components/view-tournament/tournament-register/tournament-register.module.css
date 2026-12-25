@@ -277,3 +277,23 @@
   color: #ff8a80;
   font-size: 0.88rem;
 }
+
+/* The invite code of a closed tournament (742). */
+.inviteField { display: flex; flex-direction: column; gap: 10px; }
+
+.inviteInput {
+  min-height: 48px;
+  width: 100%;
+  padding: 0 14px;
+  border: none;
+  border-radius: 10px;
+  background: #2a2b30;
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  letter-spacing: 0.06em;
+}
+
+.inviteInput:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.inviteProblem { margin: 10px 0 0; color: #ff9a9e; font-size: 0.875rem; line-height: 1.5; }

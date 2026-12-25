@@ -154,69 +154,69 @@
 .input:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 
 /* The codes themselves. Monospaced: they are read off a screen and typed. */
-.codes {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
-  gap: 0.4rem;
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.code {
+.codeInfo {
   display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background-color: var(--overlay-gray, #212225);
-  border-radius: 10px;
-  padding: 0.5rem 0.6rem;
+  flex: 1 1 220px;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
 }
 
-.spent { opacity: 0.45; }
+.spent { opacity: 0.55; }
 
 .codeText {
-  flex: 1;
   color: #fff;
   font-family: ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
   font-size: 0.92rem;
   letter-spacing: 0.06em;
+  overflow-wrap: anywhere;
 }
 
-.codeUses {
-  color: var(--ink-45, rgba(255, 255, 255, 0.45));
-  font-size: 0.72rem;
-  white-space: nowrap;
+.rowNote {
+  display: block;
+  color: var(--ink-50, rgba(255, 255, 255, 0.6));
+  font-size: 0.76rem;
+  line-height: 1.5;
 }
 
-.copyBtn {
-  display: inline-flex;
+.codeActions { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.7rem;
+}
+
+.field {
+  display: flex;
+  flex: 1 1 200px;
+  flex-direction: column;
+  gap: 0.3rem;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 0.78rem;
+  min-width: 0;
+}
+
+.field .input { width: 100%; }
+
+.check {
+  display: flex;
+  flex: 1 1 100%;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  flex-shrink: 0;
-  background-color: rgba(255, 255, 255, 0.09);
-  border-radius: 8px;
+  gap: 0.55rem;
+  min-height: 44px;
   color: #fff;
+  font-size: 0.85rem;
   cursor: pointer;
 }
 
-.copyBtn:hover { background-color: rgba(255, 255, 255, 0.18); }
-.copyBtn:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.check input { width: 20px; height: 20px; flex-shrink: 0; }
+
+.under { padding-left: 1.75rem; }
 
 .error { color: #e5636a; font-size: 0.85rem; line-height: 1.5; }
 .notice { color: var(--v-ent-success-light, #66bb6a); font-size: 0.85rem; }
-
-/* A thumb needs 44px. Raised only on a phone, so nothing moves on
-   a desktop where a mouse is doing the pointing. */
-@media (max-width: 720px) {
-  /* Square by design: widened as well, or a round icon button
-     becomes a pill. */
-  .copyBtn {
-    min-height: 44px;
-    min-width: 44px;
-  }
-}
 
 /* A row per sheet with one button; the kinds of file open under it. The sheet
    is the decision and the format is a detail of it. */
