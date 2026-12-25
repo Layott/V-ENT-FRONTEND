@@ -71,6 +71,8 @@ export const PROTECTED_PATTERNS = [
   // else's tournament, live, to be refused on save (audit 557, 25 October).
   /^\/tournaments\/[^/]+\/(edit|manage)$/,
   /^\/organizations\/[^/]+\/manage$/,
+  // Setting which station a match is played on (inbox 753).
+  /^\/tournaments\/[^/]+\/floor$/,
   // A circuit and a league are run from /manage under their slug.
   /^\/circuits\/(leagues\/)?[^/]+\/manage$/,
   // Registering IS the action. Signed out, this handed somebody the whole

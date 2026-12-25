@@ -4,6 +4,13 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.9.0 - 2026-12-25
+
+### Added
+- Game houses: an organisation says it is one, an organiser says a tournament is played there, and the house's people set which station each match is on from "Played here" on their organisation.
+- One list of a tournament's open matches and their stations, `/tournaments/<name>/floor`, for the organiser, helpers who enter results, and the game house.
+- What an organisation is (team, organiser, game house and the rest) is chosen when it is made and changed on its profile.
+
 ## v1.8.0 - 2026-12-25
 
 ### Changed

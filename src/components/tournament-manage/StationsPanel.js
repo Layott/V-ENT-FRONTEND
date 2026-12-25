@@ -14,6 +14,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useUnsaved } from '@/components/overlays/leaveGuard';
+import GameHouses from '@/components/venue-shows/GameHouses';
 import StationVenues from '@/components/venue-shows/StationVenues';
 import base from './staff-panel.module.css';
 import styles from './stations-panel.module.css';
@@ -281,13 +282,20 @@ export default function StationsPanel({ tournamentRef, tournamentSlug, token, sh
 
       {problem && editing === null && <p className={base.error} role="alert">{problem}</p>}
 
-      {mayEdit && (editing === 'new' ? formBox : editing === null && (
-        <button type="button" className={base.primary} onClick={() => open(null)}>
-          {tt('stations.add', 'Add a station')}
-        </button>
-      ))}
+      {mayEdit && editing === 'new' && formBox}
+      {editing === null && <div className={styles.actions}>
+          {mayEdit && <button type="button" className={base.primary} onClick={() => open(null)}>
+              {tt('stations.add', 'Add a station')}
+            </button>}
+          {/* Every open match and its station in one list: the same screen a
+              game house works from. */}
+          {canRecord && rows.length > 0 && <Link className={base.ghost} href={`/tournaments/${tournamentSlug}/floor`}>
+              {tt('stations.openFloor', 'Put matches on stations')}
+            </Link>}
+        </div>}
 
-      {/* Draws nothing for somebody who does not manage the tournament. */}
+      {/* Both draw nothing for somebody who does not manage the tournament. */}
+      {mayEdit && canManage && <GameHouses tournamentRef={tournamentRef} token={token} />}
       {mayEdit && canManage && <StationVenues tournamentRef={tournamentRef} token={token} />}
     </section>
   );

@@ -344,6 +344,12 @@
 }
 
 /* ── Chips ── */
+.chipNote {
+  margin: 0.35rem 0 0;
+  font-size: var(--fs-p-size-mobile);
+  color: var(--ink-55, rgba(255, 255, 255, 0.55));
+}
+
 .chipRow {
   display: flex;
   flex-wrap: wrap;

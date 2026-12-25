@@ -377,6 +377,7 @@ export const PRIVATE_TITLES = {
   'run-of-show': { en: 'Run of show', fr: 'Conducteur', pt: 'Alinhamento' },
   // A station's phone page (B6): a working screen for the desk, not a page to find.
   'tournaments/[slug]/stations/[station]': { en: 'Station', fr: 'Poste', pt: 'Posto' },
+  'tournaments/[slug]/floor': { en: 'Set stations' },  // fr and pt in the translation pass
   production: { en: 'Production', fr: 'Production', pt: 'Produção' },
   settings: { en: 'Settings', fr: 'Paramètres', pt: 'Definições' },
   notifications: { en: 'Notifications', fr: 'Notifications', pt: 'Notificações' },
