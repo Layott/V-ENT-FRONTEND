@@ -9,6 +9,7 @@ import ServedSummary from '@/components/seo/ServedSummary';
 import TournamentBySlugClient from './TournamentBySlugClient';
 import { toSlugAddress } from '@/lib/slugAddress';
 import { reviewsPath, withReviews } from '@/lib/reviews';
+import { cleanInviteCode, inviteJoinPath } from '@/lib/invites';
 
 // `/tournaments/naija-free-fire-weekly-12`.
 //
@@ -37,6 +38,11 @@ export async function generateMetadata(props) {
 const TournamentBySlug = async props => {
   const params = await props.params;
   const slug = decodeURIComponent(params.slug);
+
+  // `?invite=CODE` is the join link's older shape (742): the join page reads it.
+  const invite = cleanInviteCode((await props.searchParams)?.invite);
+  if (invite) redirect(inviteJoinPath(slug, invite));
+
   const t = await load(slug);
 
   // Renamed: send the browser to the current address before rendering, so the

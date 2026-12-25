@@ -4,6 +4,18 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.7.0 - 2026-12-25
+
+### Added
+- A join link for a tournament, `/tournaments/<name>/join/<code>`: which tournament it is, when it opens or why it cannot be used, and the way in.
+- Players the organiser typed can pick their name through a link; the organiser answers on the Actions tab, a helper who places entrants on Invitations.
+- Invite codes: opening and closing times, how many people each takes, copy the link, change and remove.
+- An organiser can allow a venue to set which station each match is played on, and take it back.
+
+### Fixed
+- A protected or private tournament can be entered from the website: the code is asked for first and sent with the registration.
+- "Register anyway" on a free tournament registers at once instead of asking for a payment of 0 and a wallet PIN.
+
 ## v1.6.0 - 2026-12-25
 
 ### Added

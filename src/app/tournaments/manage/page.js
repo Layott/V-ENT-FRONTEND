@@ -68,6 +68,7 @@ import { prizeText } from '@/lib/prize';
 import BackLink from '@/components/back-link/BackLink';
 import StationsPanel from '@/components/tournament-manage/StationsPanel';
 import GameSettingsPanel from '@/components/tournament-manage/GameSettingsPanel';
+import ClaimsQueue from '@/components/view-tournament/access/ClaimsQueue';
 import { authHeader } from '@/lib/authHeader';
 const API = process.env.NEXT_PUBLIC_API_URL;
 const TABS = [{
@@ -711,7 +712,8 @@ const ManageContent = ({ slug }) => {
                   (build list B6): one line under the matches. */}
               {!over && <StationsPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                        tournamentSlug={tournament.slug || tournament.tournament_id}
-                                       token={token} showToast={showToast} canRecord={holds('report')} />}
+                                       token={token} showToast={showToast} canRecord={holds('report')}
+                                       canManage={Boolean(access?.can_manage)} />}
             </>}
             {shown === 'lineup' && <>
               {/* The organiser's half: when lineups open and close. Above the
@@ -755,6 +757,10 @@ const ManageContent = ({ slug }) => {
             {shown === 'pictures' && <PlayerPicturesPanel tournamentRef={tournament.slug || tournament.tournament_id}
                                                          token={token} participants={participants} />}
             {shown === 'invitations' && <>
+              {/* A helper who places entrants has no Actions tab, where the
+                  organiser answers these (743). */}
+              {!visibleTabs.includes('actions') && <ClaimsQueue tournamentId={tournament.slug || tournament.tournament_id}
+                                                              token={token} onChanged={() => load({ quiet: true })} />}
               <InvitationsPanel tournamentRef={tournament.slug || tournament.tournament_id} token={token} showToast={showToast} />
               {/* Putting somebody in directly, and squads made of players from
                   several clubs. On this tab because it is the same job: an

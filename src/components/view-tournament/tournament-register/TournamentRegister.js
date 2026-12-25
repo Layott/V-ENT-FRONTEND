@@ -15,12 +15,16 @@ import { formatDateTime } from '@/lib/datetime';
 import { discardDraft, readDraft, saveDraft, stepText } from '@/lib/registrationDraft';
 import { peekResume } from '@/components/pay/PayShortfall';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import useInviteGate from './useInviteGate';
+import InviteAsk from './InviteAsk';
 const TournamentRegistrationModal = ({
   isOpen,
   onClose,
   onNext,
   tournament,
   resumeReference = null,
+  // The code off the organiser's join link (742).
+  inviteCode = '',
   // Opened from a "Pick up where you left off" card: go straight to the step
   // the registration was saved at (inbox 436).
   autoResume = false
@@ -46,6 +50,8 @@ const TournamentRegistrationModal = ({
   const [showTicket, setShowTicket] = useState(false);
   const [resumeProblem, setResumeProblem] = useState('');
   const ref = tournament?.slug || tournament?.id;
+  // A closed tournament asks for its code before anything is chosen or paid.
+  const invite = useInviteGate({ tournament, isOpen, token, given: inviteCode });
   // Back from a card page the ticket step sent them to: the ticket step again,
   // with the type they had chosen, never the entry (which would refuse them
   // for want of the ticket). Read once, before the ticket step's own card
@@ -118,6 +124,9 @@ const TournamentRegistrationModal = ({
   };
   useEffect(() => {
     if (!isOpen || !token || !ref) return undefined;
+    // Nothing saved is offered until the door is open; a card payment coming
+    // back is confirmed whatever the link says now.
+    if (!invite.passed && !resumeReference && !ticketTrip) return undefined;
     let gone = false;
     readDraft(ref, token).then(info => {
       if (gone) return;
@@ -140,7 +149,7 @@ const TournamentRegistrationModal = ({
     });
     return () => { gone = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, token, ref]);
+  }, [isOpen, token, ref, invite.passed]);
   const startAgain = async () => {
     setResumeProblem('');
     try {
@@ -326,6 +335,7 @@ const TournamentRegistrationModal = ({
     setShowSuccessModal(true);
   };
   const handleSuccessClose = () => {
+    invite.forget();
     resetAllState();
     if (onClose) {
       onClose();
@@ -363,7 +373,7 @@ const TournamentRegistrationModal = ({
               </button>
             </div>
 
-            {showResume && draftInfo?.draft ? <div className={styles.modalBody}>
+            {!invite.passed ? <InviteAsk invite={invite} onCancel={handleCancel} /> : showResume && draftInfo?.draft ? <div className={styles.modalBody}>
               <div className={styles.resume}>
                 <span className={styles.resumeKicker}>{tt('regDraft.kicker', 'Pick up where you left off')}</span>
                 <p className={styles.resumeTitle}>
@@ -410,7 +420,7 @@ const TournamentRegistrationModal = ({
               </div>
             </div>}
 
-            {showResume && draftInfo?.draft ? <div className={styles.modalFooter}>
+            {!invite.passed ? null : showResume && draftInfo?.draft ? <div className={styles.modalFooter}>
               <button className={styles.cancelButton} onClick={startAgain}>
                 {tt('regDraft.startAgain', 'Start again')}
               </button>
@@ -440,7 +450,7 @@ const TournamentRegistrationModal = ({
                                  onBack={handleTicketBack} onLater={handleTicketLater} />}
 
       {/* Payment Modal */}
-      <PaymentModal isOpen={showPaymentModal} onClose={handlePaymentClose} onBack={handlePaymentBack} onComplete={handlePaymentComplete} tournament={tournament} selectedTeam={selectedTeam} teamMembers={teamMembers} registrationData={registrationData} resumeReference={resumeReference} />
+      <PaymentModal isOpen={showPaymentModal} onClose={handlePaymentClose} onBack={handlePaymentBack} onComplete={handlePaymentComplete} tournament={tournament} selectedTeam={selectedTeam} teamMembers={teamMembers} registrationData={registrationData} resumeReference={resumeReference} inviteCode={invite.code} onInviteRefused={invite.forget} />
 
       {/* Success Modal */}
       <SuccessModal isOpen={showSuccessModal} onClose={handleSuccessClose} tournament={tournament} registrationData={registrationData} />

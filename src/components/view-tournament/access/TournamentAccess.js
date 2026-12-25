@@ -14,7 +14,9 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { LuCheck, LuChevronDown, LuCopy, LuDownload, LuX } from 'react-icons/lu';
+import { LuCheck, LuChevronDown, LuDownload, LuX } from 'react-icons/lu';
+import ClaimsQueue from './ClaimsQueue';
+import InviteCodes from './InviteCodes';
 import { apiMessage } from '@/lib/apiMessage';
 import { downloadWithToken } from '@/lib/download';
 import { formatNumber } from '@/lib/datetime';
@@ -24,12 +26,8 @@ import { useAutoRefresh } from '@/lib/useLiveData';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
-export default function TournamentAccess({ tournamentId, token, visibility, over = false }) {
+export default function TournamentAccess({ tournamentId, tournamentSlug, token, visibility, over = false }) {
   const tt = useT();
-  const [invites, setInvites] = useState([]);
-  // The places this tournament has, or null when it has no size: there is no
-  // 64 ceiling any more (inbox 441), so a null limit means "no total".
-  const [limit, setLimit] = useState(null);
   const [queue, setQueue] = useState([]);
   const [approvalRequired, setApprovalRequired] = useState(false);
   const [loading, setLoading] = useState(true);
@@ -39,8 +37,6 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
   // The download row a refusal belongs to, so it is said beside that button.
   const [at, setAt] = useState('');
   const [notice, setNotice] = useState('');
-  const [howMany, setHowMany] = useState('8');
-  const [copied, setCopied] = useState('');
   // The sheets with something in them, as the server says; null until it has.
   const [ready, setReady] = useState(null);
   // The row whose kinds of file are showing.
@@ -53,19 +49,13 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
   const load = useCallback(async ({ quiet = false } = {}) => {
     if (!tournamentId || !token) { setLoading(false); return; }
     try {
-      const [codesRes, queueRes, sheetsRes] = await Promise.all([
-        fetch(`${API}/tournament/${tournamentId}/invites/`, { headers: auth }),
+      const [queueRes, sheetsRes] = await Promise.all([
         fetch(`${API}/tournament/${tournamentId}/registrations/`, { headers: auth }),
         fetch(`${API}/tournament/${tournamentId}/export/?sheet=available`, { headers: auth }),
       ]);
-      const codes = await codesRes.json().catch(() => ({}));
       const regs = await queueRes.json().catch(() => ({}));
       const sheets = await sheetsRes.json().catch(() => ({}));
       if (sheetsRes.ok && Array.isArray(sheets.data?.sheets)) setReady(sheets.data.sheets);
-      if (codesRes.ok && codes.status === 'success') {
-        setInvites(codes.data.invites || []);
-        if (!quiet) setLimit(codes.data.limit ?? null);
-      }
       if (queueRes.ok && regs.status === 'success') {
         setQueue(regs.data.registrations || []);
         if (!quiet) setApprovalRequired(Boolean(regs.data.approval_required));
@@ -89,12 +79,6 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
     const timer = setTimeout(() => setNotice(''), 6000);
     return () => clearTimeout(timer);
   }, [notice]);
-
-  useEffect(() => {
-    if (!copied) return undefined;
-    const timer = setTimeout(() => setCopied(''), 1800);
-    return () => clearTimeout(timer);
-  }, [copied]);
 
   const post = async (path, body) => {
     setBusy(true);
@@ -124,25 +108,6 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
     }
   };
 
-  const mint = () => {
-    const count = Number(howMany) || 0;
-    if (count < 1) return;
-    post('invites/', { count });
-  };
-
-  const clearUnused = async () => {
-    setBusy(true);
-    try {
-      await fetch(`${API}/tournament/${tournamentId}/invites/`, {
-        method: 'DELETE', headers: auth,
-      });
-      setNotice(tt('access.cleared', 'Unused codes cleared.'));
-      load();
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const decide = async (ids, decision) => {
     const data = await post('registrations/', { decision, registration_ids: ids });
     if (!data) return;
@@ -150,15 +115,6 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
     if (Number(data.refunded_vc) > 0) {
       setNotice(tt('access.declinedRefund', 'Declined. {n} VENT COINS went back to them.')
         .replace('{n}', () => formatNumber(data.refunded_vc)));
-    }
-  };
-
-  const copy = async code => {
-    try {
-      await navigator.clipboard.writeText(code);
-      setCopied(code);
-    } catch {
-      // Clipboard is blocked in some in-app browsers. The code is on screen.
     }
   };
 
@@ -238,6 +194,7 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
   return (
     <section className={styles.wrap}>
       {/* The queue first: somebody is waiting. */}
+      {!over && <ClaimsQueue tournamentId={tournamentId} token={token} />}
       {approvalRequired && !over && (
         <div className={styles.block}>
           <p className={styles.title}>
@@ -300,63 +257,14 @@ export default function TournamentAccess({ tournamentId, token, visibility, over
       )}
 
       {/* The codes: how to get in, so gone once it is over. */}
-      {!over && <div className={styles.block}>
-        <p className={styles.title}>
-          {tt('access.codesTitle', 'Invite codes')}
-          <span className={styles.count}>{limit ? `${invites.length}/${limit}` : invites.length}</span>
-        </p>
-        <p className={styles.hint}>
-          {closed
-            ? tt('access.codesClosed', 'This tournament is closed, so a code is the only way in. Send one to each team you want.')
-            : tt('access.codesOpen', 'Anybody can register while this tournament is public. Codes matter once you set it to protected or private.')}
-        </p>
-
-        <div className={styles.mint}>
-          <input className={styles.input} type="number" min="1" max={limit || 1000}
-                 value={howMany}
-                 onChange={e => setHowMany(e.target.value.replace(/[^0-9]/g, ''))} />
-          <button type="button" className={styles.primary} disabled={busy}
-                  onClick={mint}>
-            {tt('access.mint', 'Make codes')}
-          </button>
-          {invites.length > 0 && (
-            <button type="button" className={styles.ghost} disabled={busy}
-                    onClick={clearUnused}>
-              {tt('access.clear', 'Clear unused')}
-            </button>
-          )}
-        </div>
-        {invites.length > 0 && sheetRow('codes', tt('access.codesFile', 'The list of codes'),
+      {!over && <InviteCodes tournamentId={tournamentId} tournamentSlug={tournamentSlug}
+        token={token} closed={closed}
+        fileRow={sheetRow('codes', tt('access.codesFile', 'The list of codes'),
           [['txt', 'txt', 'access.txt', 'Text file'],
             ['csv', 'csv', 'access.csv', 'Spreadsheet'],
             ['pdf', 'pdf', 'access.pdf', 'PDF'],
             ['docx', 'docx', 'access.docx', 'Word']],
-          as => `${API}/tournament/${tournamentId}/invites/download/?as=${as}`)}
-
-        {invites.length === 0
-          ? <p className={styles.hint}>{tt('access.noCodes', 'No codes yet.')}</p>
-          : <ul className={styles.codes}>
-              {invites.map(invite => (
-                <li key={invite.id}
-                    className={`${styles.code} ${invite.spent ? styles.spent : ''}`}>
-                  <span className={styles.codeText}>{invite.code}</span>
-                  <span className={styles.codeUses}>
-                    {invite.spent
-                      ? tt('access.used', 'used')
-                      : tt('access.usesLeft', '{n} left')
-                        .replace('{n}', invite.max_uses - invite.used_count)}
-                  </span>
-                  <button type="button" className={styles.copyBtn}
-                          onClick={() => copy(invite.code)}
-                          aria-label={tt('share.copy', 'Copy link')}>
-                    {copied === invite.code
-                      ? <LuCheck aria-hidden="true" />
-                      : <LuCopy aria-hidden="true" />}
-                  </button>
-                </li>
-              ))}
-            </ul>}
-      </div>}
+          as => `${API}/tournament/${tournamentId}/invites/download/?as=${as}`)} />}
 
       {/* The data out. CSV because the next step is a pivot table or a mail
           merge, and every spreadsheet on earth opens it. */}
