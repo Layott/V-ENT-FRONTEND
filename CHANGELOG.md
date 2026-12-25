@@ -4,6 +4,8 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.7.0 - 2026-12-25
+
 ### Added
 - A join link for a tournament, `/tournaments/<name>/join/<code>`: which tournament it is, when it opens or why it cannot be used, and the way in.
 - Players the organiser typed can pick their name through a link; the organiser answers on the Actions tab, a helper who places entrants on Invitations.
