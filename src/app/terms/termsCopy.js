@@ -31,7 +31,7 @@
 export const TERMS_KEYS = {
   back: ['back', 'Back to V-ENT'],
   title: ['title', 'Terms of use'],
-  updated: ['updated', 'Last updated: 29 August 2026 · Vermillion Encore (V-ENT)'],
+  updated: ['updated', 'Last updated: 25 December 2026 · Vermillion Encore (V-ENT)'],
   authoritative: [
     'authoritative',
     'These terms are written in English. The French and Portuguese versions are '
@@ -67,8 +67,8 @@ export const SECTIONS = [
       + 'a ban, or to claim an offer again is grounds for closing all of them.',
       'You are responsible for what happens under your account. Turn on two-factor authentication '
       + 'in Settings, and set a wallet PIN, which is required before anything moves money.',
-      'The information you register with has to be true. Entry requirements, prize payouts and '
-      + 'identity checks are all decided from it.',
+      'The information you register with has to be true. Entry requirements and prize payouts '
+      + 'are decided from it.',
     ],
   },
   {
@@ -103,8 +103,8 @@ export const SECTIONS = [
       'Coins are a record of value held on your behalf. They are not a security, not an investment, '
       + 'and they earn nothing by sitting in your wallet.',
       'Top-ups are taken by Paystack. V-ENT never sees or stores your card number.',
-      'Withdrawals are paid in naira to a Nigerian bank account in your own name. Your identity has '
-      + 'to be verified first. V-ENT does not pay out in cryptocurrency.',
+      'Withdrawals are paid in naira to a Nigerian bank account in your own name. '
+      + 'V-ENT does not pay out in cryptocurrency.',
       'A withdrawal is reviewed before it is paid. Review exists to stop somebody emptying an account '
       + 'they have taken over, and it is normally same-day.',
       'Entry fees are held until the tournament is decided. If a tournament is cancelled, entry fees '

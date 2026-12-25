@@ -43,7 +43,7 @@ const ROW_TEXT = {
   dms: ['Direct messages', 'New messages sent to you.'],
   marketplace: ['Marketplace orders', 'Order updates and delivery.'],
   anime: ['Anime', 'Reading rooms, new chapters and invites.'],
-  account: ['Your account', 'Payouts, identity checks and security. Always in your inbox and by email.'],
+  account: ['Your account', 'Payouts and security. Always in your inbox and by email.'],
 };
 
 const keyOf = (row, channel) => `${row}__${channel}`;

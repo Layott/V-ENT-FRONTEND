@@ -1,6 +1,6 @@
 'use client';
 
-import { KYC_REQUIRED } from '@/lib/features';
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect } from 'react';
@@ -60,9 +60,10 @@ const VerifyPage = () => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [kycVerified, setKycVerified] = useState(false);
+  const verification = useVerification();
   const [latestSubmission, setLatestSubmission] = useState(null);
 
-  // KYC is switched off. The only link here was inside the wallet banner, which
+  // Verification may be switched off. The only link here was inside the wallet banner, which
   // is gated too, but the address still worked - and a form asking somebody for
   // a passport photograph, for a requirement that has been dropped, is worse
   // than a dead link. Send them back to the wallet.
@@ -71,8 +72,8 @@ const VerifyPage = () => {
   // the rest of the component's state, so the guard belongs on the render, not
   // on the function.
   useEffect(() => {
-    if (!KYC_REQUIRED) router.replace('/wallets');
-  }, [router]);
+    if (verification === false) router.replace('/wallets');
+  }, [router, verification]);
 
   // Upload form state
   const [docType, setDocType] = useState('');
@@ -175,7 +176,7 @@ const VerifyPage = () => {
   // Nothing renders while KYC is off; the effect above is already sending them
   // to the wallet. Guarding here rather than with an early return keeps the
   // hook order identical on every render.
-  if (!KYC_REQUIRED) return null;
+  if (!verification) return null;
 
   const wrap = content => <div className={styles.pageContainer}>
       <Header />

@@ -1,6 +1,6 @@
 'use client';
 
-import { KYC_REQUIRED } from '@/lib/features';
+import { useVerification } from '@/lib/platformModules';
 import { plural } from '@/lib/plural';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useState, useEffect, useRef, Suspense } from 'react';
@@ -64,6 +64,7 @@ const WalletsContent = () => {
   const searchParams = useSearchParams();
   const [balance, setBalance] = useState(null);
   const [kycVerified, setKycVerified] = useState(true);
+  const verification = useVerification();
   const [hasPin, setHasPin] = useState(null);
   const [transactions, setTransactions] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -231,7 +232,7 @@ const WalletsContent = () => {
         <div className={styles.rightPaneContainer}>
 
           {/* KYC banner if not verified */}
-          {KYC_REQUIRED && kycVerified === false && !kycDismissed && <div className={styles.kycBanner}>
+          {verification && kycVerified === false && !kycDismissed && <div className={styles.kycBanner}>
               <div className={styles.kycLeft}>
                 <div className={styles.kycIconWrap}>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="rgba(251,198,75,0.9)" strokeWidth="2">
@@ -271,7 +272,7 @@ const WalletsContent = () => {
               <p className={styles.balanceRate}>{tt("ui.exchange.rate.vent.coin.d09e", "Exchange rate: ₦1,000 = 1 VENT COIN")}</p>
 
               <div className={styles.balanceBadges}>
-                {kycVerified && <span className={styles.kycBadge}>
+                {verification && kycVerified && <span className={styles.kycBadge}>
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                       <polyline points="20 6 9 17 4 12" />
                     </svg>

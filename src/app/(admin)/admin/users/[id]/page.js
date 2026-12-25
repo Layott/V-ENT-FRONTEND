@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useState, useEffect, useCallback } from 'react';
@@ -39,6 +40,7 @@ const TABS = [{
 function UserDetailInner() {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const params = useParams();
   const router = useRouter();
   const {
@@ -342,14 +344,14 @@ function UserDetailInner() {
                       )}
                     </p>
                   </div>
-                  <div>
+                  {verification && <div>
                     <p className={styles.label}>KYC</p>
                     <p className={styles.value}>
                       <span className={`${shared.badge} ${u.kyc_status === 'approved' ? shared.sApproved : u.kyc_status === 'pending' ? shared.sPending : shared.sDraft}`}>
                         {u.kyc_status || 'unsubmitted'}
                       </span>
                     </p>
-                  </div>
+                  </div>}
                 </div>
               </div>
 

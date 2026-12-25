@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { mediaUrl } from '@/lib/mediaUrl';
@@ -66,6 +67,7 @@ const FOCUS_OPTIONS = [{
 const OrganizationsContent = () => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const searchParams = useSearchParams();
   const router = useRouter();
   const {
@@ -201,7 +203,7 @@ const OrganizationsContent = () => {
   }, [status, session?.user?.sessionToken]);
 
   const filteredByTab = organizations.filter(org => {
-    if (activeTab === 'verified') return org.verified;
+    if (activeTab === 'verified' && verification) return org.verified;
     if (activeTab === 'mine') return isMine(org);
     // Read from the follow list rather than from a flag on the row, because the
     // list endpoint does not carry `is_following` for every organisation and a
@@ -277,7 +279,7 @@ const OrganizationsContent = () => {
           </div>
 
           <div className={styles.tabsRow}>
-            {TABS.filter(t => !t.needsAccount || viewer.signedIn).map(t => <button key={t.id} type="button" className={`${styles.tabBTN} ${activeTab === t.id ? styles.activeTab : ''}`} onClick={() => setActiveTab(t.id)}>
+            {TABS.filter(t => (!t.needsAccount || viewer.signedIn) && (t.id !== 'verified' || verification)).map(t => <button key={t.id} type="button" className={`${styles.tabBTN} ${activeTab === t.id ? styles.activeTab : ''}`} onClick={() => setActiveTab(t.id)}>
                 {tx(t.label)}
               </button>)}
           </div>
@@ -304,11 +306,11 @@ const OrganizationsContent = () => {
               <TiArrowSortedDown className={styles.selectCaret} />
             </div>
 
-            <label className={styles.toggleLabel}>
+            {verification && <label className={styles.toggleLabel}>
               <input type="checkbox" checked={verifiedOnly} onChange={e => setVerifiedOnly(e.target.checked)} className={styles.toggleInput} />
               <span className={styles.toggleSlider} />
               <span className={styles.toggleText}>{tt("ui.verified.only.6ee7", "Verified only")}</span>
-            </label>
+            </label>}
           </div>
 
           {loading && <div className={styles.cardGrid}>

@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { useState, useEffect, useCallback, useMemo } from 'react';
@@ -38,7 +39,8 @@ const STATUSES = [{
   label: 'Suspended'
 }, {
   value: 'kyc_pending',
-  label: 'KYC Pending'
+  label: 'KYC Pending',
+  needs: 'verification'
 }, {
   // Not a status of the account, but the question somebody actually opens
   // this page to ask: who has premium, and did we mean to give it to them.
@@ -63,6 +65,7 @@ function statusBadgeClass(s) {
 function UsersInner() {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const {
     admin,
     loading: authLoading,
@@ -227,7 +230,7 @@ function UsersInner() {
             {/* Filters */}
             <div className={shared.filtersRow}>
               <select className={shared.filterSelect} value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
-                {STATUSES.map(s => <option key={s.value} value={s.value}>{tx(s.label)}</option>)}
+                {STATUSES.filter(s => s.needs !== 'verification' || verification).map(s => <option key={s.value} value={s.value}>{tx(s.label)}</option>)}
               </select>
               <select className={shared.filterSelect} value={countryFilter} onChange={e => setCountryFilter(e.target.value)}>
                 <option value="">{tt("ui.all.countries.0b31", "All Countries")}</option>

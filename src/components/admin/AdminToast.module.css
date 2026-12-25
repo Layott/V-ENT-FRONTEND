@@ -30,13 +30,13 @@
 }
 
 .toast_success {
-  background: rgba(212, 175, 55, 0.15);
+  background: color-mix(in srgb, var(--v-ent-gold) 15%, #303136);
 
 }
 .toast_success .dot { background: var(--v-ent-gold); }
 
 .toast_error {
-  background: rgba(237, 28, 36, 0.15);
+  background: color-mix(in srgb, var(--v-ent-red) 15%, #303136);
 
 }
 .toast_error .dot { background: var(--v-ent-red); }
@@ -44,7 +44,7 @@
 .toast_info .dot { background: #64B5F6; }
 
 .toast_warn {
-  background: rgba(255, 193, 7, 0.12);
+  background: color-mix(in srgb, #FFC107 12%, #303136);
 
 }
 .toast_warn .dot { background: #FFC107; }

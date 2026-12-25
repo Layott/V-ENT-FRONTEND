@@ -22,6 +22,7 @@ import AdminNav from '@/components/admin/AdminNav';
 import AdminHeader from '@/components/admin/AdminHeader';
 import { useAdminAuth } from '@/components/admin/useAdminAuth';
 import { AdminToastProvider, useAdminToast } from '@/components/admin/AdminToast';
+import { useVerification } from '@/lib/platformModules';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { apiMessage } from '@/lib/apiMessage';
 import { formatNumber } from '@/lib/datetime';
@@ -35,6 +36,7 @@ const API = process.env.NEXT_PUBLIC_API_URL;
 
 function OrganizationsInner() {
   const tt = useT();
+  const verification = useVerification();
   const { admin, loading: authLoading, logout } = useAdminAuth();
   const toast = useAdminToast();
 
@@ -208,7 +210,7 @@ function OrganizationsInner() {
                       <th className={shared.hideMobile}>{tt('adminOrgs.colMembers', 'Members')}</th>
                       <th className={shared.hideMobile}>{tt('adminOrgs.colOwner', 'Run by')}</th>
                       <th>{tt('adminOrgs.colHolds', 'Holds')}</th>
-                      <th>{tt('adminOrgs.colVerified', 'Verified')}</th>
+                      <th>{verification ? tt('adminOrgs.colVerified', 'Verified') : tt('ui.actions.c3cd', 'Actions')}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -226,14 +228,14 @@ function OrganizationsInner() {
                         <td>{formatNumber(org.balance_vc)} VC</td>
                         <td>
                           <div className={shared.actGroup}>
-                            <button type="button" className={org.verified ? shared.actBan : shared.actApprove}
+                            {verification && <button type="button" className={`${shared.actBtn} ${org.verified ? shared.actBan : shared.actApprove}`}
                                     onClick={() => act(org, { action: 'verify', verified: !org.verified },
                                       org.verified ? tt('adminOrgs.unverified', 'No longer verified.')
                                         : tt('adminOrgs.verified', 'Verified.'))}>
                               {org.verified ? tt('adminOrgs.removeVerified', 'Remove')
                                 : tt('adminOrgs.markVerified', 'Verify')}
-                            </button>
-                            <button type="button" className={shared.actView}
+                            </button>}
+                            <button type="button" className={`${shared.actBtn} ${shared.actView}`}
                                     onClick={() => { setMoving(org); setTo(''); setAmount(''); setWhy(''); }}>
                               {tt('adminOrgs.moveFunds', 'Move funds')}
                             </button>
@@ -274,10 +276,10 @@ function OrganizationsInner() {
                  placeholder={tt('adminOrgs.descPlaceholder', 'What it does, in a sentence')}
                  onChange={(e) => setNewDesc(e.target.value)} />
           <div className={shared.modalActions}>
-            <button type="button" className={shared.actView} onClick={() => setCreating(false)}>
+            <button type="button" className={`${shared.actBtn} ${shared.actView}`} onClick={() => setCreating(false)}>
               {tt('ui.cancel', 'Cancel')}
             </button>
-            <button type="button" className={shared.actApprove}
+            <button type="button" className={`${shared.actBtn} ${shared.actApprove}`}
                     disabled={sending || !newName.trim() || !newOwner.trim()}
                     onClick={createOrg}>
               {sending ? tt('adminOrgs.creating', 'Creating...') : tt('adminOrgs.createDo', 'Create it')}
@@ -321,12 +323,12 @@ function OrganizationsInner() {
                  onChange={(e) => setWhy(e.target.value)} />
 
           <div className={shared.modalActions}>
-            <button type="button" className={shared.actApprove}
+            <button type="button" className={`${shared.actBtn} ${shared.actApprove}`}
                     disabled={sending || !to.trim() || !amount || !why.trim()}
                     onClick={moveFunds}>
               {sending ? tt('wallet.sending', 'Sending...') : tt('adminOrgs.moveDo', 'Move it')}
             </button>
-            <button type="button" className={shared.actView} onClick={() => setMoving(null)}>
+            <button type="button" className={`${shared.actBtn} ${shared.actView}`} onClick={() => setMoving(null)}>
               {tt('ui.cancel', 'Cancel')}
             </button>
           </div>

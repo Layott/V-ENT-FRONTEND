@@ -65,7 +65,7 @@ const COMING = [
   {
     key: 'identity',
     title: 'Identity',
-    line: 'Verification, emblems, and a profile that shows more of what you have done.',
+    line: 'Emblems, and a profile that shows more of what you have done.',
   },
 ];
 

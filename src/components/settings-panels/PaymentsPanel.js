@@ -1,6 +1,6 @@
 'use client';
 
-import { KYC_REQUIRED } from '@/lib/features';
+import { useVerification } from '@/lib/platformModules';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect, useCallback } from 'react';
 import { useSession } from 'next-auth/react';
@@ -39,6 +39,7 @@ const PaymentsPanel = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const {
     data: session
   } = useSession();
@@ -265,7 +266,7 @@ const PaymentsPanel = ({
           </div>
         </div>
 
-        {KYC_REQUIRED && !user?.kyc_verified ? <div className={styles.kycGate}>
+        {verification && !user?.kyc_verified ? <div className={styles.kycGate}>
             <div className={styles.kycGateIcon}>
               <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <rect x="3" y="11" width="18" height="11" rx="2" />

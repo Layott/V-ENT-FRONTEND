@@ -140,8 +140,8 @@ export const TIPS = {
     'Add money by card or bank transfer through Paystack or Flutterwave. Your card details '
     + 'go straight to them and never touch V-ENT.',
   walletWithdraw:
-    'Move money to a Nigerian bank account. Your identity has to be verified first - '
-    + 'that is a legal requirement for paying out real money.',
+    'Move money to a Nigerian bank account. Your wallet PIN is asked for, '
+    + 'and a person checks the request before it is paid.',
   saveCard:
     'Keeps the card for next time so you do not re-enter anything. V-ENT stores a token '
     + 'from Paystack, never your card number.',
@@ -332,8 +332,8 @@ export const TIPS = {
     'How many VENT COINS to buy. One VENT COIN is 1,000 naira, and the naira '
     + 'total is shown before you pay.',
   withdrawAmount:
-    'How many VENT COINS to turn back into naira. Your identity has to be '
-    + 'verified first, because paying out real money legally requires it.',
+    'How many VENT COINS to turn back into naira. The coins leave your wallet when '
+    + 'you ask, and a person checks the request before it is paid.',
   bankName:
     'The bank the money goes to. It has to be a Nigerian bank account in your '
     + 'own name; a payout to somebody else is refused.',
@@ -400,8 +400,8 @@ export const TIPS = {
     'Where every notification, receipt and reset link goes. Changing it needs '
     + 'the new address confirmed before it takes effect.',
   fullName:
-    'Your real name. Kept private, and used to check against your ID when you '
-    + 'verify, so it has to match the document.',
+    'Your real name. Kept private, and it should match the bank account you '
+    + 'withdraw to.',
   username:
     'How you appear everywhere on the site, and part of your profile address. '
     + 'Change it and the old address keeps working.',

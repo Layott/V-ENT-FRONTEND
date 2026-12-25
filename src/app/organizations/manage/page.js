@@ -1,5 +1,6 @@
 'use client';
 
+import { useVerification } from '@/lib/platformModules';
 import { apiMessage } from '@/lib/apiMessage';
 import ErrorState from '@/components/error-state/ErrorState';
 import { mediaUrl } from '@/lib/mediaUrl';
@@ -110,6 +111,7 @@ const ManageOrgContent = ({
 }) => {
   const tx = useTx();
   const tt = useT();
+  const verification = useVerification();
   const searchParams = useSearchParams();
   const router = useRouter();
   // No invented default: without ?id= there is no organization to manage.
@@ -679,7 +681,7 @@ const ManageOrgContent = ({
     if (!q) return true;
     return fuzzyMatches(q, m.user?.full_name) || fuzzyMatches(q, m.user?.username) || fuzzyMatches(q, m.role);
   });
-  const visibleTabs = TABS.filter(t => tabOffered(t, me, org));
+  const visibleTabs = TABS.filter(t => tabOffered(t, me, org) && (t.id !== 'verification' || verification));
   const showsTab = id => visibleTabs.some(t => t.id === id);
   const linkedTeamIds = new Set(teams.map(t => t.id));
   const availableTeams = allTeams.filter(t => !linkedTeamIds.has(t.id)).filter(t => {
@@ -1141,7 +1143,7 @@ const ManageOrgContent = ({
               orgRef={org?.slug || orgId}
               token={session?.user?.sessionToken}
               showToast={showToast} />}
-            {activeTab === 'verification' && <div className={styles.verifyWrap}>
+            {verification && activeTab === 'verification' && <div className={styles.verifyWrap}>
                 <section className={styles.panel}>
                   <div className={styles.verifyHead}>
                     <FaCheckCircle className={styles.verifyIcon} />
