@@ -195,6 +195,20 @@ export default function DocsClient({ index, sso }) {
        "data": {"players": [{"PSN ID": "KojoFC", "Full Name": "Kojo Mensah", "Email": "kojo@example.com"}]}}'`}
         </Code>
 
+        <h3 className={styles.h3}>{t('docs.registrationsMore', 'Teams, your own ids, and taking somebody out')}</h3>
+        <p className={styles.body}>
+          {t('docs.registrationsMoreBody',
+            'A record may carry outside_id, your own id for that player: sent again it answers already_in, '
+            + 'and a new name renames the account V-ENT made for them. In a team tournament, rows naming the '
+            + 'same team become one team, up to the team size; a team you did not send is never joined. To take '
+            + 'a player out, send DELETE with your outside_id or the username. Only players you added can be '
+            + 'taken out, until the tournament starts or its bracket is drawn.')}
+        </p>
+        <Code label={t('docs.exampleReq', 'Example')}>
+{`curl -X DELETE "${apiBase}/api/v1/tournaments/<slug>/registrations/<outside_id>/" \\
+  -H "Authorization: Bearer vent_pk_<key id>.<secret>"`}
+        </Code>
+
         {/* A match's station (inbox 744). */}
         <h3 className={styles.h3}>{t('docs.stationsIn', 'Setting which station a match is played on')}</h3>
         <p className={styles.body}>
