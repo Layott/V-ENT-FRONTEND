@@ -1,6 +1,7 @@
 'use client';
 
 import { useCurrency } from '@/lib/money';
+import RateSource from '@/components/rate-source/RateSource';
 import InfoTip from '@/components/info-tip/InfoTip';
 import { useState, useEffect, useMemo } from 'react';
 import shared from './settingsShared.module.css';
@@ -16,16 +17,6 @@ import { timezoneGroups, detectedTimezone } from '@/lib/timezones';
 // which is worse than not offering them. They come back when there are
 // translations to serve.
 
-const CURRENCIES = [{
-  v: 'NGN',
-  label: 'NGN - Nigerian Naira'
-}, {
-  v: 'USD',
-  label: 'USD - US Dollar'
-}, {
-  v: 'VC',
-  label: 'VC - VENT COINS (primary)'
-}];
 // Every zone, grouped and labelled with its offset. This was eleven
 // hand-typed entries, so a reader in Abidjan, Kinshasa, Casablanca, Dhaka or
 // Sao Paulo could not say where they were - on a platform whose whole point is
@@ -73,7 +64,6 @@ const LanguagePanel = ({
     start: startWalkthrough
   } = useWalkthrough();
   const [lang, setLang] = useState(current || language || 'en');
-  const [curr, setCurr] = useState('VC');
   // The browser's guess, not Lagos, when nothing is saved. Defaulting a
   // Ghanaian visitor to Nigeria is the same fault as the shortlist.
   const [tz, setTz] = useState(timezone || detectedTimezone() || 'UTC');
@@ -123,17 +113,28 @@ const LanguagePanel = ({
 
       {/* Which money prices are read in. A preference only: everything is
           still settled in naira, and the page says so rather than implying a
-          converted figure is what gets charged. */}
+          converted figure is what gets charged.
+
+          The only currency picker, and it saves to the ACCOUNT. There were two:
+          this one kept its answer in the browser, where the account's own
+          default (naira) overwrote it on the next page, so nobody signed in
+          ever saw a converted price; the other offered three currencies and
+          always opened on VENT COINS whatever was saved (30 December 2026). */}
       {rates && rates.length > 0 && <div className={shared.card}>
           <h3 className={shared.cardTitle}>{t('settings.currency')}</h3>
-          <p className={shared.cardSub}>{t('settings.currencyBlurb')}</p>
+          <p className={shared.cardSub}>{tt('settings.currencyOnlyBlurb', 'You pay in VENT COINS or naira. This also shows what a price is worth in another currency.')}</p>
           <div className={shared.formGroup}>
             <label className={shared.formLabel} htmlFor="currency">{t('settings.showPricesIn')}</label>
-            <select id="currency" className={shared.formSelect} value={preferred || ''} onChange={e => choose(e.target.value || null)}>
+            <select id="currency" className={shared.formSelect} value={preferred && preferred !== 'NGN' ? preferred : ''} onChange={e => {
+            const v = e.target.value;
+            choose(v || null);
+            persist({ currency: v || 'NGN' });
+          }}>
               <option value="">{t('settings.currencyAsListed')}</option>
-              {rates.map(c => <option key={c.code} value={c.code}>{c.code} - {c.name}</option>)}
+              {rates.filter(c => c.code !== 'NGN').map(c => <option key={c.code} value={c.code}>{c.code} - {c.name}</option>)}
             </select>
           </div>
+          <RateSource className={shared.cardSub} />
         </div>}
 
       <div className={shared.card}>
@@ -147,37 +148,21 @@ const LanguagePanel = ({
       </div>
 
       <div className={shared.card}>
-        <h3 className={shared.cardTitle}>{t('settings.currencyRegion')}</h3>
-        <p className={shared.cardSub}>{t('settings.currencyBlurb')}</p>
-
-        <div className={shared.formRow}>
-          <div className={shared.formGroup}>
-            <label className={shared.formLabel} htmlFor="curr"><span className="fieldLabelRow">{tt("ui.currency.display.30e8", "Currency display")} <InfoTip id="currencyDisplay" /></span></label>
-            <select id="curr" className={shared.formSelect} value={curr} onChange={e => {
-            const v = e.target.value;
-            setCurr(v);
-            persist({
-              currency: v
-            });
-          }}>
-              {CURRENCIES.map(c => <option key={c.v} value={c.v}>{tx(c.label)}</option>)}
-            </select>
-            <span className={shared.fieldHelper}>{tt("ui.vent.coins.remain.primary.bcfa", "VENT COINS remain the primary platform currency for transactions.")}</span>
-          </div>
-          <div className={shared.formGroup}>
-            <label className={shared.formLabel} htmlFor="tz"><span className="fieldLabelRow">{tt("ui.timezone.d1f7", "Timezone")} <InfoTip id="timezone" /></span></label>
-            <select id="tz" className={shared.formSelect} value={tz} onChange={e => {
-            const v = e.target.value;
-            setTz(v);
-            persist({
-              timezone: v
-            });
-          }}>
-              {tzGroups.map(g => <optgroup key={g.region} label={g.region === 'Yours' ? tt('settings.tzYours', 'Yours') : g.region}>
-                  {g.zones.map(z => <option key={`${g.region}_${z.id}`} value={z.id}>{z.label}</option>)}
-                </optgroup>)}
-            </select>
-          </div>
+        <h3 className={shared.cardTitle}>{tt('settings.timeTitle', 'Time and dates')}</h3>
+        <p className={shared.cardSub}>{tt('settings.timeBlurb', 'How times and dates are shown to you across V-ENT.')}</p>
+        <div className={shared.formGroup}>
+          <label className={shared.formLabel} htmlFor="tz"><span className="fieldLabelRow">{tt("ui.timezone.d1f7", "Timezone")} <InfoTip id="timezone" /></span></label>
+          <select id="tz" className={shared.formSelect} value={tz} onChange={e => {
+          const v = e.target.value;
+          setTz(v);
+          persist({
+            timezone: v
+          });
+        }}>
+            {tzGroups.map(g => <optgroup key={g.region} label={g.region === 'Yours' ? tt('settings.tzYours', 'Yours') : g.region}>
+                {g.zones.map(z => <option key={`${g.region}_${z.id}`} value={z.id}>{z.label}</option>)}
+              </optgroup>)}
+          </select>
         </div>
 
         <div className={shared.formGroup}>

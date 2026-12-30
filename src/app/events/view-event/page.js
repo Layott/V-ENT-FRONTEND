@@ -2,6 +2,7 @@
 
 import { withLocalDatesAsISO, formatNumber } from '@/lib/datetime';
 import { usePrice } from '@/lib/money';
+import RateSource from '@/components/rate-source/RateSource';
 import { eventCurrency, formatPrice, isForeign, tierIsFree } from '@/lib/eventMoney';
 import { useLanguage } from '@/i18n/LanguageProvider';
 import { apiMessage } from '@/lib/apiMessage';
@@ -1857,7 +1858,7 @@ export const ViewEventContent = ({
                     const {
                       converted
                     } = price(t.price_ngn, 'NGN', language);
-                    return converted ? <span>
+                    return converted ? <span className={styles.tierAbout}>
                               {tt("money.approx", "about {amount}").replace('{amount}', converted)}
                             </span> : null;
                   })()}
@@ -1915,6 +1916,9 @@ export const ViewEventContent = ({
                       </button>
                     </div>)}
                 </div>}
+                {/* Only where a price above really was converted. */}
+                {tickets.some(t => !t.is_free && !isForeign(t.currency)
+                  && price(t.price_ngn, 'NGN', language).converted) && <RateSource className={styles.tierStock} />}
               </div>}
 
             {/* VENDORS */}

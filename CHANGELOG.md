@@ -4,6 +4,13 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+### Added
+- Exchange rates (admin): the CBN's dollar, its day and when it was read, a margin to add to it, and "Follow the CBN rate" for a currency set by hand.
+- Ticket prices and Settings name the Central Bank of Nigeria and the day of the rate beside prices shown in another currency. An open page takes a new rate by itself.
+
+### Fixed
+- The currency picked in Settings is kept on the account. It was forgotten on the next page for anybody signed in, so they never saw a converted price. The second currency picker, which always opened on VENT COINS, is gone.
+
 ## v1.11.0 - 2026-12-30
 
 ### Added

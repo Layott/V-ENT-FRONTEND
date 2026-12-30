@@ -529,8 +529,8 @@ export const GUIDES = {
   '/admin/rates': {
     title: 'Exchange rates',
     what: 'What a coin is worth in other currencies, for display only.',
-    does: ['See the nightly feed', 'Refresh it by hand'],
-    note: 'These change what a price is SHOWN as. Nobody is ever charged in anything but naira.',
+    does: ['See the CBN dollar rate and set the margin added to it', 'Read the rates now, or type one by hand'],
+    note: 'These change what a price is shown as, never what somebody is charged.',
   },
   '/admin/games': {
     title: 'Games',

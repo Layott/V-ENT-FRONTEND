@@ -16,31 +16,36 @@ import { setAppRegion } from './appRegion';
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { getJson } from '@/lib/apiCache';
+import { useAutoRefresh } from '@/lib/useLiveData';
 
 const CurrencyContext = createContext(null);
 const PREFERENCE_KEY = 'vent.currency';
+// The server reads the CBN every fifteen minutes, so asking oftener than this
+// tells an open page nothing new.
+const RATES_EVERY = 5 * 60 * 1000;
 
 export function CurrencyProvider({
   children
 }) {
   const [rates, setRates] = useState(null);
+  // Whose dollar the rates come from, and its day. See RateSource.
+  const [dollar, setDollar] = useState(null);
   const [preferred, setPreferred] = useState(null);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/currencies/`);
-        const body = await res.json();
-        if (!cancelled && body?.status === 'success') setRates(body.data?.results || []);
-      } catch {
-        // Left null. Everything then shows the price as stored, which is the
-        // honest answer when the rates could not be asked for.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
+  const loadRates = useCallback(async () => {
+    try {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/auth/currencies/`);
+      const body = await res.json();
+      if (body?.status !== 'success') return;
+      setRates(body.data?.results || []);
+      setDollar(body.data?.dollar || null);
+    } catch {
+      // Left as it was: null shows the price as stored, which is the honest
+      // answer when the rates could not be asked for.
+    }
   }, []);
+  useEffect(() => { loadRates(); }, [loadRates]);
+  // A page left open follows the rate, and an admin's new margin, by itself.
+  useAutoRefresh(loadRates, [], { interval: RATES_EVERY, maxInterval: RATES_EVERY });
   useEffect(() => {
     try {
       const saved = localStorage.getItem(PREFERENCE_KEY);
@@ -138,8 +143,8 @@ export function CurrencyProvider({
   // depends on it. Nothing does that here today; the point is that it becomes
   // a refetch loop the first time somebody does, and it is invisible until it
   // reaches a slow connection.
-  const value = useMemo(() => ({ rates, preferred, choose, publishRegion, regionVersion }),
-    [rates, preferred, choose, publishRegion, regionVersion]);
+  const value = useMemo(() => ({ rates, dollar, preferred, choose, publishRegion, regionVersion }),
+    [rates, dollar, preferred, choose, publishRegion, regionVersion]);
 
   return <CurrencyContext.Provider value={value}>
       {children}
@@ -148,6 +153,7 @@ export function CurrencyProvider({
 export function useCurrency() {
   return useContext(CurrencyContext) || {
     rates: null,
+    dollar: null,
     preferred: null,
     choose: () => {}
   };
