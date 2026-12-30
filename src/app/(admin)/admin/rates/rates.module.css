@@ -8,15 +8,84 @@
   max-width: 80ch;
 }
 
-.feed {
+.dollar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1.25rem 2.5rem;
+  margin-bottom: 1rem;
   font-family: 'ClashGrotesk-Variable', sans-serif;
-  font-size: 0.75rem;
-  color: var(--ink-30, rgba(255, 255, 255, 0.3));
-  margin-bottom: 1.25rem;
 }
 
-.feed code {
+.dollarNow {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+
+.dollarTitle,
+.marginLabel {
+  display: block;
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--ink-65, rgba(255, 255, 255, 0.65));
+}
+
+.dollarFigure {
+  font-size: 2rem;
+  font-weight: 600;
+  color: #fff;
+  margin: 0.15rem 0 0.35rem;
+}
+
+.dollarNote {
+  font-size: 0.8rem;
+  line-height: 1.5;
   color: var(--ink-50, rgba(255, 255, 255, 0.5));
+  max-width: 62ch;
+}
+
+.dollarNote.stale {
+  color: #E5B94E;
+}
+
+.marginForm {
+  flex: 0 1 300px;
+}
+
+.marginRow {
+  display: flex;
+  gap: 0.6rem;
+  margin-top: 0.5rem;
+}
+
+.marginInput {
+  flex: 1 1 90px;
+  min-width: 0;
+  min-height: 44px;
+  background-color: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  font-family: inherit;
+  font-size: 1rem;
+  padding: 0 12px;
+  border-radius: 8px;
+}
+
+.marginInput:focus {
+  background-color: rgba(255, 255, 255, 0.1);
+}
+
+.rowActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.byHand {
+  color: #E5B94E;
+  font-weight: 500;
+  margin-right: 0.5rem;
 }
 
 .refreshBtn {
@@ -26,6 +95,7 @@
   font-weight: 600;
   font-size: 0.85rem;
   padding: 9px 16px;
+  min-height: 44px;
   border-radius: 8px;
   cursor: pointer;
   white-space: nowrap;
@@ -139,10 +209,10 @@
   color: #fff;
   font-family: 'ClashGrotesk-Variable', sans-serif;
   font-size: 0.76rem;
-  padding: 6px 12px;
+  padding: 6px 14px;
+  min-height: 44px;
   border-radius: 8px;
   cursor: pointer;
-  margin-left: auto;
 }
 
 .ghostBtn:hover {
@@ -150,7 +220,7 @@
 }
 
 @media (max-width: 700px) {
-  .ghostBtn {
+  .rowActions {
     margin-left: 0;
   }
 

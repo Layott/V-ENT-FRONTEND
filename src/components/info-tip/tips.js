@@ -382,9 +382,6 @@ export const TIPS = {
     'Which things reach you, and by which route. Security alerts cannot be '
     + 'switched off, because they are how you find out about somebody else '
     + 'signing in.',
-  currencyDisplay:
-    'The currency amounts are shown in. It changes only what you read; '
-    + 'everything is still held and paid in VENT COINS.',
   dateFormat:
     'How dates are written on the site. Day first, or month first.',
   defaultPayment:
