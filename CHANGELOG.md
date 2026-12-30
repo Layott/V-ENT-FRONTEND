@@ -4,6 +4,8 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.11.0 - 2026-12-30
+
 ### Added
 - The partner API guide says how a partner sends its own ids and team names, and how it takes out a player it added (English; French and Portuguese with the next translation pass).
 
