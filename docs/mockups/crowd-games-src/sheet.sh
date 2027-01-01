@@ -1,0 +1,1 @@
+S="$1"; timeout 60 "/c/Program Files/Google/Chrome/Application/chrome.exe" --headless=new --disable-gpu --user-data-dir="$S/prof-$2" --hide-scrollbars --window-size=1500,1140 --virtual-time-budget=2500 --screenshot="$S/shots/sh-$2.png" "file:///$S/sheet.html#$(python -c "import sys,urllib.parse;print(urllib.parse.quote(sys.argv[1]))" "$3")" >/dev/null 2>&1; rm -rf "$S/prof-$2"
