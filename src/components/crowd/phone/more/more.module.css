@@ -138,7 +138,10 @@
   cursor: default;
 }
 
-.up span { color: inherit; }
+/* The page gives every element a colour of its own, paths too: a shape takes its card's. */
+.up span,
+.up svg,
+.up path { color: inherit; }
 .up svg { width: 62%; fill: currentcolor; }
 
 .ball {
@@ -221,6 +224,13 @@
   font: inherit;
 }
 
+.card span,
+.card svg,
+.card path,
+.playable span,
+.playable svg,
+.playable path { color: inherit; }
+
 .card svg,
 .playable svg { width: 30px; fill: currentcolor; }
 
@@ -259,6 +269,8 @@
   gap: 8px;
 }
 
+.shapes svg,
+.shapes path { color: inherit; }
 .shapes svg { width: 22px; margin-right: 8px; fill: currentcolor; }
 
 .count {

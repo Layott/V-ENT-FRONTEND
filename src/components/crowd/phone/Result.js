@@ -33,6 +33,9 @@ export function Place({ state, mine }) {
     head = winner == null ? tt('crowdStage.level', 'Level')
       : winner === mine.team ? tt('crowd.play.youWon', 'You won') : tt('crowd.play.youLost', 'You lost');
     if (goals) line = `${state.teams[0]?.name} ${goals[0]}, ${state.teams[1]?.name} ${goals[1]}`;
+  } else if (mine.seat && game.standings?.length && !game.standings.some((row) => row.points > 0)) {
+    // Everybody on nothing is level at first, and nobody came first.
+    head = game.kind === 'bingo' ? tt('crowdStage.noBingo', 'No bingo this time') : tt('crowd.play.nobodyScored', 'Nobody scored this time');
   } else if (mine.seat?.rank) {
     head = tt('crowd.play.youCame', 'You came {place}').replace('{place}', nth(tt, mine.seat.rank));
     line = (state.players > 1 ? tt('crowd.play.outOf', 'Out of {n} players, with {p} points.')

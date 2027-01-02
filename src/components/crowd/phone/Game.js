@@ -15,7 +15,7 @@ import MORE from './more';
 import Extras, { Place, Top } from './Result';
 import useTaps from './useTaps';
 import You from './You';
-import { cardName, verdict } from './words';
+import { cardName, timeLeft, verdict } from './words';
 import styles from './phone.module.css';
 
 /** Games asked one question after another. */
@@ -92,7 +92,7 @@ export default function Game({
     <p className={styles.problem} role="alert">{apiMessage(tt, refused, 'crowd.play.sendFailed', 'That did not reach the show. Press again.')}</p>
   );
   const clock = (phase === 'ready' || phase === 'open') && (
-    <span className={styles.clock}>{phase === 'ready' ? tt('crowd.play.ready', 'Ready') : Math.ceil(left)}</span>
+    <span className={styles.clock}>{phase === 'ready' ? tt('crowd.play.ready', 'Ready') : timeLeft(left)}</span>
   );
   const team = mine.team != null ? state.teams[mine.team]?.name : '';
   const done = phase === 'done';

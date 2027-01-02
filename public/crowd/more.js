@@ -51,7 +51,7 @@
     // ---- predictions ---------------------------------------------------------------------
     function predictions(s, t) {
       joined(s); const p = s.p, c = s.clock, rv = s.beat === 'shown' ? t : -1, te = enter(s, t, say('predictions'));
-      asked(p.ask, te, 1080, 80); clockRing(s, te, 1265, 165);
+      asked(p.ask, te, 1030, 80); clockRing(s, te, 1265, 165);
       const n = p.opts.length, cols = n <= 3 ? n : n === 4 ? 2 : 3, rows = Math.ceil(n / cols), cw = (1260 - (cols - 1) * 24) / cols, ch = rows > 1 ? 210 : 380;
       const total = s.counts ? s.counts.reduce((a, b) => a + b, 0) || 1 : 1, known = rv >= 0 && p.right != null;
       p.opts.forEach((label, i) => {
@@ -78,7 +78,7 @@
     const SPLIT = () => [C.redDeep, C.goldDeep, C.step2, C.fillB];
     function thisOrThat(s, t) {
       joined(s); const p = s.p, c = s.clock, rv = s.beat === 'shown' ? t : -1, te = enter(s, t, say('thisOrThat'));
-      asked(p.ask, te, 1080, 76, 150); clockRing(s, te, 1310, 130);
+      asked(p.ask, te, 1060, 76, 150); clockRing(s, te, 1310, 130);
       const n = p.opts.length, total = s.counts ? s.counts.reduce((a, b) => a + b, 0) : 0, open = rv >= 0 ? at(rv, .15, .9, both) : 0;
       const parts = p.opts.map((_, i) => mix(1 / n, total ? .12 + (1 - .12 * n) * s.counts[i] / total : 1 / n, open)), most = s.counts ? Math.max(...s.counts) : 0;
       let x = 90;
@@ -224,7 +224,7 @@
     // ---- imposter ----------------------------------------------------------------------------
     function imposter(s, t) {
       joined(s); const p = s.p, c = s.clock, rv = s.beat === 'shown' ? t : -1, te = enter(s, t, say('imposterTitle'));
-      text(say('roundOf', { n: p.n, total: p.rounds }), 90, 70, 36, { fill: C.muted }); rise(say('topic', { topic: p.topic }), 90, 130, 56, at(te, 1.15, .5), { weight: 700, max: 520 });
+      text(say('roundOf', { n: p.n, total: p.rounds }), 90, 70, 36, { fill: C.muted }); rise(say('topic', { topic: p.topic }), 90, 130, 56, at(te, 1.15, .5), { weight: 700, max: 450 });
       const n = p.chairs.length, cx = 720, cy = 570, caught = rv > 1.4 && p.imposter != null;
       p.chairs.forEach((chair, i) => {
         const a = -PI / 2 + i * PI * 2 / n, x = cx + Math.cos(a) * 500, y = cy + Math.sin(a) * 270, q = at(te, 1.2 + i * .1, .5, back), turn = p.turn === chair.chair && s.beat !== 'shown', it = caught && chair.chair === p.imposter; if (q <= 0) return;
@@ -241,8 +241,8 @@
         const who = p.chairs.find(chair => chair.chair === p.turn);
         block(p.vote ? say('voteImposter') : who ? say('givesClue', { name: who.name }) : '', cx, cy - 40, 520, 56, 2);
         if (!p.vote && !p.typed) text(say('saidAloud'), cx, cy + 40, 36, { align: 'center', fill: C.muted });
-        if (s.beat === 'open') around(cx, cy + 130, .8, 0, () => ring(0, 0, 70, s));
-        if (p.vote) answers(s, 300, 980, 840);
+        if (s.beat === 'open') around(1330, 110, .8, 0, () => ring(0, 0, 84, s));
+        if (p.vote) answers(s, 300, 1002, 840);
       } else if (caught) {
         const it = p.chairs.find(chair => chair.chair === p.imposter);
         if (p.voided) block(say('roundVoid'), cx, cy, 520, 56, 3);

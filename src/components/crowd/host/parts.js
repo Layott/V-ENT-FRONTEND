@@ -81,7 +81,7 @@ export function Rows({ rows, onChange, blank, most, ready, title, children }) {
           {rows.length > 1 && (
             <div className={styles.row}>
               <button type="button" className={styles.quiet} onClick={() => onChange(rows.filter((_, i) => i !== at))}>
-                {tt('crowd.form.removeQuestion', 'Remove this question')}
+                {title ? tt('crowd.form.removeRound', 'Remove this round') : tt('crowd.form.removeQuestion', 'Remove this question')}
               </button>
             </div>
           )}

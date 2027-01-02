@@ -4,6 +4,7 @@
 // a key) holds the button, and is not in the page at any other time.
 import { useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
+import { formatNumber } from '@/lib/datetime';
 import { scored } from './words';
 import styles from '../phone.module.css';
 import more from './more.module.css';
@@ -92,7 +93,16 @@ export default function Imposter({ game, mine, play: held, phase, picked, choose
           ))}
         </ul>
       )}
-      {shown && mine.answer && <p className={styles.said} role="status">{scored(tt, mine.answer)}</p>}
+      {shown && !round.void && mine.answer && !play?.imposter && (
+        <p className={styles.said} role="status">{scored(tt, mine.answer)}</p>
+      )}
+      {/* The imposter's own vote wins nothing: what counts is whether they were caught. */}
+      {shown && play?.caught != null && (
+        <p className={styles.said} role="status">
+          {play.caught ? tt('crowd.phone.caught', 'They caught you.')
+            : tt('crowd.phone.notCaught', 'They did not catch you. {n} points.').replace('{n}', formatNumber(play.bluff))}
+        </p>
+      )}
     </>
   );
 }

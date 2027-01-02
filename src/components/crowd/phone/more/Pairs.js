@@ -56,7 +56,7 @@ export default function Pairs({ slug, secret, game, play, phase, left, onReload,
           );
         })}
       </div>
-      {mine && <p className={styles.meta}>{tt('crowd.phone.pairsFound', '{n} of {total} pairs').replace('{n}', mine.pairs).replace('{total}', game.play.pairs)}{left > 0 && phase === 'open' ? ` · ${Math.ceil(left)}` : ''}</p>}
+      {mine && <p className={styles.meta}>{tt('crowd.phone.pairsFound', '{n} of {total} pairs').replace('{n}', mine.pairs).replace('{total}', game.play.pairs)}</p>}
       {problem}
     </>
   );

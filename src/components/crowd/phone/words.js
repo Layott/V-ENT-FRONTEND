@@ -10,6 +10,12 @@ export function nth(tt, n) {
   return tt(...ORDINAL[!teen && last >= 1 && last <= 3 ? last : 4]).replace('{n}', n);
 }
 
+/** Seconds to go; over a minute as 3:44, so it is never read as a number in the game. */
+export function timeLeft(seconds) {
+  const n = Math.max(0, Math.ceil(seconds));
+  return n > 60 ? `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}` : n;
+}
+
 export function cardName(tt, card) {
   const ranks = {
     11: tt('crowd.card.jack', 'Jack'), 12: tt('crowd.card.queen', 'Queen'),
