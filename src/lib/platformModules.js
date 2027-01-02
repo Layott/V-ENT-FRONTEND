@@ -83,6 +83,13 @@ export function useUsdtPayouts() {
   return Boolean(flags?.usdt_payouts_enabled);
 }
 
+/** Whether crowd games are switched on (inbox 769). Nothing on the site links to
+ *  them until they are. */
+export function useCrowdGamesOpen() {
+  const flags = useContext(ModulesContext);
+  return Boolean(flags?.crowd_games_enabled);
+}
+
 /** Whether V-ENT verifies people and organisations at the moment.
  *
  *  The server decides (`vent_auth/kyc.py`, `VERIFICATION_ENABLED`) and this is

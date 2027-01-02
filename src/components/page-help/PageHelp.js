@@ -34,6 +34,8 @@ const SILENT = [
   /^\/onboarding/,
   /^\/tournaments\/overlay/,
   /^\/events\/scan/,
+  // A game in somebody's hand, and the picture for a stream (inbox 764).
+  /^\/play(\/|$)/,
   /^\/studio(\/|$)/,
   /^\/s\/[^/]+$/,
   // Inside somebody else's website, and the organiser's own (inbox 360):

@@ -336,6 +336,9 @@ export const PRIVATE_TITLES = {
   'community/post/[slug]': { en: 'Post', fr: 'Publication', pt: 'Publicação' },
   'community/scrim/create': { en: 'New challenge', fr: 'Nouveau défi', pt: 'Novo desafio' },
   'community/thread/[slug]': { en: 'Discussion', fr: 'Discussion', pt: 'Discussão' },
+  'crowd-games/[slug]/manage': { en: 'Run your show' },  // fr and pt in the translation pass
+  'play/[slug]/screen': { en: 'Crowd game screen' },
+  'play/[slug]/sponsor': { en: 'Sponsor this show' },
   'edit-team-profile/[slug]': { en: 'Edit team', fr: 'Modifier l’équipe', pt: 'Editar equipa' },
   'email-verified/[key]/[value]': { en: 'Email verified', fr: 'E-mail vérifié', pt: 'E-mail verificado' },
   'events/attendees': { en: 'Door list', fr: 'Liste d’entrée', pt: 'Lista de entrada' },

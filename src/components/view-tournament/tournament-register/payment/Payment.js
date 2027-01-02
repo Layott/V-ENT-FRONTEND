@@ -27,6 +27,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import { formatDateTime, formatNumber } from '@/lib/datetime';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
 import { inviteMessage } from '@/lib/invites';
+import PinInput from '@/components/pin-input/PinInput';
 const EMPTY_PIN = ['', '', '', ''];
 const CoinIcon = ({
   size = 16
@@ -528,11 +529,11 @@ const PaymentModal = ({
           {tt("ui.enter.digit.wallet.pin.2ead", "Enter your 4-digit wallet PIN to authorize")} {formatNumber(fee)} {tt("ui.vc.4ea1", "VC for")} {tournamentName}.
         </p>
         <div className={styles.pinRow}>
-          {pin.map((digit, idx) => <input
+          {pin.map((digit, idx) => <PinInput
         // eslint-disable-next-line react/no-array-index-key
         key={idx} ref={el => {
           pinRefs.current[idx] = el;
-        }} type="password" inputMode="numeric" pattern="[0-9]*" autoComplete="off" maxLength={1} value={digit} onChange={e => handlePinDigit(idx, e.target.value)} onKeyDown={e => handlePinKeyDown(idx, e)} className={`${styles.pinDigit} ${pinError ? styles.pinDigitError : ''}`} aria-label={`PIN digit ${idx + 1}`} disabled={pinVerifying || registering} />)}
+        }} pattern="[0-9]*" maxLength={1} value={digit} onChange={e => handlePinDigit(idx, e.target.value)} onKeyDown={e => handlePinKeyDown(idx, e)} className={`${styles.pinDigit} ${pinError ? styles.pinDigitError : ''}`} aria-label={`PIN digit ${idx + 1}`} disabled={pinVerifying || registering} />)}
         </div>
         {pinError && <div className={styles.paymentError}>{pinError}</div>}
       </>;

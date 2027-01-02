@@ -14,6 +14,7 @@ import { useTx } from '@/i18n/LanguageProvider';
 import { COUNTRIES } from '@/constants/countries';
 import { pinProblem, savePin } from '@/lib/walletPin';
 import { apiMessage } from '@/lib/apiMessage';
+import PinInput from '@/components/pin-input/PinInput';
 const STEPS = [{
   id: 'profile',
   label: 'Profile'
@@ -307,11 +308,11 @@ const OnboardingContent = () => {
                 <div className={styles.pinRow}>
                   <div className={styles.field}>
                     <label className={styles.label} htmlFor="onboardingPin">{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</label>
-                    <input id="onboardingPin" className={`${styles.input} ${styles.pinInput}`} type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} placeholder="••••" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                    <PinInput id="onboardingPin" className={`${styles.input} ${styles.pinInput}`} maxLength={4} placeholder="••••" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} />
                   </div>
                   <div className={styles.field}>
                     <label className={styles.label} htmlFor="onboardingPinConfirm">{tt("ui.confirm.pin.96b3", "Confirm PIN")}</label>
-                    <input id="onboardingPinConfirm" className={`${styles.input} ${styles.pinInput}`} type="password" inputMode="numeric" autoComplete="new-password" maxLength={4} placeholder="••••" value={pinConfirm} onChange={e => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))} />
+                    <PinInput id="onboardingPinConfirm" className={`${styles.input} ${styles.pinInput}`} maxLength={4} placeholder="••••" value={pinConfirm} onChange={e => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))} />
                   </div>
                 </div>
                 <p className={styles.hint}>{tt("onboarding.pinHint", "Four digits you type to approve a payment. Leave both empty to set it later in your wallet.")}</p>

@@ -45,6 +45,7 @@ import LineupRulesPanel from '@/components/cards/LineupRulesPanel';
 import DiscordChannels from '@/components/discord/DiscordChannels';
 import SquadRulesPanel from '@/components/cards/SquadRulesPanel';
 import SubmittedLineups from '@/components/cards/SubmittedLineups';
+import CrowdGamesLink from '@/components/crowd/CrowdGamesLink';
 import StudioPanel from '@/components/studio/StudioPanel';
 import { LeaveAsk, askToLeave, useUnsaved } from '@/components/overlays/leaveGuard';
 import FeedsReady from '@/components/tournament-manage/FeedsReady';
@@ -835,11 +836,12 @@ const ManageContent = ({ slug }) => {
                               ownerRef={tournament.slug || tournament.tournament_id}
                               token={token} showToast={showToast} />
             )}
-            {shown === 'production' && (
-              /* The studio and the organiser's own overlay files, in one grid. */
+            {shown === 'production' && <>
+              <CrowdGamesLink tournament={tournament.slug || tournament.tournament_id} />
+              {/* The studio and the organiser's own overlay files, in one grid. */}
               <StudioPanel tournamentRef={tournament.slug || tournament.tournament_id}
                            showToast={showToast} tabsRef={tabsRef} />
-            )}
+            </>}
             {shown === 'website' && <TournamentEmbedPanel tournament={tournament} token={token}
                                                           showToast={showToast} canManage={!!access?.can_manage} />}
             {shown === 'reminders' && <>

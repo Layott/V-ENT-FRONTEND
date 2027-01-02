@@ -28,6 +28,7 @@ import { appLocale } from '@/lib/appLocale';
 import { formatDateTime } from '@/lib/datetime';
 import styles from './shared-wallet.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
+import PinInput from '@/components/pin-input/PinInput';
 
 const API = process.env.NEXT_PUBLIC_API_URL;
 
@@ -156,8 +157,7 @@ export default function SharedWallet({ kind, reference, name }) {
               <label className={styles.label} htmlFor="sw-newpin">
                 {tt('wallet.choosePin', 'Choose a 4 to 6 digit PIN')}
               </label>
-              <input id="sw-newpin" name="sw-newpin" className={styles.input}
-                     type="password" inputMode="numeric" autoComplete="off"
+              <PinInput id="sw-newpin" name="sw-newpin" className={styles.input}
                      value={newPin}
                      onChange={(e) => setNewPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
               <button type="button" className={`${styles.primaryBtn} grnBTN`}
@@ -208,8 +208,7 @@ export default function SharedWallet({ kind, reference, name }) {
               <label className={styles.label} htmlFor="sw-pin">
                 {tt('wallet.pin', 'Wallet PIN')}
               </label>
-              <input id="sw-pin" name="sw-pin" className={styles.input}
-                     type="password" inputMode="numeric" autoComplete="off"
+              <PinInput id="sw-pin" name="sw-pin" className={styles.input}
                      value={pin}
                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
 

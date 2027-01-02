@@ -41,6 +41,16 @@ async function readList(path) {
   }
 }
 
+/** Whether crowd games are switched on: their pages are listed only then. */
+async function crowdGamesOpen() {
+  try {
+    const res = await fetch(`${API}/auth/platform/modules/`, { next: { revalidate } });
+    return Boolean((await res.json())?.data?.feature_flags?.crowd_games_enabled);
+  } catch {
+    return false;
+  }
+}
+
 // One row per language.
 //
 // A page that exists in three languages is three addresses, and a sitemap that
@@ -125,6 +135,11 @@ export default async function sitemap() {
     entry('/privacy-policy', { changeFrequency: 'yearly', priority: 0.2 }),
     entry('/terms', { changeFrequency: 'yearly', priority: 0.2 }),
   ];
+  // Games people watching a stream play on their phones (inbox 764).
+  if (await crowdGamesOpen()) {
+    staticPages.push(entry('/crowd-games', { changeFrequency: 'weekly', priority: 0.6 }),
+      entry('/play', { changeFrequency: 'monthly', priority: 0.5 }));
+  }
 
   const [tournaments, events, teams, clubs, organizations, plans, profiles, series, battles, circuits, leagues, threads, posts, overlays] = await Promise.all([
     readList('/tournament/get-all-tournaments/'),

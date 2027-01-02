@@ -1017,6 +1017,13 @@
    heading and one sentence, on the same panel the real graphic uses, so it
    reads as a graphic waiting rather than as a dead browser source. */
 
+.crowd {
+  display: block;
+  height: 100%;
+  object-fit: contain;
+  width: 100%;
+}
+
 .empty {
   align-items: center;
   background: #17171a;

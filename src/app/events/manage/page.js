@@ -40,6 +40,7 @@ import StudioPanel from '@/components/studio/StudioPanel';
 import { askToLeave } from '@/components/overlays/leaveGuard';
 import EventTournamentsPanel from '@/components/events/EventTournamentsPanel';
 import RunOfShowPanel from '@/components/run-of-show/RunOfShowPanel';
+import CrowdGamesLink from '@/components/crowd/CrowdGamesLink';
 import EventGamesPanel from '@/components/party-games/EventGamesPanel';
 import EventSitePanel from '@/components/event-site/EventSitePanel';
 import VendorSlotsPanel from '@/components/vendor-slots/VendorSlotsPanel';
@@ -2799,11 +2800,10 @@ export const ManageEventContent = ({
 
               {/* Party games at the event (inbox 434, 439): the catalogue of
                   fifty, the organiser's own, who wants to play. */}
-              {tab === 'games' && <EventGamesPanel
-                eventRef={eventRef}
-                token={token}
-                showToast={setNotice}
-              />}
+              {tab === 'games' && <>
+                <CrowdGamesLink event={eventRef} />
+                <EventGamesPanel eventRef={eventRef} token={token} showToast={setNotice} />
+              </>}
 
               {tab === 'run-of-show' && <RunOfShowPanel
                 kind="event"

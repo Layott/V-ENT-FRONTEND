@@ -33,6 +33,7 @@ import NeedsAccount from '@/components/needs-account/NeedsAccount';
 import styles from './trade-here.module.css';
 import { useAutoRefresh } from '@/lib/useLiveData';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import PinInput from '@/components/pin-input/PinInput';
 
 const TradeHere = ({ eventRef, eventName }) => {
   const tt = useT();
@@ -222,9 +223,7 @@ const TradeHere = ({ eventRef, eventName }) => {
 
           {needsPin && <label className={styles.field}>
             <span className={styles.label}>{tt('slots.pin', 'Your wallet PIN')}</span>
-            <input className={styles.input} type="password" inputMode="numeric"
-                   maxLength={6} value={pin} autoComplete="off"
-                   onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
+            <PinInput className={styles.input} maxLength={6} value={pin} onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))} />
           </label>}
 
           {problem && <p className={styles.problem}>{problem}</p>}

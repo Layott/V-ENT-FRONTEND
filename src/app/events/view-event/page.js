@@ -78,6 +78,7 @@ import { keepRating } from '@/lib/reviews';
 import BuyBox, { Lead, MainButton, Promises } from '@/components/ladder/Ladder';
 import BuyBar from '@/components/ladder/BuyBar';
 import ladder from '@/components/ladder/ladder.module.css';
+import PinInput from '@/components/pin-input/PinInput';
 import { eventPromises } from '@/lib/promises';
 import { cheapestTier, eventGets } from '@/lib/whatYouGet';
 import { coinsToNgn, formatNgn } from '@/lib/currency';
@@ -2312,7 +2313,7 @@ export const ViewEventContent = ({
             display: 'block'
           }}>
                     <label className={styles.confirmLabel} htmlFor="event-buy-pin">{tt("ui.wallet.pin.2cdf", "Wallet PIN")}</label>
-                    <input id="event-buy-pin" type="password" inputMode="numeric" maxLength={6} className={styles.pinInput} placeholder="••••" value={buyPin} onChange={e => setBuyPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="off" />
+                    <PinInput id="event-buy-pin" maxLength={6} className={styles.pinInput} placeholder="••••" value={buyPin} onChange={e => setBuyPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                   </div>}
                 {buyError && <p className={styles.modalError}>{buyError}</p>}
 

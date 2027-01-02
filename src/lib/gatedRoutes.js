@@ -73,6 +73,8 @@ export const PROTECTED_PATTERNS = [
   /^\/organizations\/[^/]+\/manage$/,
   // Setting which station a match is played on (inbox 753).
   /^\/tournaments\/[^/]+\/floor$/,
+  // A host runs their crowd game show from here (inbox 764).
+  /^\/crowd-games\/[^/]+\/manage$/,
   // A circuit and a league are run from /manage under their slug.
   /^\/circuits\/(leagues\/)?[^/]+\/manage$/,
   // Registering IS the action. Signed out, this handed somebody the whole

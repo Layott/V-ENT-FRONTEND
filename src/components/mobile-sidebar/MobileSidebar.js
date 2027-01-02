@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { LuChevronDown } from 'react-icons/lu';
-import { useComingSoon } from '@/lib/platformModules';
+import { useComingSoon, useCrowdGamesOpen } from '@/lib/platformModules';
 import { useRoutePath } from '@/lib/routePath';
 import Link from 'next/link';
 // import { BiHomeCircle } from "react-icons/bi";
 import { MdOutlineEvent } from "react-icons/md";
 import { FaUsers, FaTv, FaUserFriends } from 'react-icons/fa';
-import { PiRankingBold } from "react-icons/pi";
+import { PiRankingBold, PiDeviceMobileBold } from "react-icons/pi";
 import { IoWalletOutline } from "react-icons/io5";
 import { FiShoppingBag } from "react-icons/fi";
 import { RiShoppingCart2Line } from "react-icons/ri";
@@ -29,6 +29,7 @@ const MobileSidebar = ({
   // Reads the console's module switches, falling back to the built-in list
   // until they arrive.
   const isComingSoon = useComingSoon();
+  const crowdGames = useCrowdGamesOpen();
   const tt = useT();
   // The admin entry is shown to staff only, the same condition the desktop
   // sidebar uses.
@@ -270,6 +271,12 @@ const MobileSidebar = ({
                     </li>
                   );
                 })}
+
+                {crowdGames && <li className={`${styles.sidebarItem} ${isActive('/crowd-games') ? styles.activeLink : ''}`}>
+                    <Link href={'/crowd-games'} className={styles.iconTextLink}>
+                        {tt('nav.crowdGames', 'Crowd games')} <PiDeviceMobileBold className={styles.sidebarIcon} />
+                    </Link>
+                </li>}
 
                 <li className={`${styles.sidebarItem} ${isActive('/rankings') ? styles.activeLink : ''}`}>
                     <Link href={'/rankings'} className={styles.iconTextLink}>

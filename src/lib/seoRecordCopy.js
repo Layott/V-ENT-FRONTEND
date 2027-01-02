@@ -26,6 +26,14 @@ const COPY = {
     'notFound.page.title': 'Page not found',
     'unavailable.description': 'This page could not be loaded just now. Try again in a moment.',
 
+    'crowdGames.title': 'Crowd games for streams and events',
+    'crowdGames.playTitle': 'Play {name}',
+    'crowdGames.play': 'Play {name} on your phone. Crowd games hosted by {host} on V-ENT. Code {code}.',
+    'crowdGames.sponsorTitle': 'Sponsor {name}',
+    'crowdGames.sponsor': 'Put the prize money aside for a crowd game show on V-ENT.',
+    'crowdGames.what': 'Games the people watching your stream or event play on their phones, drawn live on the screen: '
+      + 'trivia, last one standing, tug of war, sprint, penalty shoot-out, higher or lower and a picker wheel.',
+
     'notFound.event.title': 'Event not found',
     'notFound.event.description': 'This event does not exist, or it is no longer listed.',
     'moved.event.title': 'Event moved',

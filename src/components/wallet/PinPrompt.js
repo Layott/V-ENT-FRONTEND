@@ -26,6 +26,7 @@ import { LuX } from 'react-icons/lu';
 import { useT } from '@/i18n/LanguageProvider';
 import styles from './pin-prompt.module.css';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import PinInput from '@/components/pin-input/PinInput';
 
 export default function PinPrompt({
   open,
@@ -96,13 +97,10 @@ export default function PinPrompt({
         <label className={styles.label} htmlFor="wallet-pin">
           {tt('wallet.pinPrompt.field', 'Four digits')}
         </label>
-        <input
+        <PinInput
           id="wallet-pin"
           ref={field}
           className={styles.input}
-          type="password"
-          inputMode="numeric"
-          autoComplete="off"
           maxLength={4}
           placeholder="••••"
           value={pin}

@@ -17,6 +17,7 @@ import { ventFetch } from '@/components/tournament-lib/tournamentApi';
 import PayShortfall from '@/components/pay/PayShortfall';
 import styles from './game-pay.module.css';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import PinInput from '@/components/pin-input/PinInput';
 
 /**
  * @param game     the game being paid for (fee_vc, fee_total_vc, starts_at)
@@ -114,8 +115,7 @@ export default function GamePay({ game, name, ticket, path, token, onPaid, onClo
 
         <label className={styles.field}>
           <span>{tt('ui.wallet.pin.2cdf', 'Wallet PIN')}</span>
-          <input type="password" inputMode="numeric" maxLength={6} autoComplete="off"
-                 className={styles.pin} placeholder="••••" value={pin}
+          <PinInput maxLength={6} className={styles.pin} placeholder="••••" value={pin}
                  onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
         </label>
 

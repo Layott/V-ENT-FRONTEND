@@ -9,8 +9,25 @@
  */
 (function (root) {
   const W = 1920, H = 1080, PI = Math.PI;
-  const C = { bg: '#18181b', band: '#1d1d21', panel: '#212225', step: '#2a2b30', step2: '#33343a', text: '#F2F2F3', muted: '#b4b4b8',
-    red: '#ED1C24', redDeep: '#7d1519', gold: '#D4AF37', goldDeep: '#75601d', green: '#4caf50', greenInk: '#0c1d0d', dark: '#17140a', paper: '#f4f1ea' };
+  const BASE = { bg: '#18181b', band: '#1d1d21', panel: '#212225', step: '#2a2b30', step2: '#33343a', text: '#F2F2F3', muted: '#b4b4b8',
+    red: '#ED1C24', redDeep: '#7d1519', redDark: '#8f1218', redPale: '#ff8a8e', onRed: '#F2F2F3', gold: '#D4AF37', goldDeep: '#75601d', goldPale: '#f0dc9a', onGold: '#17140a',
+    green: '#4caf50', greenInk: '#0c1d0d', dark: '#17140a', paper: '#f4f1ea', hall: '#26262b', pit: '#121215', pit2: '#101013', fillA: '#44454d', fillB: '#4c4d56', seat: '#3a3b42', seat2: '#55565e' };
+  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  /* Towards white above 0, towards black below it. */
+  const shade = (hex, k) => `#${rgb(hex).map(v => Math.round(k < 0 ? v * (1 + k) : v + (255 - v) * k).toString(16).padStart(2, '0')).join('')}`;
+  const light = hex => rgb(hex).map(v => v / 255).map(v => (v <= .03928 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)).reduce((a, v, i) => a + v * [.2126, .7152, .0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + .05) / (y + .05); };
+  const inkOn = hex => (contrast(hex, BASE.text) >= contrast(hex, BASE.dark) ? BASE.text : BASE.dark);
+  const isHex = v => /^#[0-9a-f]{6}$/i.test(v || '');
+  /* The show's own colours (inbox 777): `main` is the accent and the first side, `second` the
+   * highlight and the second side, `back` the background. One left out keeps V-ENT's. */
+  function palette(own) {
+    const c = { ...BASE }, o = own || {};
+    if (isHex(o.main)) Object.assign(c, { red: o.main, redDeep: shade(o.main, -.48), redDark: shade(o.main, -.4), redPale: shade(o.main, .5), onRed: inkOn(o.main) });
+    if (isHex(o.second)) Object.assign(c, { gold: o.second, goldDeep: shade(o.second, -.45), goldPale: shade(o.second, .5), onGold: inkOn(o.second) });
+    if (isHex(o.back)) Object.assign(c, { bg: o.back, band: shade(o.back, .025), panel: shade(o.back, .045), step: shade(o.back, .09), step2: shade(o.back, .13), hall: shade(o.back, .06), pit: shade(o.back, -.25), pit2: shade(o.back, -.35), fillA: shade(o.back, .2), fillB: shade(o.back, .24), seat: shade(o.back, .15), seat2: shade(o.back, .27), muted: shade(o.back, .7) });
+    return c;
+  }
   const SANS = '"ClashGrotesk-Variable", Arial, sans-serif', SERIF = 'Fraunces, Georgia, serif';
   const SKIN = ['#8d5a3a', '#6f4229', '#a86f47', '#5b3420', '#c08a5e'], HAIR = ['#1c1410', '#2a1a12', '#120d0b'];
 
@@ -21,7 +38,17 @@
   const hash = n => { const x = Math.sin(n * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); };
   const count = (a, b, k) => Math.round(mix(a, b, k)).toLocaleString('en-NG');
 
-  function create(ctx) {
+  /* Every word the stage draws. A page hands in the same keys in the viewer's language. */
+  const WORDS = { playOnPhone: 'Play on your phone', searchAndType: 'Search V-ENT and type', playing: '{n} playing', question: 'Question {n}', ofTotal: 'of {total}', questionOf: 'Question {n} of {total}',
+    stillIn: 'still in', nStillIn: '{n} still in', haveAnswered: '{n} have answered', scores: 'Scores', finalResult: 'Final result', lastOne: 'Last one standing', outlasted: 'Outlasted {n} people', mostPoints: '{n} were still in. Most points wins.',
+    nPulling: '{n} pulling', rate: '{n} pulls a second each', least: 'Pulling least: {name}, {n}', pull: 'PULL', level: 'Level', winning: '{name} is winning', wins: '{name} wins', pulledMost: '{name} pulled the most: {n}', dead: 'Dead level',
+    sprint: 'Sprint', neck: 'Neck and neck', leads: '{name} leads by {n}', running: '{n} running', atBack: 'At the back: {name}, {n}', go: 'GO', areIn: '{n} of {total} are in', isIn: '{name} is in', whoIsIt: 'Who is it?', alsoPicked: 'Also picked', outOf: 'Picked from {n}',
+    kickOf: 'Kick {n} of {total}', shoots: '{name} shoots', saved: 'SAVED', goal: 'GOAL', aimed: '{n}% of {name} aimed there', cardOf: 'Card {n} of {total}', higherOrLower: 'Higher or lower?', higher: 'Higher', lower: 'Lower', calledIt: '{n} called it', left: 'Left', middle: 'Middle', right: 'Right' };
+  const number = n => Number(n).toLocaleString('en-NG');
+
+  function create(ctx, words, colours) {
+    const C = palette(colours);
+    const say = (key, v) => ((words && words[key]) || WORDS[key]).replace(/\{(\w+)\}/g, (_, k) => v[k]);
     const box = (x, y, w, h, r, fill) => { ctx.beginPath(); ctx.roundRect(x, y, Math.max(0, w), Math.max(0, h), r); ctx.fillStyle = fill; ctx.fill(); };
     const poly = (pts, fill) => { ctx.beginPath(); pts.forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.closePath(); ctx.fillStyle = fill; ctx.fill(); };
     const font = (size, weight = 600, face = SANS) => { ctx.font = `${weight} ${size}px ${face}`; };
@@ -77,7 +104,7 @@
     const walk = (c, i) => { const b = Math.sin(c * 11 + i); return { lean: .12, lift: Math.abs(b) * .03, legA: [b * .6, -.3], legB: [-b * .6, -.3], armA: [-b * .7, .7], armB: [b * .7, .7] }; };
     const cheer = (c, i) => { const j = Math.abs(Math.sin(c * 4.6 + i * 1.3)), w = Math.sin(c * 9 + i); return { lift: j * .17, glad: true, armA: [2.25 + w * .14, .5], armB: [-2.25 + w * .14, -.5], legA: [.18 + j * .25, -j * .7], legB: [-.18 - j * .1, j * .2] }; };
     const flail = (c, i) => { const w = Math.sin(c * 22 + i); return { armA: [2.3 + w * .5, .3], armB: [-2.3 + w * .5, -.3], legA: [.5 + w * .4, .2], legB: [-.5 + w * .4, -.2] }; };
-    const SHIRTS = [C.red, C.gold, C.paper, '#4a4b52', C.red, '#8f1218', C.gold];
+    const SHIRTS = [C.red, C.gold, C.paper, '#4a4b52', C.red, C.redDark, C.gold];
     const shirtOf = i => SHIRTS[Math.floor(hash(i + 31) * SHIRTS.length)];
 
     /* Where person n of `total` stands. Rows fill from the front, and stay centred. */
@@ -104,11 +131,11 @@
     function joinPanel(s, t) {
       const k = at(t, .15, .6), x = mix(W + 20, 1440, k); if (k <= 0) return;
       poly([[x - 50 * (1 - k), 0], [W, 0], [W, H], [x - 160 * (1 - k), H]], C.red);
-      const cx = x + 240; text('Play on your phone', cx, 112, 46, { align: 'center', weight: 700, max: 420 });
-      if (s.tiktok) text('Search V-ENT and type', cx, 480, 38, { align: 'center', weight: 500 });
+      const cx = x + 240; text(say('playOnPhone'), cx, 112, 46, { align: 'center', weight: 700, max: 420 });
+      if (s.tiktok) text(say('searchAndType'), cx, 480, 38, { align: 'center', weight: 500 });
       else { around(cx, 400, back(clamp((t - .5) / .5)), 0, () => { box(-165, -165, 330, 330, 22, C.paper); const m = 290 / s.qr.size; ctx.scale(m, m); ctx.translate(-s.qr.size / 2, -s.qr.size / 2); ctx.fillStyle = '#131316'; ctx.fill(s.qr.path || (s.qr.path = new Path2D(s.qr.d))); }); text(s.address, cx, 672, 38, { align: 'center', weight: 500 }); }
-      const y = s.tiktok ? 580 : 760; [...s.code].forEach((ch, i) => { const q = back(clamp((t - .8 - i * .07) / .4)); if (q > 0) around(cx + (i - 2.5) * 62, y - 26, q, 0, () => text(ch, 0, 0, 82, { align: 'center', base: 'middle', weight: 700 })); });
-      text(`${count(0, s.players, at(t, .6, 1))} playing`, cx, 1000, 38, { align: 'center', weight: 600 });
+      const y = s.tiktok ? 580 : 760, code = [...s.code]; font(82, 700); const wide = code.map(ch => ctx.measureText(ch).width + 10), all = wide.reduce((a, b) => a + b, 0), fit = Math.min(1, 410 / all); let left = cx - all * fit / 2; code.forEach((ch, i) => { const q = back(clamp((t - .8 - i * .07) / .4)), at0 = left + wide[i] * fit / 2; left += wide[i] * fit; if (q > 0) around(at0, y - 26, q * fit, 0, () => text(ch, 0, 0, 82, { align: 'center', base: 'middle', weight: 700 })); });
+      text(say('playing', { n: count(0, s.players, at(t, .6, 1)) }), cx, 1000, 38, { align: 'center', weight: 600 });
     }
     function ring(x, y, r, s) {
       const k = clamp(s.left / s.dur), n = Math.ceil(s.left), hot = s.left <= 3 && s.left > 0, beat = hot ? 1 + .22 * Math.pow(1 - (n - s.left), 4) : 1;
@@ -121,77 +148,78 @@
       text(s.sub, 90 - (1 - at(t, .1, .5)) * 300, 130, 42, { fill: C.muted });
       title.lines.forEach((l, i) => rise(l, 90, 290 + i * title.size * 1.05, title.size, at(t, .2 + i * .12, .7), { face: SERIF, weight: 700 }));
       const y = 290 + (title.lines.length - 1) * title.size * 1.05; rise(s.how, 90, y + 90, 46, at(t, .55, .6), { weight: 500, fill: C.muted, max: 1260 });
-      if (s.prize) { const k = at(t, .8, .5, back); if (k > 0) around(90, y + 185, k, 0, () => { font(42, 700); const w = ctx.measureText(s.prize).width + 60; box(0, -42, w, 84, 14, C.gold); text(s.prize, 30, 3, 42, { weight: 700, fill: C.dark, base: 'middle' }); }); }
+      if (s.prize) { const k = at(t, .8, .5, back); if (k > 0) around(90, y + 185, k, 0, () => { font(42, 700); const w = ctx.measureText(s.prize).width + 60; box(0, -42, w, 84, 14, C.gold); text(s.prize, 30, 3, 42, { weight: 700, fill: C.onGold, base: 'middle' }); }); }
       const n = shown(s.players, s.players, 64), h = 128;
       for (let i = n - 1; i >= 0; i--) { const g = slot(i, n, 90, 1350, 1040, h), from = .7 + i * .035, k = clamp((t - from) / 1.3); if (k <= 0) continue; const x = mix(-120, g.x, k < 1 ? k : 1), hop = Math.max(0, Math.sin(c * 2.1 + hash(i) * 40) - .93) * 1.6; person(x, g.y, h, i, { shirt: shirtOf(i), pose: k < 1 ? walk(c, i) : { ...idle(c, i), lift: hop } }); }
       joinPanel(s, t);
     }
 
     function question(s, t) {
-      const last = s.game === 'last', mw = last ? W : 1440, te = s.beat === 'open' ? t : 99, rv = s.beat === 'shown' ? t : -1, q = s.q, c = s.clock;
+      const many = s.q.opts.length > 4, last = s.game === 'last', mw = last ? W : 1440, te = s.beat === 'open' ? t : 99, rv = s.beat === 'shown' ? t : -1, q = s.q, c = s.clock;
       if (!last) joinPanel(s, 99);
       const go = at(te, .95, .3, inn); // the number card leaves, the question arrives
-      if (go < 1) { ctx.save(); ctx.translate(0, -go * 700); slam(`Question ${q.n}`, mw / 2, 470, 190, clamp(te / .4), { face: SERIF, weight: 700 }); text(`of ${q.total}`, mw / 2, 640, 54, { align: 'center', fill: C.muted }); ctx.restore(); }
-      text(`Question ${q.n} of ${q.total}`, 90 - (1 - at(te, 1.1, .4)) * 500, 112, 40, { fill: C.muted });
-      const fq = fitted(q.text, mw - 420, last ? 78 : 96, last ? 2 : 3, SERIF);
+      if (go < 1) { ctx.save(); ctx.translate(0, -go * 700); slam(say('question', { n: q.n }), mw / 2, 470, 190, clamp(te / .4), { face: SERIF, weight: 700 }); text(say('ofTotal', { total: q.total }), mw / 2, 640, 54, { align: 'center', fill: C.muted }); ctx.restore(); }
+      text(say('questionOf', { n: q.n, total: q.total }), 90 - (1 - at(te, 1.1, .4)) * 500, 112, 40, { fill: C.muted });
+      const fq = fitted(q.text, mw - 420, last ? 78 : many ? 84 : 96, last ? 2 : 3, SERIF);
       fq.lines.forEach((l, i) => rise(l, 90, (last ? 205 : 235) + i * fq.size * 1.12, fq.size, at(te, 1.15 + i * .13, .6), { face: SERIF, weight: 700 }));
       if (s.beat !== 'shown') { const k = at(te, 1.5, .45, back); if (k > 0) around(mw - 175, 165, k, 0, () => ring(0, 0, 84, s)); }
       const total = q.counts.reduce((a, b) => a + b, 0) || 1, order = q.counts.map((n, i) => i).filter(i => i !== q.right).sort((a, b) => q.counts[a] - q.counts[b]);
-      const two = q.opts.length > 1, cw = (mw - 180 - 30) / 2, oh = last ? 122 : 170, oy = last ? 380 : 600;
+      const two = q.opts.length > 1, cw = (mw - 180 - 30) / 2, gapY = many && last ? 14 : 26, oh = last ? (many ? 86 : 122) : many ? 118 : 170, oy = last ? 380 : many ? 548 : 600;
       const card = i => {
-        const k = at(te, 1.55 + i * .11, .5, back); if (k <= 0) return; const x = 90 + (i % 2) * (cw + 30), y = oy + Math.floor(i / 2) * (oh + 26) + (1 - k) * 420, right = i === q.right, share = q.counts[i] / total;
+        const k = at(te, 1.55 + i * .11, .5, back); if (k <= 0) return; const x = 90 + (i % 2) * (cw + 30), y = oy + Math.floor(i / 2) * (oh + gapY) + (1 - k) * 420, right = i === q.right, share = q.counts[i] / total;
         const gone = rv >= 0 && !right ? at(rv, 1.1 + order.indexOf(i) * .28, .35) : 0, win = rv >= 0 && right ? clamp((rv - 2.15) / .55) : 0;
         const wait = s.beat === 'closed' ? Math.max(0, Math.sin(c * 5 - i * .9)) * .018 : 0;
         ctx.save(); ctx.globalAlpha = 1 - gone * .68; around(x + cw / 2, y + oh / 2 + gone * 10, (win ? mix(1, 1.05, back(win)) : 1 - gone * .05) + wait, 0, () => {
           const l = -cw / 2, u = -oh / 2; box(l, u, cw, oh, 20, win > .02 ? C.green : C.step);
-          if (rv >= 0 && win <= .02) { ctx.save(); ctx.beginPath(); ctx.roundRect(l, u, cw, oh, 20); ctx.clip(); ctx.fillStyle = '#44454d'; ctx.fillRect(l, u, cw * share * at(rv, .1, .9), oh); ctx.restore(); }
-          box(l + 22, u + 22, oh - 44, oh - 44, 14, win > .02 ? C.greenInk : C.gold); text('ABCDEF'[i], l + oh / 2, 4, oh * .42, { align: 'center', base: 'middle', weight: 700, fill: win > .02 ? C.text : C.dark });
+          if (rv >= 0 && win <= .02) { ctx.save(); ctx.beginPath(); ctx.roundRect(l, u, cw, oh, 20); ctx.clip(); ctx.fillStyle = C.fillA; ctx.fillRect(l, u, cw * share * at(rv, .1, .9), oh); ctx.restore(); }
+          box(l + 22, u + 22, oh - 44, oh - 44, 14, win > .02 ? C.greenInk : C.gold); text('ABCDEF'[i], l + oh / 2, 4, oh * .42, { align: 'center', base: 'middle', weight: 700, fill: win > .02 ? C.text : C.onGold });
           const ink = win > .02 ? C.greenInk : C.text; text(q.opts[i], l + oh + 14, 4, last ? 48 : 58, { base: 'middle', weight: 600, fill: ink, max: cw - oh - (rv >= 0 ? 180 : 50) });
           if (rv >= 0) text(`${count(0, share * 100, at(rv, .1, .9))}%`, cw / 2 - 30, 4, last ? 48 : 56, { base: 'middle', align: 'right', weight: 700, fill: ink });
         }); ctx.restore();
       };
-      if (two) { q.opts.forEach((_, i) => i !== q.right && card(i)); card(q.right); }
-      const bx = 90 + (q.right % 2) * (cw + 30) + cw / 2, by = oy + Math.floor(q.right / 2) * (oh + 26) + oh / 2;
+      if (two) { q.opts.forEach((_, i) => i !== q.right && card(i)); if (q.right != null) card(q.right); }
+      const bx = 90 + (q.right % 2) * (cw + 30) + cw / 2, by = oy + Math.floor(q.right / 2) * (oh + gapY) + oh / 2;
       if (last) standing(s, te, rv); else if (te > 2) answers(s, 90, 990, mw - 180); confetti(rv - 2.15, 60, { from: [bx, by], spread: .05, colours: [C.green, C.gold, C.paper] });
     }
     /* Last one standing: the whole crowd on the floor, and the floor opens. */
     function standing(s, te, rv) {
+      const fates = s.fates || (mem.get('fates')?.key === s.seed + s.before ? mem.get('fates').list : (mem.set('fates', { key: s.seed + s.before, list: falling(shown(s.before, s.entered), hash(s.seed) * 997) }), mem.get('fates').list));
       const c = s.clock, before = shown(s.before, s.entered), after = shown(s.after, s.entered), was = shown(s.earlier, s.entered), h = before > 60 ? 118 : before > 24 ? 150 : 200;
-      poly([[0, 690], [W, 690], [W, H], [0, H]], '#121215');
+      poly([[0, 690], [W, 690], [W, H], [0, H]], C.pit);
       for (let n = before - 1; n >= 0; n--) {
         const to = slot(n, before, 70, W - 70, 1046, h); let x = to.x, pose = idle(c, n);
         if (was > before && te < 2.2) { const a = slot(n, was, 70, W - 70, 1046, h), k = at(te, .9 + hash(n) * .3, .9, both); x = mix(a.x, to.x, k); if (k > 0 && k < 1) pose = walk(c, n); }
         /* Who goes is scattered through the crowd, and the same on every screen. */
-        const rank = s.fates[n], out_ = rv >= 0 && rank >= after, drop = out_ ? 2.9 + hash(n + 13) * 1.5 : 1e9, age = rv - drop;
+        const rank = fates[n], out_ = rv >= 0 && rank >= after, drop = out_ ? 2.9 + hash(n + 13) * 1.5 : 1e9, age = rv - drop;
         if (age < 0) { if (rv < 0 && s.answered && hash(n + 61) < soft('in' + s.n, s.answered.count, 8) / (s.answered.total || 1)) pose = { ...pose, armA: [2.75 + Math.sin(c * 5 + n) * .1, .15] }; const worry = out_ && age > -.35 ? Math.sin(c * 50) * 3 : 0; if (rv > 4.9) pose = cheer(c, n); else if (rv > 2.2 && !out_) pose = { ...idle(c, n), glad: true, lift: Math.abs(Math.sin(c * 6 + n)) * .05 }; person(x + worry, to.y, h, n, { shirt: shirtOf(n), pose }); continue; }
         if (age > 1.1) continue; const open = Math.min(1, age / .12) * (1 - clamp((age - .7) / .35));
         ctx.fillStyle = '#000'; ctx.beginPath(); ctx.ellipse(x, to.y - 2, h * .3 * open, h * .085 * open, 0, 0, PI * 2); ctx.fill();
         if (age < .75) { ctx.save(); ctx.beginPath(); ctx.rect(x - h, to.y - h * 3, h * 2, h * 3); ctx.clip(); person(x, to.y + Math.max(0, age - .08) ** 2 * 2400, h, n, { shirt: shirtOf(n), pose: flail(c, n) }); ctx.restore(); }
       }
       const k = at(te, 1.3, .5), fall = rv >= 0 ? at(rv, 2.9, 1.6) : 0, num = count(s.before, s.after, fall), hit = rv > 2.9 && rv < 4.6 ? 1 + Math.abs(Math.sin(c * 16)) * .05 : 1;
-      if (rv >= 0) { around(W - 90, 185, hit * back(clamp(rv / .4)), 0, () => { text(num, 0, 0, 150, { align: 'right', weight: 700, fill: C.gold }); text('still in', 0, 56, 40, { align: 'right', fill: C.muted }); }); }
-      else if (k > 0) text(`${s.before.toLocaleString('en-NG')} still in`, W - 320, 150, 48, { align: 'right', weight: 700, fill: C.gold }); if (rv < 0 && te > 2 && s.answered) text(`${Math.round(soft('in' + s.n, s.answered.count, 8))} have answered`, W - 320, 212, 40, { align: 'right', fill: C.muted });
+      if (rv >= 0) { around(W - 90, 185, hit * back(clamp(rv / .4)), 0, () => { text(num, 0, 0, 150, { align: 'right', weight: 700, fill: C.gold }); text(say('stillIn'), 0, 56, 40, { align: 'right', fill: C.muted }); }); }
+      else if (k > 0) text(say('nStillIn', { n: number(s.before) }), W - 320, 150, 48, { align: 'right', weight: 700, fill: C.gold }); if (rv < 0 && te > 2 && s.answered) text(say('haveAnswered', { n: Math.round(soft('in' + s.n, s.answered.count, 8)) }), W - 320, 212, 40, { align: 'right', fill: C.muted });
     }
 
     function board(s, t) {
-      joinPanel(s, 99); rise('Scores', 90, 190, 110, at(t, .1, .6), { face: SERIF, weight: 700 }); const swap = at(t, 1.5, .8, both);
+      joinPanel(s, 99); rise(say('scores'), 90, 190, 110, at(t, .1, .6), { face: SERIF, weight: 700 }); const swap = at(t, 1.5, .8, both);
       [...s.rows].sort((a, b) => b.to - a.to).forEach(r => { const k = at(t, .35 + r.to * .1, .55), y = 270 + mix(r.from, r.to, swap) * 150, up = r.to < r.from, pop = up ? 1 + Math.sin(swap * PI) * .05 : 1; if (k <= 0) return;
         around(720 - (1 - k) * 1500, y + 62, pop, 0, () => { box(-630, -62, 1260, 124, 18, up && swap > .02 ? C.step2 : C.step); text(swap > .5 ? r.to + 1 : r.from + 1, -575, 4, 60, { base: 'middle', align: 'center', weight: 700, fill: C.gold }); text(r.name, -510, 4, 56, { base: 'middle', max: 720 }); text(count(r.was, r.now, at(t, .9, 1)), 590, 4, 60, { base: 'middle', align: 'right', weight: 700 }); }); });
     }
     /* The quiz ends on a podium: third, second, a wait, then first. */
     function podium(s, t) {
-      const c = s.clock, seat = [[960, 470, 1.9], [520, 370, 1.1], [1400, 310, .5]]; rise('Final result', 90, 130, 64, at(t, .1, .5), { face: SERIF, weight: 700 });
+      const c = s.clock, seat = [[960, 470, 1.9], [520, 370, 1.1], [1400, 310, .5]]; rise(say('finalResult'), 90, 130, 64, at(t, .1, .5), { face: SERIF, weight: 700 });
       [2, 1, 0].forEach(n => { const r = s.rows.find(x => x.to === n); if (!r) return; const [x, hgt, from] = seat[n], k = at(t, from, .55), top = H - hgt * k, land = from + .45, fall = clamp((t - land) / .35), w = 400;
-        box(x - w / 2, top, w, hgt + 40, 18, n === 0 ? C.gold : n === 1 ? C.step2 : C.step); if (k > .5) text(n + 1, x, top + (n ? 105 : 130), n ? 100 : 130, { align: 'center', weight: 700, fill: n === 0 ? C.dark : C.muted });
-        if (fall > 0) person(x, mix(top - 700, top, inn(fall)), n === 0 ? 290 : 230, r.look ?? n * 5 + 3, { photo: r.photo, shirt: n === 0 ? C.red : n === 1 ? C.paper : '#8f1218', pose: fall < 1 ? flail(c, n) : t > land + .7 ? cheer(c, n) : { lean: .2, legA: [.5, -.9], legB: [-.5, .9] } });
-        const label = at(t, land + .5, .45, back); if (label > 0) around(x, top + (n === 0 ? 220 : 175), label, 0, () => { text(r.name, 0, 0, n === 0 ? 66 : 50, { align: 'center', weight: 700, max: 350, fill: n === 0 ? C.dark : C.text }); text(count(0, r.now, at(t, land + .5, .9)), 0, 62, 44, { align: 'center', fill: n === 0 ? C.dark : C.muted }); }); });
+        box(x - w / 2, top, w, hgt + 40, 18, n === 0 ? C.gold : n === 1 ? C.step2 : C.step); if (k > .5) text(n + 1, x, top + (n ? 105 : 130), n ? 100 : 130, { align: 'center', weight: 700, fill: n === 0 ? C.onGold : C.muted });
+        if (fall > 0) person(x, mix(top - 700, top, inn(fall)), n === 0 ? 290 : 230, r.look ?? n * 5 + 3, { photo: r.photo, shirt: n === 0 ? C.red : n === 1 ? C.paper : C.redDark, pose: fall < 1 ? flail(c, n) : t > land + .7 ? cheer(c, n) : { lean: .2, legA: [.5, -.9], legB: [-.5, .9] } });
+        const label = at(t, land + .5, .45, back); if (label > 0) around(x, top + (n === 0 ? 220 : 175), label, 0, () => { text(r.name, 0, 0, n === 0 ? 66 : 50, { align: 'center', weight: 700, max: 350, fill: n === 0 ? C.onGold : C.text }); text(count(0, r.now, at(t, land + .5, .9)), 0, 62, 44, { align: 'center', fill: n === 0 ? C.onGold : C.muted }); }); });
       confetti(t - 2.5, 170);
     }
     function survivor(s, t) {
-      const c = s.clock, k = at(t, .3, .35), x = 560; poly([[x - 60, 0], [x + 60, 0], [x + mix(60, 380, k), 1000], [x - mix(60, 380, k), 1000]], '#26262b'); ctx.fillStyle = '#35363d'; ctx.beginPath(); ctx.ellipse(x, 985, 380 * k, 62 * k, 0, 0, PI * 2); ctx.fill();
+      const c = s.clock, k = at(t, .3, .35), x = 560; if (!s.winner) return rise(say('finalResult'), 90, 130, 64, 1, { face: SERIF, weight: 700 }); poly([[x - 60, 0], [x + 60, 0], [x + mix(60, 380, k), 1000], [x - mix(60, 380, k), 1000]], C.hall); ctx.fillStyle = '#35363d'; ctx.beginPath(); ctx.ellipse(x, 985, 380 * k, 62 * k, 0, 0, PI * 2); ctx.fill();
       person(x, 985, 620, 3, { photo: s.winner.photo, shirt: C.red, pose: t > 1.5 ? cheer(c * .8, 0) : { ...idle(c, 0), lean: t > .7 ? .1 : 0 } });
-      confetti(t - 1.5, 170); rise('Last one standing', 960, 400, 62, at(t, .9, .5), { fill: C.muted, weight: 600 }); const n = s.winner.name; ctx.save(); font(170, 700); const w = ctx.measureText(n).width, size = Math.min(170, 170 * 860 / w); slam(n, 960, 520, size, clamp((t - 1.4) / .45), { align: 'left', weight: 700 }); ctx.restore();
-      rise(`Outlasted ${(s.entered - 1).toLocaleString('en-NG')} people`, 960, 690, 54, at(t, 2, .5), { weight: 600, fill: C.gold });
+      confetti(t - 1.5, 170); rise(say('lastOne'), 960, 400, 62, at(t, .9, .5), { fill: C.muted, weight: 600 }); const n = s.winner.name; ctx.save(); font(170, 700); const w = ctx.measureText(n).width, size = Math.min(170, 170 * 860 / w); slam(n, 960, 520, size, clamp((t - 1.4) / .45), { align: 'left', weight: 700 }); ctx.restore();
+      rise(s.after > 1 ? say('mostPoints', { n: number(s.after) }) : say('outlasted', { n: number(Math.max(0, s.entered - 1)) }), 960, 690, 54, at(t, 2, .5), { weight: 600, fill: C.gold });
     }
 
     /* Live numbers arrive twice a second. These two carry them smoothly in between; a screen that
@@ -201,9 +229,14 @@
     const roll = (key, speed) => { const v = (mem.get(key) || 0) + dt * speed; mem.set(key, v); return v; };
     const pill = (str, x, y, size, fill, ink) => { font(size, 700); const w = ctx.measureText(str).width + size * 1.1; box(x - w / 2, y - size * .85, w, size * 1.7, size * .4, fill); text(str, x, y + 2, size, { align: 'center', base: 'middle', weight: 700, fill: ink }); };
 
+    function level(s, t) {
+      const c = s.clock; for (let n = 0; n < 6; n++) { const k = at(t, .2 + Math.abs(n - 2.5) * .12, .8), x = 960 + (n - 2.5) * 250; person(mix(n < 3 ? -200 : W + 200, x, k), 980, 380, n * 3 + 11, { shirt: n < 3 ? C.red : C.gold, flip: k < 1 && n >= 3, pose: k < 1 ? walk(c, n) : idle(c, n) }); }
+      slam(say('dead'), 960, 260, 210, clamp((t - .6) / .45), { weight: 700 });
+    }
     /* Tug of war. The five strongest on each side are on the rope, strongest at the front, and
      * each one leans and steps as hard as that person is really tapping. */
     function tug(s, t) {
+      if (s.beat === 'done' && s.tie) return level(s, t);
       const c = s.clock, over = s.beat === 'done', lead = over ? 99 : t, pulling = lead > s.lead, redWins = s.place >= 50, yank = over ? at(t, 0, .5) : 0, place = soft('place', s.place, 5);
       const shift = -(place - 50) * 2.5 + (redWins ? -1 : 1) * yank * 250, mid = 960 + shift, end = s.left < 5 && pulling && !over ? 1 : 0, ahead = Math.abs(s.place - 50) < 1.5 ? -1 : redWins ? 0 : 1;
       ctx.save(); if (end) ctx.translate(Math.sin(c * 61) * 4, Math.cos(c * 53) * 3);
@@ -225,23 +258,23 @@
       const wave = Math.sin(c * 7) * 10; poly([[mid - 30, ropeY + gone], [mid + 30, ropeY + gone], [mid + 30 + wave, ropeY + 124 + gone], [mid + wave, ropeY + 92 + gone], [mid - 30 + wave, ropeY + 124 + gone]], C.paper);
       men.filter(m => !(m.n % 2)).forEach(draw);
       // under each puller: who it is, what they have pulled, how hard right now
-      if (!over) men.forEach(m => { const k = at(t, .7 + m.n * .08, .4); if (k <= 0) return; ctx.save(); ctx.globalAlpha = k * (1 - clamp((Math.abs(m.slot - m.n) - .12) * 3) * .9); const x = spot(m.side, m.slot), best = m.best && pulling && m.who.n > 0; if (best) box(x - 70, 916, 140, 148, 12, m.side < 0 ? C.red : C.gold); const ink = best && m.side > 0 ? C.dark : C.text;
+      if (!over) men.forEach(m => { const k = at(t, .7 + m.n * .08, .4); if (k <= 0) return; ctx.save(); ctx.globalAlpha = k * (1 - clamp((Math.abs(m.slot - m.n) - .12) * 3) * .9); const x = spot(m.side, m.slot), best = m.best && pulling && m.who.n > 0; if (best) box(x - 70, 916, 140, 148, 12, m.side < 0 ? C.red : C.gold); const ink = best && m.side > 0 ? C.onGold : best ? C.onRed : C.text;
         text(m.who.name, x, 952, 30, { align: 'center', weight: 600, max: 124, fill: ink }); text(Math.round(m.got), x, 1006, 50, { align: 'center', weight: 700, fill: ink }); box(x - 56, 1026, 112, 18, 9, 'rgba(0,0,0,.4)'); if (m.force > .03) box(x - 56, 1026, Math.max(18, 112 * m.force), 18, 9, best ? ink : C.text); ctx.restore(); });
       ctx.restore();
-      if (!over) { const k = at(t, .2, .5); s.teams.forEach((m, i) => { const x = i ? W - 90 + (1 - k) * 800 : 90 - (1 - k) * 800, al = i ? 'right' : 'left'; text(m.name, x, 140, 86, { align: al, weight: 700, max: 640 }); if (!pulling) text(`${m.size} pulling`, x, 204, 42, { align: al, fill: '#e2dcd0', weight: 500 }); else { text(`${soft('rate' + i, m.rate, 3).toFixed(1)} pulls a second each`, x, 204, 44, { align: al, weight: 600 }); if (m.least) text(`Pulling least: ${m.least.name}, ${m.least.n}`, x, 262, 36, { align: al, fill: '#e2dcd0', weight: 500, max: 640 }); } });
-        if (pulling) { around(960, 155, back(clamp((lead - s.lead) / .3)), 0, () => { ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(0, 0, 122, 0, PI * 2); ctx.fill(); ring(0, 0, 92, s); }); const g = lead - s.lead; if (g < .8) { ctx.save(); ctx.globalAlpha = 1 - clamp((g - .5) / .3); slam('PULL', 960, 440, 300, clamp(g / .3), { weight: 700 }); ctx.restore(); }
-          if (g > 1) { if (mem.get('ahead') !== ahead) { mem.set('ahead', ahead); mem.set('aheadAt', c); } around(960, 350, mix(1.35, 1, back(clamp((c - mem.get('aheadAt')) / .35))), 0, () => pill(ahead < 0 ? 'Level' : `${s.teams[ahead].name} is winning`, 0, 0, 54, ahead < 0 ? C.bg : ahead ? C.gold : C.red, ahead === 1 ? C.dark : C.text)); } }
+      if (!over) { const k = at(t, .2, .5); s.teams.forEach((m, i) => { const x = i ? W - 90 + (1 - k) * 800 : 90 - (1 - k) * 800, al = i ? 'right' : 'left'; text(m.name, x, 140, 86, { align: al, weight: 700, max: 640 }); if (!pulling) text(say('nPulling', { n: m.size }), x, 204, 42, { align: al, fill: '#e2dcd0', weight: 500 }); else { text(say('rate', { n: soft('rate' + i, m.rate, 3).toFixed(1) }), x, 204, 44, { align: al, weight: 600 }); if (m.least) text(say('least', m.least), x, 262, 36, { align: al, fill: '#e2dcd0', weight: 500, max: 640 }); } });
+        if (pulling) { around(960, 155, back(clamp((lead - s.lead) / .3)), 0, () => { ctx.fillStyle = C.bg; ctx.beginPath(); ctx.arc(0, 0, 122, 0, PI * 2); ctx.fill(); ring(0, 0, 92, s); }); const g = lead - s.lead; if (g < .8) { ctx.save(); ctx.globalAlpha = 1 - clamp((g - .5) / .3); slam(say('pull'), 960, 440, 300, clamp(g / .3), { weight: 700 }); ctx.restore(); }
+          if (g > 1) { if (mem.get('ahead') !== ahead) { mem.set('ahead', ahead); mem.set('aheadAt', c); } around(960, 350, mix(1.35, 1, back(clamp((c - mem.get('aheadAt')) / .35))), 0, () => pill(ahead < 0 ? say('level') : say('winning', s.teams[ahead]), 0, 0, 54, ahead < 0 ? C.bg : ahead ? C.gold : C.red, ahead < 0 ? C.text : ahead ? C.onGold : C.onRed)); } }
         else { const left = s.lead - lead, n = Math.ceil(left); if (n <= 3 && n > 0) { const f = n - left; ctx.save(); ctx.globalAlpha = 1 - clamp((f - .75) / .25); slam(n, 960, 420, 320, clamp(f / .35), { weight: 700 }); ctx.restore(); } } }
-      else { const i = redWins ? 0 : 1, w = s.teams[i], hero = w.top[0]; confetti(t - .9, 170, { colours: redWins ? [C.red, C.paper, '#ff8a8e'] : [C.gold, C.paper, '#f0dc9a'] }); slam(`${w.name} wins`, 960, 230, Math.min(200, 3000 / (w.name.length + 5)), clamp((t - .75) / .45), { weight: 700 }); if (hero) rise(`${hero.name} pulled the most: ${hero.n}`, 960, 400, 60, at(t, 1.5, .5), { align: 'center', weight: 700 }); }
+      else { const i = redWins ? 0 : 1, w = s.teams[i], hero = w.top[0]; confetti(t - .9, 170, { colours: redWins ? [C.red, C.paper, C.redPale] : [C.gold, C.paper, C.goldPale] }); slam(say('wins', w), 960, 230, Math.min(200, 3000 / (w.name.length + 5)), clamp((t - .75) / .45), { weight: 700 }); if (hero) rise(say('pulledMost', hero), 960, 400, 60, at(t, 1.5, .5), { align: 'center', weight: 700 }); }
     }
 
     /* The sprint. The six in front have a lane each and run as fast as they are tapping. Somebody
      * who breaks into the six comes up from behind and takes the lane of whoever dropped out. */
     function sprint(s, t) {
       const c = s.clock, over = s.beat === 'done', lead = over ? 99 : t, go = lead > s.lead, r = s.race, x0 = 190, x1 = 1560, top = 300, lh = 122;
-      ctx.fillStyle = '#101013'; ctx.fillRect(0, 0, W, 300); for (let n = 79; n >= 0; n--) { const g = slot(n, 80, -40, W + 40, 330, 120); person(g.x, g.y, 120, n + 300, { shirt: shirtOf(n), pose: go && hash(n + Math.floor(c / 2)) > .55 ? cheer(c, n) : idle(c, n) }); }
-      ctx.fillStyle = 'rgba(16,16,19,.72)'; ctx.fillRect(0, 0, W, 190); ctx.fillStyle = '#26262b'; ctx.fillRect(0, 262, W, 40);
-      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#8f2a22' : '#9c3027'; ctx.fillRect(0, top + i * lh, W, lh); } ctx.fillStyle = '#26262b'; ctx.fillRect(0, top + 6 * lh, W, H); ctx.fillStyle = 'rgba(242,242,243,.8)'; for (let i = 0; i <= 6; i++) ctx.fillRect(0, top + i * lh - 2, W, 4); ctx.fillRect(x0 + 34, top, 8, lh * 6);
+      ctx.fillStyle = C.pit2; ctx.fillRect(0, 0, W, 300); for (let n = 79; n >= 0; n--) { const g = slot(n, 80, -40, W + 40, 330, 120); person(g.x, g.y, 120, n + 300, { shirt: shirtOf(n), pose: go && hash(n + Math.floor(c / 2)) > .55 ? cheer(c, n) : idle(c, n) }); }
+      ctx.fillStyle = 'rgba(16,16,19,.72)'; ctx.fillRect(0, 0, W, 190); ctx.fillStyle = C.hall; ctx.fillRect(0, 262, W, 40);
+      for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? '#8f2a22' : '#9c3027'; ctx.fillRect(0, top + i * lh, W, lh); } ctx.fillStyle = C.hall; ctx.fillRect(0, top + 6 * lh, W, H); ctx.fillStyle = 'rgba(242,242,243,.8)'; for (let i = 0; i <= 6; i++) ctx.fillRect(0, top + i * lh - 2, W, 4); ctx.fillRect(x0 + 34, top, 8, lh * 6);
       for (let i = 0; i < 24; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? C.dark : C.paper; ctx.fillRect(x1 + 40 + j * 30, top + i * lh / 4, 30, lh / 4); }
       const lanes = mem.get('lanes') || [], ids = r.runners.map(x => x.id), fresh = !lanes.length; for (let i = 0; i < 6; i++) if (lanes[i] && !ids.includes(lanes[i])) lanes[i] = null; ids.forEach(id => { if (!lanes.includes(id)) { const f = [0, 1, 2, 3, 4, 5].find(i => !lanes[i]); if (f != null) lanes[f] = id; } }); mem.set('lanes', lanes);
       const order = fresh ? null : 1, draws = [];
@@ -249,44 +282,44 @@
       draws.sort((a, b) => a.lane - b.lane).forEach(d => { const { who, rank, y, e } = d, first = rank === 0 && who.n > 0; text(who.name, 34, y + 74, 46, { weight: 700, max: 400, fill: 'rgba(255,255,255,.9)' });
         if (e > .2) { ctx.fillStyle = C.paper; for (let q = 0; q < 3; q++) { const life = (c * 2.4 + q / 3 + hash(d.lane)) % 1; ctx.globalAlpha = (1 - life) * .35 * e; ctx.beginPath(); ctx.arc(d.x - 30 - life * 90 * e, y + lh - 14 - life * 18, 6 + life * 16, 0, PI * 2); ctx.fill(); } ctx.globalAlpha = 1; }
         const ph = roll('leg' + who.id, e * 17 + (e > .02 ? 4 : 0)), b = Math.sin(ph), crossed = over && rank === 0; person(d.x + (crossed ? at(t, 0, .5) * 150 : 0), y + lh - 12, 168, who.look, { photo: who.photo, shirt: [C.red, C.gold, C.paper, '#4a4b52', '#2f7d4a', '#3a6ea5'][d.lane], pose: crossed ? cheer(c, 0) : e > .03 ? { lean: .1 + e * .28, lift: Math.abs(b) * .07 * e, legA: [b * (.5 + e * .6), -.2 - Math.max(0, -b) * 1.1], legB: [-b * (.5 + e * .6), -.2 - Math.max(0, b) * 1.1], armA: [-b * (.4 + e * .7), 1.2], armB: [b * (.4 + e * .7), 1.2] } : { lean: .35, legA: [.5, -.5], legB: [-.4, -.3], armA: [.5, .4], armB: [-.3, .3] } });
-        const bump = mem.get('rk' + who.id) === rank ? 1 : (mem.set('rk' + who.id, rank), mem.set('rkAt' + who.id, c), 1), pop = mix(1.35, 1, back(clamp((c - (mem.get('rkAt' + who.id) ?? c)) / .35))) * bump; around(1740, y + lh / 2, go ? pop : 1, 0, () => { box(-52, -46, 104, 92, 14, first ? C.gold : C.bg); text(go ? rank + 1 : '', 0, 4, 64, { align: 'center', base: 'middle', weight: 700, fill: first ? C.dark : C.text }); }); text(Math.round(soft('cnt' + who.id, who.n, 9)), 1895, y + lh / 2 + 4, 44, { align: 'right', base: 'middle', weight: 700 }); });
-      const k = at(t, .1, .5); rise('Sprint', 60, 120, 96, over ? 1 : k, { face: SERIF, weight: 700 }); const a = r.runners[0], b = r.runners[1];
-      if (go && !over && a) { const gap = b ? a.n - b.n : 0; text(gap < 2 ? 'Neck and neck' : `${a.name} leads by ${gap}`, 960, 112, 62, { align: 'center', weight: 700, max: 900 }); around(W - 130, 96, 1, 0, () => ring(0, 0, 70, s)); text(`${r.size} running`, 60, 1060, 34, { fill: C.muted }); if (r.least) text(`At the back: ${r.least.name}, ${r.least.n}`, W - 60, 1060, 34, { align: 'right', fill: C.muted }); }
-      if (!go) { const left = s.lead - lead, n = Math.ceil(left); if (n <= 3 && n > 0) { const f = n - left; ctx.save(); ctx.globalAlpha = 1 - clamp((f - .75) / .25); slam(n, 960, 620, 360, clamp(f / .35), { weight: 700 }); ctx.restore(); } } else if (!over && lead - s.lead < .8) { ctx.save(); ctx.globalAlpha = 1 - clamp((lead - s.lead - .5) / .3); slam('GO', 960, 620, 360, clamp((lead - s.lead) / .3), { weight: 700 }); ctx.restore(); }
-      if (over && a) { confetti(t - .2, 120); slam(`${a.name} wins`, 960, 120, 120, clamp((t - .2) / .4), { weight: 700, max: 1100 }); }
+        const bump = mem.get('rk' + who.id) === rank ? 1 : (mem.set('rk' + who.id, rank), mem.set('rkAt' + who.id, c), 1), pop = mix(1.35, 1, back(clamp((c - (mem.get('rkAt' + who.id) ?? c)) / .35))) * bump; around(1740, y + lh / 2, go ? pop : 1, 0, () => { box(-52, -46, 104, 92, 14, first ? C.gold : C.bg); text(go ? rank + 1 : '', 0, 4, 64, { align: 'center', base: 'middle', weight: 700, fill: first ? C.onGold : C.text }); }); text(Math.round(soft('cnt' + who.id, who.n, 9)), 1895, y + lh / 2 + 4, 44, { align: 'right', base: 'middle', weight: 700 }); });
+      const k = at(t, .1, .5); rise(say('sprint'), 60, 120, 96, over ? 1 : k, { face: SERIF, weight: 700 }); const a = r.runners[0], b = r.runners[1];
+      if (go && !over && a) { const gap = b ? a.n - b.n : 0; text(gap < 2 ? say('neck') : say('leads', { name: a.name, n: gap }), 960, 112, 62, { align: 'center', weight: 700, max: 900 }); around(W - 130, 96, 1, 0, () => ring(0, 0, 70, s)); text(say('running', { n: r.size }), 60, 1060, 34, { fill: C.muted }); if (r.least) text(say('atBack', r.least), W - 60, 1060, 34, { align: 'right', fill: C.muted }); }
+      if (!go) { const left = s.lead - lead, n = Math.ceil(left); if (n <= 3 && n > 0) { const f = n - left; ctx.save(); ctx.globalAlpha = 1 - clamp((f - .75) / .25); slam(n, 960, 620, 360, clamp(f / .35), { weight: 700 }); ctx.restore(); } } else if (!over && lead - s.lead < .8) { ctx.save(); ctx.globalAlpha = 1 - clamp((lead - s.lead - .5) / .3); slam(say('go'), 960, 620, 360, clamp((lead - s.lead) / .3), { weight: 700 }); ctx.restore(); }
+      if (over && a) { confetti(t - .2, 120); slam(say('wins', a), 960, 120, 120, clamp((t - .2) / .4), { weight: 700, max: 1100 }); }
     }
 
     /* How many have answered, and who just did. Never what they picked. */
     function answers(s, x, y, w) {
       if (s.beat === 'shown' || !s.answered || (s.beat === 'open' && s.left >= s.dur && !s.answered.count)) return; const a = s.answered, got = soft('in' + s.n, a.count, 8), share = clamp(got / (a.total || 1));
-      box(x, y, w, 64, 16, C.step); if (share > .01) { ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, 64, 16); ctx.clip(); ctx.fillStyle = '#4c4d56'; ctx.fillRect(x, y, w * share, 64); ctx.restore(); } text(`${Math.round(got)} of ${a.total} are in`, x + 24, y + 34, 36, { base: 'middle', weight: 700 });
-      if (a.latest) { if (mem.get('late') !== a.latest) { mem.set('late', a.latest); mem.set('lateAt', s.clock); } const k = out(clamp((s.clock - mem.get('lateAt')) / .25)); ctx.save(); ctx.globalAlpha = k; text(`${a.latest} is in`, x + w - 24 + (1 - k) * 60, y + 34, 36, { base: 'middle', align: 'right', weight: 600, fill: C.gold, max: w * .45 }); ctx.restore(); }
+      box(x, y, w, 64, 16, C.step); if (share > .01) { ctx.save(); ctx.beginPath(); ctx.roundRect(x, y, w, 64, 16); ctx.clip(); ctx.fillStyle = C.fillB; ctx.fillRect(x, y, w * share, 64); ctx.restore(); } text(say('areIn', { n: Math.round(got), total: a.total }), x + 24, y + 34, 36, { base: 'middle', weight: 700 });
+      if (a.latest) { if (mem.get('late') !== a.latest) { mem.set('late', a.latest); mem.set('lateAt', s.clock); } const k = out(clamp((s.clock - mem.get('lateAt')) / .25)); ctx.save(); ctx.globalAlpha = k; text(say('isIn', { name: a.latest }), x + w - 24 + (1 - k) * 60, y + 34, 36, { base: 'middle', align: 'right', weight: 600, fill: C.gold, max: w * .45 }); ctx.restore(); }
     }
 
     function wheel(s, t) {
       const c = s.clock, done = s.beat === 'done', n = s.names.length, seg = PI * 2 / n, R = 400, cx = 560, cy = 560, k = done ? 1 : clamp(t / s.spin), e = k < .05 ? -k * .12 : mix(-.006, 1, 1 - Math.pow(1 - (k - .05) / .95, 3.6));
       const stop = PI * 2 - (s.won + .5) * seg + (hash(s.won + 5) - .5) * .7 * seg, turn = (PI * 2 * 7 + stop) * e, under = ((Math.floor(((PI * 2 - (turn % (PI * 2))) % (PI * 2)) / seg) % n) + n) % n;
-      const cols = [C.red, '#3a3b42', C.gold, '#55565e'], ent = at(t, done ? -9 : -.3, .5), pop = done ? back(clamp((t - .15) / .5)) : 0;
-      ctx.fillStyle = '#101013'; ctx.beginPath(); ctx.arc(cx, cy, (R + 34) * ent, 0, PI * 2); ctx.fill();
-      const wedge = (i, r, dim) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(turn - PI / 2); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, i * seg, (i + 1) * seg); ctx.fillStyle = cols[n % 4 === 1 && i === n - 1 ? 1 : i % 4]; ctx.fill(); ctx.rotate((i + .5) * seg); text(s.names[i], r - 30, 0, clamp(R * seg * .42, 16, 46), { align: 'right', base: 'middle', weight: 700, max: R * .68, fill: i % 4 === 2 ? C.dark : C.text }); if (dim) { ctx.rotate(-(i + .5) * seg); ctx.fillStyle = `rgba(24,24,27,${dim})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r + 1, i * seg, (i + 1) * seg); ctx.fill(); } ctx.restore(); };
+      const cols = [C.red, C.seat, C.gold, C.seat2], ent = at(t, done ? -9 : -.3, .5), pop = done ? back(clamp((t - .15) / .5)) : 0;
+      ctx.fillStyle = C.pit2; ctx.beginPath(); ctx.arc(cx, cy, (R + 34) * ent, 0, PI * 2); ctx.fill();
+      const wedge = (i, r, dim) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(turn - PI / 2); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r, i * seg, (i + 1) * seg); ctx.fillStyle = cols[n % 4 === 1 && i === n - 1 ? 1 : i % 4]; ctx.fill(); ctx.rotate((i + .5) * seg); text(s.names[i], r - 30, 0, clamp(R * seg * .42, 16, 46), { align: 'right', base: 'middle', weight: 700, max: R * .68, fill: i % 4 === 2 ? C.onGold : i % 4 === 0 ? C.onRed : C.text }); if (dim) { ctx.rotate(-(i + .5) * seg); ctx.fillStyle = `rgba(24,24,27,${dim})`; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, r + 1, i * seg, (i + 1) * seg); ctx.fill(); } ctx.restore(); };
       for (let i = 0; i < n; i++) if (!(done && i === s.won)) wedge(i, R * ent, done ? .66 * clamp(t / .4) : 0);
       for (let i = 0; i < n; i++) { const a = turn - PI / 2 + i * seg; ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(cx + Math.cos(a) * (R + 16), cy + Math.sin(a) * (R + 16), 8 * ent, 0, PI * 2); ctx.fill(); }
       if (done) wedge(s.won, R * (1 + .1 * pop), 0);
-      ctx.fillStyle = '#101013'; ctx.beginPath(); ctx.arc(cx, cy, 62, 0, PI * 2); ctx.fill(); ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(cx, cy, 40, 0, PI * 2); ctx.fill();
+      ctx.fillStyle = C.pit2; ctx.beginPath(); ctx.arc(cx, cy, 62, 0, PI * 2); ctx.fill(); ctx.fillStyle = C.paper; ctx.beginPath(); ctx.arc(cx, cy, 40, 0, PI * 2); ctx.fill();
       const frac = ((turn % seg) + seg) % seg / seg, speed = done ? 0 : Math.pow(1 - k, 2.6), flick = k > .01 && !done ? (speed > .25 ? -.5 + Math.sin(c * 70) * .12 : -.62 * Math.pow(1 - frac, 3)) : 0;
       ctx.save(); ctx.translate(cx, cy - R - 66); ctx.rotate(flick); poly([[-34, -14], [34, -14], [0, 88]], C.text); ctx.restore();
-      if (!done) { rise('Who is it?', 1080, 400, 70, at(t, .1, .5), { face: SERIF, weight: 700, fill: C.muted }); const bump = 1 + .06 * Math.pow(1 - frac, 4) * (1 - speed); around(1080, 540, bump, 0, () => text(s.names[under], 0, 0, 150, { base: 'middle', weight: 700, max: 740 })); }
-      else { confetti(t - .5, 170); rise(s.pickedFor, 1060, 330, 60, at(t, .3, .5), { fill: C.muted }); ctx.save(); font(180, 700); const size = Math.min(180, 180 * 760 / ctx.measureText(s.names[s.won]).width); slam(s.names[s.won], 1060, 440, size, clamp((t - .35) / .45), { align: 'left', weight: 700 }); ctx.restore();
-        const r = clamp((t - .6) / .9); if (r > 0) person(mix(W + 200, 1420, out(r)), 1030, 440, 17, { shirt: C.red, flip: r < 1, pose: r < 1 ? walk(c, 0) : cheer(c, 0) }); }
+      if (!done) { rise(say('whoIsIt'), 1080, 400, 70, at(t, .1, .5), { face: SERIF, weight: 700, fill: C.muted }); const bump = 1 + .06 * Math.pow(1 - frac, 4) * (1 - speed); around(1080, 540, bump, 0, () => text(s.names[under], 0, 0, 150, { base: 'middle', weight: 700, max: 740 })); }
+      else { confetti(t - .5, 170); rise(s.pickedFor || say('outOf', { n: number(s.outOf || n) }), 1060, 330, 60, at(t, .3, .5), { fill: C.muted }); if (s.also && s.also.length) { rise(say('alsoPicked'), 1060, 640, 44, at(t, 1.2, .4), { fill: C.muted }); const two = s.also.length > 6; s.also.slice(0, 20).forEach((name, i) => rise(name, 1060 + (two ? (i % 2) * 400 : 0), 706 + Math.floor(i / (two ? 2 : 1)) * (two ? 40 : 58), two ? 34 : 48, at(t, 1.4 + i * .1, .4), { weight: 600, max: two ? 380 : 760 })); } ctx.save(); font(180, 700); const size = Math.min(180, 180 * 760 / ctx.measureText(s.names[s.won]).width); slam(s.names[s.won], 1060, 440, size, clamp((t - .35) / .45), { align: 'left', weight: 700 }); ctx.restore();
+        const r = s.also && s.also.length ? 0 : clamp((t - .6) / .9); if (r > 0) person(mix(W + 200, 1420, out(r)), 1030, 440, 17, { shirt: C.red, flip: r < 1, pose: r < 1 ? walk(c, 0) : cheer(c, 0) }); }
     }
 
     // ---- penalty shoot-out --------------------------------------------------------------------
-    const TEAM = [C.red, C.gold], ZONES = [-1, 0, 1];
+    const TEAM = [C.red, C.gold], ZONES = [-1, 0, 1], AIMS = ['left', 'middle', 'right'];
     function penalty(s, t) {
       const c = s.clock, p = s.pen, rv = s.beat === 'shown' ? t : -1, te = s.beat === 'open' ? t : 99, KICK = 1.15, LAND = 1.55, gx = 960, top = 262, line = 660, gw = 1040, saved = p.shot === p.dive, hit = clamp((rv - KICK) / (LAND - KICK)), after = rv - LAND;
-      ctx.fillStyle = '#101013'; ctx.fillRect(0, 0, W, 480);
+      ctx.fillStyle = C.pit2; ctx.fillRect(0, 0, W, 480);
       for (let n = 109; n >= 0; n--) { const g = slot(n, 110, -40, W + 40, 540, 134), side = g.x < 960 ? 0 : 1, happy = after > .1 && (saved ? side !== p.shooter : side === p.shooter), sad = after > .1 && !happy; person(g.x, g.y, 134, n + 200, { shirt: TEAM[side], pose: happy ? cheer(c, n) : sad ? { lean: .25, armA: [2.6, -2.2], armB: [-2.6, 2.2] } : idle(c, n) }); }
-      ctx.fillStyle = '#26262b'; ctx.fillRect(0, 470, W, 130); for (let i = 0; i < 8; i++) { const a = (i - 4) * 250, b = (i - 3) * 250; poly([[960 + a, 600], [960 + b, 600], [960 + b * 1.9, H], [960 + a * 1.9, H]], i % 2 ? '#2b6a35' : '#317840'); }
+      ctx.fillStyle = C.hall; ctx.fillRect(0, 470, W, 130); for (let i = 0; i < 8; i++) { const a = (i - 4) * 250, b = (i - 3) * 250; poly([[960 + a, 600], [960 + b, 600], [960 + b * 1.9, H], [960 + a * 1.9, H]], i % 2 ? '#2b6a35' : '#317840'); }
       ctx.strokeStyle = C.paper; ctx.lineWidth = 7; ctx.lineCap = 'butt'; ctx.beginPath(); ctx.moveTo(0, line); ctx.lineTo(W, line); ctx.moveTo(190, line); ctx.lineTo(20, 850); ctx.lineTo(W - 20, 850); ctx.lineTo(W - 190, line); ctx.stroke();
       // the net gives where the ball goes in
       const tx = gx + p.shot * 350, ty = p.shot ? 430 : 350, push = !saved && after > 0 ? Math.exp(-after * 3) * Math.cos(after * 16) * 34 + 10 : 0, L = gx - gw / 2, Rr = gx + gw / 2;
@@ -295,7 +328,7 @@
       for (let x = L; x <= Rr; x += 40) { ctx.beginPath(); for (let y = top; y <= line; y += 20) ctx.lineTo(x + give(x, y) * Math.sign(x - tx || 1), y - give(x, y) * .7); ctx.stroke(); }
       for (let y = top; y <= line; y += 40) { ctx.beginPath(); for (let x = L; x <= Rr; x += 20) ctx.lineTo(x + give(x, y) * Math.sign(x - tx || 1), y - give(x, y) * .7); ctx.stroke(); }
       ctx.strokeStyle = C.paper; ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(L, line); ctx.lineTo(L, top); ctx.lineTo(Rr, top); ctx.lineTo(Rr, line); ctx.stroke();
-      if (rv < 0) ZONES.forEach((z, i) => { const k = at(te, 1.3 + i * .12, .45, back); if (k > 0) around(gx + z * 350, 318, k * (s.beat === 'closed' ? 1 + Math.max(0, Math.sin(c * 5 - i)) * .05 : 1), 0, () => { box(-112, -38, 224, 76, 14, C.gold); text(s.zones[i], 0, 3, 46, { align: 'center', base: 'middle', weight: 700, fill: C.dark }); }); });
+      if (rv < 0) ZONES.forEach((z, i) => { const k = at(te, 1.3 + i * .12, .45, back); if (k > 0) around(gx + z * 350, 318, k * (s.beat === 'closed' ? 1 + Math.max(0, Math.sin(c * 5 - i)) * .05 : 1), 0, () => { box(-112, -38, 224, 76, 14, C.gold); text(say(AIMS[i]), 0, 3, 46, { align: 'center', base: 'middle', weight: 700, fill: C.onGold }); }); });
       const ball = (x, y, r, turn) => around(x, y, r / 40, turn, () => { ctx.fillStyle = C.text; ctx.beginPath(); ctx.arc(0, 0, 40, 0, PI * 2); ctx.fill(); ctx.fillStyle = C.dark; for (let i = 0; i < 6; i++) { const a = i * PI * 2 / 5, q = i === 5 ? 0 : 31; ctx.beginPath(); ctx.arc(Math.cos(a) * q, Math.sin(a) * q, i === 5 ? 12 : 8, 0, PI * 2); ctx.fill(); } });
       const fromX = 960, fromY = 930; let bx = fromX, by = fromY, br = 40, spin = 0;
       if (hit > 0) { bx = mix(fromX, tx, out(hit)); by = mix(fromY, ty, out(hit)) - Math.sin(hit * PI) * 40; br = mix(40, 24, hit); spin = hit * 9; }
@@ -309,18 +342,18 @@
       person(sxx, 1000, 430, 72, { shirt: TEAM[p.shooter], pose: won ? cheer(c, 2) : lost ? { lean: .3, armA: [2.7, -2.3], armB: [2.5, -2.2] } : swing > 0 && swing < 1 ? { lean: -.16, legA: [mix(-1, 1.35, Math.sin(Math.min(1, swing * 2.2) * PI / 2)), mix(-.9, 0, Math.min(1, swing * 2.2))], legB: [-.1, -.1], armA: [-.9, .4], armB: [1, .4] } : (rv > .25 && rv < KICK) || te < 1.1 ? walk(c * 1.1, 0) : idle(c, 2) });
       // the score, and what just happened
       const shown_ = after > .35 ? p.goals : p.before; text(s.teams[0].name, 690, 112, 62, { align: 'right', weight: 700, max: 560 }); text(s.teams[1].name, 1230, 112, 62, { weight: 700, max: 560 });
-      box(730, 34, 210, 116, 16, C.red); box(980, 34, 210, 116, 16, C.gold); [0, 1].forEach(i => { const bump = after > .35 && p.goals[i] !== p.before[i] ? mix(1.8, 1, back(clamp((after - .35) / .4))) : 1; around(i ? 1085 : 835, 94, bump, 0, () => text(shown_[i], 0, 4, 96, { align: 'center', base: 'middle', weight: 700, fill: i ? C.dark : C.text })); });
-      text(`Kick ${p.n} of ${p.total}`, 960, 200, 38, { align: 'center', fill: C.muted });
-      if (te < 1.3) { ctx.save(); ctx.globalAlpha = 1 - at(te, 1, .3); slam(`${s.teams[p.shooter].name} shoots`, 960, 480, 150, clamp((te - .1) / .4), { weight: 700, max: 1700 }); ctx.restore(); }
+      box(730, 34, 210, 116, 16, C.red); box(980, 34, 210, 116, 16, C.gold); [0, 1].forEach(i => { const bump = after > .35 && p.goals[i] !== p.before[i] ? mix(1.8, 1, back(clamp((after - .35) / .4))) : 1; around(i ? 1085 : 835, 94, bump, 0, () => text(shown_[i], 0, 4, 96, { align: 'center', base: 'middle', weight: 700, fill: i ? C.onGold : C.onRed })); });
+      text(say('kickOf', p), 960, 200, 38, { align: 'center', fill: C.muted });
+      if (te < 1.3) { ctx.save(); ctx.globalAlpha = 1 - at(te, 1, .3); slam(say('shoots', s.teams[p.shooter]), 960, 480, 150, clamp((te - .1) / .4), { weight: 700, max: 1700 }); ctx.restore(); }
       if (rv < 0 && te > 1.5) { around(W - 170, 190, 1, 0, () => ring(0, 0, 84, s)); answers(s, 480, 990, 960); }
-      if (after > .12) { confetti(after - .1, 90, { from: [tx, ty], spread: .05, colours: [saved ? keep : TEAM[p.shooter], C.paper] }); slam(saved ? 'SAVED' : 'GOAL', 960, 480, 330, clamp((after - .1) / .4), { weight: 700 }); }
-      if (after > 1) { const sh = Math.round(p.aim[p.shot + 1] / (p.aim.reduce((a, b) => a + b, 0) || 1) * 100), k = at(after, 1, .5); ctx.save(); ctx.globalAlpha = k; box(420, 905, 1080, 92, 16, C.bg); text(`${sh}% of ${s.teams[p.shooter].name} aimed there`, 960, 954, 46, { align: 'center', base: 'middle', max: 1020 }); ctx.restore(); }
+      if (after > .12) { confetti(after - .1, 90, { from: [tx, ty], spread: .05, colours: [saved ? keep : TEAM[p.shooter], C.paper] }); slam(say(saved ? 'saved' : 'goal'), 960, 480, 330, clamp((after - .1) / .4), { weight: 700 }); }
+      if (after > 1) { const sh = Math.round(p.aim[p.shot + 1] / (p.aim.reduce((a, b) => a + b, 0) || 1) * 100), k = at(after, 1, .5); ctx.save(); ctx.globalAlpha = k; box(420, 905, 1080, 92, 16, C.bg); text(say('aimed', { n: sh, name: s.teams[p.shooter].name }), 960, 954, 46, { align: 'center', base: 'middle', max: 1020 }); ctx.restore(); }
     }
     function teamWin(s, t) {
       const c = s.clock, [a, b] = s.pen.goals, w = a === b ? -1 : a > b ? 0 : 1; if (w >= 0) { ctx.fillStyle = w ? C.goldDeep : C.redDeep; ctx.fillRect(0, 0, W, H); } ctx.fillStyle = 'rgba(0,0,0,.34)'; ctx.fillRect(0, 930, W, 150);
       for (let n = 0; n < 7; n++) { const side = w < 0 ? n % 2 : w, k = at(t, .2 + Math.abs(n - 3) * .12, .8), x = 960 + (n - 3) * 225; person(mix(n < 3 ? -200 : W + 200, x, k), 980, 380, n * 3 + 11, { shirt: TEAM[side], flip: k < 1 && n >= 3, pose: k < 1 ? walk(c, n) : w < 0 ? idle(c, n) : cheer(c, n) }); }
       if (w >= 0) confetti(t - .9, 170, { colours: [TEAM[w], C.paper] });
-      slam(w < 0 ? 'Level' : `${s.teams[w].name} wins`, 960, 200, w < 0 ? 200 : Math.min(190, 3000 / (s.teams[w].name.length + 5)), clamp((t - .6) / .45), { weight: 700 }); const k = back(clamp((t - 1.1) / .45)); if (k > 0) around(960, 400, k, 0, () => text(`${a} : ${b}`, 0, 0, 170, { align: 'center', base: 'middle', weight: 700 }));
+      slam(w < 0 ? say('level') : say('wins', s.teams[w]), 960, 200, w < 0 ? 200 : Math.min(190, 3000 / (s.teams[w].name.length + 5)), clamp((t - .6) / .45), { weight: 700 }); const k = back(clamp((t - 1.1) / .45)); if (k > 0) around(960, 400, k, 0, () => text(`${a} : ${b}`, 0, 0, 170, { align: 'center', base: 'middle', weight: 700 }));
     }
 
     // ---- higher or lower ------------------------------------------------------------------------
@@ -341,16 +374,16 @@
     }
     function hilo(s, t) {
       const g = s.hl, c = s.clock, te = s.beat === 'open' ? t : 99, rv = s.beat === 'shown' ? t : -1, first = g.n === 1, flip = rv >= 0 ? clamp((rv - 1.15) / .6) : 0, sum = g.counts[0] + g.counts[1] || 1, known = rv > 1.75; joinPanel(s, 99);
-      text(`Card ${g.n} of ${g.total}`, 90, 112, 40, { fill: C.muted }); rise('Higher or lower?', 90, 210, 92, first ? at(te, .3, .6) : 1, { face: SERIF, weight: 700 }); if (rv < 0) { const k = first ? at(te, 1.4, .45, back) : 1; if (k > 0) around(1265, 165, k, 0, () => ring(0, 0, 84, s)); }
+      text(say('cardOf', g), 90, 112, 40, { fill: C.muted }); rise(say('higherOrLower'), 90, 210, 92, first ? at(te, .3, .6) : 1, { face: SERIF, weight: 700 }); if (rv < 0) { const k = first ? at(te, 1.4, .45, back) : 1; if (k > 0) around(1265, 165, k, 0, () => ring(0, 0, 84, s)); }
       g.trail.forEach((cd, i) => { card(cd, 150 + i * 62, 970, 110, { rot: (hash(i) - .5) * .12 }); });
       // the card that was turned over slides across to be the one to beat
       const k = at(te, .1, .6, both), cx = 330, nx = 1110, y = 570, w = 400; if (first) card(g.card, mix(-400, cx, at(te, .5, .6)), y, w, { rot: mix(-.5, -.03, at(te, .5, .6)) }); else card(g.card, mix(nx, cx, k), y - Math.sin(k * PI) * 60, w, { rot: mix(.03, -.03, k) });
       const deal = at(te, first ? .9 : .6, .55), shake = s.beat === 'closed' || (rv >= 0 && rv < 1.15) ? Math.sin(c * 34) * 5 * (rv > 0 ? 1.6 : 1) : 0; if (deal > 0) card(flip > .5 ? g.next : null, mix(1700, nx, deal) + shake, y - Math.sin(flip * PI) * 70, w * (1 + Math.sin(flip * PI) * .08), { rot: mix(.6, .03, deal), face: flip > 0 ? -Math.cos(flip * PI) : -1 });
-      ['Higher', 'Lower'].forEach((word, i) => { const q = at(te, (first ? 1.2 : .65) + i * .12, .45, back); if (q <= 0) return; const right = known && g.right === i, wrong = known && !right, share = g.counts[i] / sum; ctx.save(); ctx.globalAlpha = wrong ? .35 : 1;
-        around(720, 480 + i * 180, q * (right ? mix(1.12, 1, back(clamp((rv - 1.75) / .4))) : 1), 0, () => { box(-150, -75, 300, 150, 20, right ? C.green : C.step2); if (rv >= 0 && !right) { ctx.save(); ctx.beginPath(); ctx.roundRect(-150, -75, 300, 150, 20); ctx.clip(); ctx.fillStyle = '#4c4d56'; ctx.fillRect(-150, -75, 300 * share * at(rv, .1, .8), 150); ctx.restore(); }
+      [say('higher'), say('lower')].forEach((word, i) => { const q = at(te, (first ? 1.2 : .65) + i * .12, .45, back); if (q <= 0) return; const right = known && g.right === i, wrong = known && !right, share = g.counts[i] / sum; ctx.save(); ctx.globalAlpha = wrong ? .35 : 1;
+        around(720, 480 + i * 180, q * (right ? mix(1.12, 1, back(clamp((rv - 1.75) / .4))) : 1), 0, () => { box(-150, -75, 300, 150, 20, right ? C.green : C.step2); if (rv >= 0 && !right) { ctx.save(); ctx.beginPath(); ctx.roundRect(-150, -75, 300, 150, 20); ctx.clip(); ctx.fillStyle = C.fillB; ctx.fillRect(-150, -75, 300 * share * at(rv, .1, .8), 150); ctx.restore(); }
           const ink = right ? C.greenInk : C.text, up = i ? 1 : -1, ay = rv >= 0 ? 0 : Math.sin(c * 4 + i * PI) * 4; poly([[-118, ay - up * 14], [-66, ay - up * 14], [-92, ay + up * 24]], ink); text(word, -44, rv >= 0 ? -20 : 4, 50, { base: 'middle', weight: 700, fill: ink }); if (rv >= 0) text(`${count(0, share * 100, at(rv, .1, .8))}%`, -44, 32, 44, { base: 'middle', weight: 600, fill: ink }); }); ctx.restore(); });
       if (te > 1.6) answers(s, 500, 938, 850);
-      if (known) { confetti(rv - 1.75, 60, { from: [nx, y], spread: .05 }); rise(`${g.counts[g.right].toLocaleString('en-NG')} called it`, 720, 830, 46, at(rv, 1.9, .4), { align: 'center', weight: 700, fill: C.gold }); }
+      if (known) { confetti(rv - 1.75, 60, { from: [nx, y], spread: .05 }); rise(say('calledIt', { n: number(g.counts[g.right]) }), 720, 830, 46, at(rv, 1.9, .4), { align: 'center', weight: 700, fill: C.gold }); }
     }
 
     // ---- the whole picture --------------------------------------------------------------------
@@ -372,7 +405,12 @@
     }
     /* `before` is the scene that was on, with its own time, when the change needs a cut. */
     function tick(clock) { dt = last == null ? 0 : clock - last; if (dt < 0 || dt > 1.5) { mem.clear(); dt = 0; } last = clock; }
-    function draw(s, t, before) { tick(s.clock); if (s.beat === 'lobby') mem.clear(); ctx.save(); if (before && t < CUT) cut(t, () => picture(before.scene, before.t), () => picture(s, Math.max(0, t - .3))); else picture(s, before ? t - .3 : t); ctx.restore(); }
+    /* What was won, and the words a platform asks for, over whatever is playing. */
+    function said(s, t) {
+      if (s.won) { const k = at(t, s.game === 'wheel' ? 1.2 : 3, .5, back); if (k > 0) around(W / 2, 1010, k, 0, () => { font(44, 700); const w = ctx.measureText(s.won).width + 72; box(-w / 2, -46, w, 92, 14, C.gold); text(s.won, 0, 3, 44, { weight: 700, fill: C.onGold, base: 'middle', align: 'center' }); }); }
+      if (s.note) { font(24, 500); const w = ctx.measureText(s.note).width + 40; box(0, 0, w, 44, 0, C.dark); text(s.note, 20, 23, 24, { weight: 500, base: 'middle' }); }
+    }
+    function draw(s, t, before) { tick(s.clock); if (s.beat === 'lobby') mem.clear(); ctx.save(); if (before && t < CUT) cut(t, () => picture(before.scene, before.t), () => picture(s, Math.max(0, t - .3))); else picture(s, before ? t - .3 : t); ctx.restore(); said(s, t); }
 
     // ---- the player's own phone ---------------------------------------------------------
     /* You, close up, in a picture of any shape. `m.n` is the phone's own count and `m.hits` the
@@ -399,8 +437,8 @@
         else { const s1 = Math.sin(n * PI / 2), f = .25 + kick * .75; you(x + dir * kick * 16, feet, 290, { flip: m.side > 0, pose: { lean: -(.14 + f * .5 * (m.state === 'play' ? 1 : .2)), armA: [1.45, .12], armB: [1.3, .2], legA: [.4 + f * .4 + s1 * .34, -.15], legB: [-.1 + f * .4 - s1 * .34, -.5] } }); }
         plus(x + dir * -70, 130);
       } else if (race) {
-        const base = 300, left = m.goal - n, px = 13, x = wide * .42; ctx.fillStyle = '#1d1d21'; ctx.fillRect(0, 0, wide, 360); const off = (n * px * .4) % 74; for (let i = -1; i < wide / 74 + 2; i++) { const id = i + Math.floor(n * px * .4 / 74) + 500; person(i * 74 - off, 158, 120, id, { shirt: shirtOf(id), pose: hash(id) > .5 && m.state === 'play' ? cheer(c, id) : idle(c, id) }); }
-        ctx.fillStyle = '#26262b'; ctx.fillRect(0, 138, wide, 26); ctx.fillStyle = '#9c3027'; ctx.fillRect(0, 164, wide, 200); ctx.fillStyle = 'rgba(242,242,243,.75)'; ctx.fillRect(0, 228, wide, 4); ctx.fillRect(0, 330, wide, 4); for (let i = -1; i < wide / 200 + 2; i++) ctx.fillRect(i * 200 - (n * px) % 200, 346, 90, 6);
+        const base = 300, left = m.goal - n, px = 13, x = wide * .42; ctx.fillStyle = C.band; ctx.fillRect(0, 0, wide, 360); const off = (n * px * .4) % 74; for (let i = -1; i < wide / 74 + 2; i++) { const id = i + Math.floor(n * px * .4 / 74) + 500; person(i * 74 - off, 158, 120, id, { shirt: shirtOf(id), pose: hash(id) > .5 && m.state === 'play' ? cheer(c, id) : idle(c, id) }); }
+        ctx.fillStyle = C.hall; ctx.fillRect(0, 138, wide, 26); ctx.fillStyle = '#9c3027'; ctx.fillRect(0, 164, wide, 200); ctx.fillStyle = 'rgba(242,242,243,.75)'; ctx.fillRect(0, 228, wide, 4); ctx.fillRect(0, 330, wide, 4); for (let i = -1; i < wide / 200 + 2; i++) ctx.fillRect(i * 200 - (n * px) % 200, 346, 90, 6);
         const fin = x + left * px + 40; if (fin < wide + 60) for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { ctx.fillStyle = (i + j) % 2 ? C.dark : C.paper; ctx.fillRect(fin + j * 14, 164 + i * 12.3, 14, 12.3); }
         const run = (ph, e) => { const b = Math.sin(ph); return e > .02 ? { lean: .1 + e * .28, lift: Math.abs(b) * .08 * e, legA: [b * (.5 + e * .6), -.2 - Math.max(0, -b) * 1.1], legB: [-b * (.5 + e * .6), -.2 - Math.max(0, b) * 1.1], armA: [-b * (.4 + e * .7), 1.2], armB: [b * (.4 + e * .7), 1.2] } : { lean: .35, legA: [.5, -.5], legB: [-.4, -.3], armA: [.5, .4], armB: [-.3, .3] }; };
         /* The two just ahead and the two just behind; only the closest of each is named. */
@@ -418,7 +456,7 @@
     return { draw, me };
   }
   /* Who falls and when is fixed by the show's code, so every screen agrees. */
-  function fates(n, seed) { const ids = Array.from({ length: n }, (_, i) => i).sort((a, b) => hash(a + seed) - hash(b + seed)), rank = []; ids.forEach((id, r) => { rank[id] = r; }); return rank; }
+  function falling(n, seed) { const ids = Array.from({ length: n }, (_, i) => i).sort((a, b) => hash(a + seed) - hash(b + seed)), rank = []; ids.forEach((id, r) => { rank[id] = r; }); return rank; }
   const joins = (a, b) => a.game === b.game && a.beat !== 'lobby' && b.beat !== 'lobby' && ((a.game === 'tug' || a.game === 'wheel' || a.game === 'sprint') ? b.beat === 'done' : b.beat !== 'done' && (a.game === 'hilo' || a.n === b.n));
-  root.CrowdStage = { create, fates, joins, W, H };
+  root.CrowdStage = { create, palette, contrast, WORDS, fates: falling, joins, W, H };
 })(typeof window === 'undefined' ? globalThis : window);
