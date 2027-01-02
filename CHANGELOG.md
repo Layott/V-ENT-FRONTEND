@@ -4,6 +4,8 @@ Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one p
 
 ## Unreleased
 
+## v1.13.0 - 2027-01-02
+
 ### Added
 - Crowd games, switched off until an admin turns them on in Settings. The host sets up a show, picks its games, colours and prizes, and runs it from one button. Players join on their phones at /play with a code, QR or link, and the stream shows everything live, drawn as people play. Seven games: live trivia, last one standing, tug of war, sprint, penalty shoot-out, higher or lower and a picker wheel.
 - A player can shrink the game to a bar and watch the livestream above it. Entry fees, sponsors and prizes can be paid in coins or by card, and a show can be reviewed by the people who played.
