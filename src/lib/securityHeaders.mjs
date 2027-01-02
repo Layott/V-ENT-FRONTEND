@@ -43,7 +43,7 @@ export function contentSecurityPolicy({ isDev = false, apiOrigin = '', frameAnce
     `media-src 'self' blob: https: ${apiOrigin}`.trim(),
     "font-src 'self' data:",
     `connect-src 'self' ${apiOrigin}${isDev ? ' ws://localhost:* http://localhost:* http://127.0.0.1:*' : ''}`.trim(),
-    `frame-src 'self' ${apiOrigin} https://www.youtube.com https://player.twitch.tv https://www.google.com`.trim(),
+    `frame-src 'self' ${apiOrigin} https://www.youtube.com https://player.twitch.tv https://player.kick.com https://www.google.com`.trim(),
     "worker-src 'self' blob:",
     "manifest-src 'self'",
     "object-src 'none'",

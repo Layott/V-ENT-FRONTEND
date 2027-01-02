@@ -15,6 +15,7 @@ import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import BackLink from '@/components/back-link/BackLink';
 import { loadPinStatus, pinDigits as clean4, pinProblem, savePin } from '@/lib/walletPin';
+import PinInput from '@/components/pin-input/PinInput';
 const PinPage = () => {
   const tx = useTx();
   const tt = useT();
@@ -53,7 +54,6 @@ const PinPage = () => {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
-  const inputType = showPin ? 'text' : 'password';
   const changing = hasPin === true;
   const handleSubmit = async () => {
     setError('');
@@ -126,7 +126,7 @@ const PinPage = () => {
 
         {changing && <div className={styles.formGroup}>
             <label className={styles.formLabel} htmlFor="currentPin"><span className="fieldLabelRow">{tt("ui.current.pin.91fe", "Current PIN")} <InfoTip id="currentPin" /></span></label>
-            <input id="currentPin" className={`${styles.formInput} ${pinStyles.pinField}`} type={inputType} inputMode="numeric" autoComplete="off" maxLength={4} placeholder="••••" value={currentPin} onChange={e => {
+            <PinInput id="currentPin" className={`${styles.formInput} ${pinStyles.pinField}`} shown={showPin} maxLength={4} placeholder="••••" value={currentPin} onChange={e => {
           setCurrentPin(clean4(e.target.value));
           setError('');
           setSuccess('');
@@ -135,7 +135,7 @@ const PinPage = () => {
 
         <div className={styles.formGroup}>
           <label className={styles.formLabel} htmlFor="newPin"><span className="fieldLabelRow">{tt("ui.new.pin.bd54", "New PIN")} <InfoTip id="walletPin" /></span></label>
-          <input id="newPin" className={`${styles.formInput} ${pinStyles.pinField}`} type={inputType} inputMode="numeric" autoComplete="off" maxLength={4} placeholder="••••" value={newPin} onChange={e => {
+          <PinInput id="newPin" className={`${styles.formInput} ${pinStyles.pinField}`} shown={showPin} maxLength={4} placeholder="••••" value={newPin} onChange={e => {
           setNewPin(clean4(e.target.value));
           setError('');
           setSuccess('');
@@ -147,7 +147,7 @@ const PinPage = () => {
 
         <div className={styles.formGroup}>
           <label className={styles.formLabel} htmlFor="confirmPin"><span className="fieldLabelRow">{tt("ui.confirm.pin.96b3", "Confirm PIN")} <InfoTip id="confirmPin" /></span></label>
-          <input id="confirmPin" className={`${styles.formInput} ${pinStyles.pinField}`} type={inputType} inputMode="numeric" autoComplete="off" maxLength={4} placeholder="••••" value={confirmPin} onChange={e => {
+          <PinInput id="confirmPin" className={`${styles.formInput} ${pinStyles.pinField}`} shown={showPin} maxLength={4} placeholder="••••" value={confirmPin} onChange={e => {
           setConfirmPin(clean4(e.target.value));
           setError('');
           setSuccess('');

@@ -42,6 +42,18 @@ const FEATURES = [{
   label: 'Wager System',
   hint: 'Phase 6 - legal review'
 }, {
+  key: 'crowd_games_enabled',
+  label: 'Crowd games',
+  hint: 'Organisers can set up games and the public can play. Free games need only this one.'
+}, {
+  key: 'crowd_paid_enabled',
+  label: 'Paid crowd games',
+  hint: 'Organisers can charge to play. Needs crowd games on.'
+}, {
+  key: 'crowd_draws_enabled',
+  label: 'Prize draws',
+  hint: 'Organisers can run a raffle with a prize. Needs crowd games on.'
+}, {
   key: 'referral_program_enabled',
   label: 'Referral Program',
   hint: 'Active'

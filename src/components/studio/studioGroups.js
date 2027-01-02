@@ -15,7 +15,7 @@
 export const GROUPS = [
   { id: 'screens', label: ['studio.group.screens', 'Full screens'],
     kinds: ['starting_soon', 'brb', 'break_screen', 'stream_ended', 'champions', 'title_card', 'versus_card',
-      'award_card', 'intro', 'outro', 'award'] },
+      'award_card', 'intro', 'outro', 'award', 'crowd_game'] },
   { id: 'frames', label: ['studio.group.frames', 'Camera and game frames'],
     kinds: ['streamer_single', 'streamer_double', 'streamer_gameplay', 'analyst_desk', 'play_area'] },
   { id: 'people', label: ['studio.group.people', 'Names and lower thirds'],

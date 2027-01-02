@@ -63,6 +63,9 @@ export default function robots() {
           '/tournaments/*/join/',    // an organiser's join link: it carries their code
           '/circuits/*/manage',      // a circuit's organiser screen (P5); the
                                      // circuit page itself is public
+          '/crowd-games/*/manage',   // a host's own controls
+          '/play/*/screen',   // the picture for a stream, not a page
+          '/play/*/sponsor',  // an offer meant for one sponsor
           '/embed/',          // a frame for somebody else's website; the
                               // event or tournament page is what ranks
           '/studio/',         // broadcast graphics: transparent pages meant
@@ -96,7 +99,8 @@ export default function robots() {
         allow: '/',
         disallow: ['/admin', '/wallets', '/settings', '/community/dm', '/claim/',
                    '/events/*/edit', '/events/*/manage', '/events/*/attendees',
-                   '/circuits/*/manage', '/tournaments/*/stations/', '/tournaments/*/floor', '/tournaments/*/join/',
+                   '/circuits/*/manage', '/crowd-games/*/manage', '/play/*/screen', '/play/*/sponsor',
+                   '/tournaments/*/stations/', '/tournaments/*/floor', '/tournaments/*/join/',
                    '/events/check-in/', '/s/', '/studio/', '/embed/', '/production',
                    '/run-of-show/', '/logout', '/marketplace/create',
                    '/marketplace/dashboard', '/marketplace/purchase',

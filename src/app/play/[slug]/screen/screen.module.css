@@ -1,0 +1,32 @@
+/* A browser source: nothing around the picture is painted, and it covers the
+   help button and anything else the site mounts on every page. */
+.screen {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  background: transparent;
+}
+
+.backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--overlay-gray);
+}
+
+.canvas {
+  position: relative;
+  display: block;
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: auto;
+  aspect-ratio: 16 / 9;
+}
+
+:global(html):has(.screen),
+:global(html):has(.screen) :global(body) {
+  background: transparent;
+  overflow: hidden;
+  padding: 0;
+}

@@ -34,6 +34,7 @@ import styles from './vendor.module.css';
 import { useT } from '@/i18n/LanguageProvider';
 import { useTx } from '@/i18n/LanguageProvider';
 import { markScrimDown, isScrimClick } from '@/lib/scrim';
+import PinInput from '@/components/pin-input/PinInput';
 const CART_STORAGE_KEY = eventId => `vendor_cart_${eventId || 'unknown'}`;
 // `eventSlug` and `stallSlug` come from the named address
 // (/events/<event>/stall/<stall>); the query string is the address links
@@ -717,7 +718,7 @@ export const VendorStallContent = ({ eventSlug = '', stallSlug = '' } = {}) => {
 
                   {payTotalVc > 0 && <div className={styles.pinBlock}>
                       <label className={styles.pinLabel} htmlFor="vendor-pin"><span className="fieldLabelRow">{tt("ui.wallet.pin.2cdf", "Wallet PIN")} <InfoTip id="walletPin" /></span></label>
-                      <input id="vendor-pin" type="password" inputMode="numeric" maxLength={6} className={styles.pinInput} placeholder="••••" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} autoComplete="off" />
+                      <PinInput id="vendor-pin" maxLength={6} className={styles.pinInput} placeholder="••••" value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
                     </div>}
 
                   {orderError && <p className={styles.orderError} role="alert">{orderError}</p>}

@@ -240,6 +240,7 @@ const fieldsFor = (tt) => ({
   award_card: [],
   corner_bug: [],
   stat_counter: [],
+  crowd_game: [],
   social_post: [],
   break_screen: [
     { key: 'title', label: tt('studio.f.title', 'Title'), placeholder: 'Be right back' },
@@ -309,6 +310,7 @@ const labelsFor = (tt) => ({
   award_card: tt('studio.kind.awardCard', 'Award card'),
   corner_bug: tt('studio.kind.cornerBug', 'Corner logo, handle or QR'),
   stat_counter: tt('studio.kind.statCounter', 'Stat counter'),
+  crowd_game: tt('studio.kind.crowdGame', 'Crowd game'),
   social_post: tt('studio.kind.socialPost', 'Social post or thumbnail'),
 });
 

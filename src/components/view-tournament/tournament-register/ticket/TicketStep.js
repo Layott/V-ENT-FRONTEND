@@ -21,6 +21,7 @@ import { useCheckoutFields, CheckoutFieldList, missingRequired } from '@/compone
 import PayShortfall from '@/components/pay/PayShortfall';
 import { returnReferenceHere } from '@/lib/payReturn';
 import styles from './ticket-step.module.css';
+import PinInput from '@/components/pin-input/PinInput';
 
 /**
  * @param tournament  the tournament being registered for
@@ -206,7 +207,7 @@ export default function TicketStep({ tournament, entry, savedAt, token, trip = n
         {tier && total > 0 && (
           <label className={styles.field}>
               <span>{tt('ui.wallet.pin.2cdf', 'Wallet PIN')}</span>
-              <input type="password" inputMode="numeric" maxLength={6} autoComplete="off" className={styles.pin}
+              <PinInput maxLength={6} className={styles.pin}
                      placeholder="••••" value={pin}
                      onChange={(e) => setPin(e.target.value.replace(/\D/g, '').slice(0, 6))} />
           </label>

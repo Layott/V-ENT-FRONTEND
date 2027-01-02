@@ -71,6 +71,7 @@ import { matchName } from '@/lib/matchName';
 import { happeningLine } from '@/lib/happeningLine';
 import DesignedCanvas from '@/components/studio/DesignedCanvas';
 import { isDesigned } from '@/lib/overlays';
+import ShowScreen from '@/components/crowd/ShowScreen';
 import FormatExplainer from '@/components/format-explainer/FormatExplainer';
 import { explainerKey, explainersFor, tournamentFormats } from '@/lib/explainers';
 
@@ -1578,6 +1579,17 @@ function HouseMatchday({ payload, data }) {
   );
 }
 
+/** The crowd game show that is live in this event or tournament. It asks for its
+ * own state, twice a second, because people are tapping along to it. */
+function CrowdGame({ data }) {
+  const tt = useT();
+  if (!data?.crowd_show) {
+    return <EmptyPlate eyebrow={tt('studio.kind.crowdGame', 'Crowd game')}
+      line={tt('studio.crowdNone', 'The next game starts soon')} />;
+  }
+  return <ShowScreen slug={data.crowd_show} className={styles.crowd} />;
+}
+
 const ELEMENTS = {
   scorebar: Scorebar,
   standings: Standings,
@@ -1600,6 +1612,7 @@ const ELEMENTS = {
   break_screen: BreakScreen,
   award: Award,
   explainer: Explainer,
+  crowd_game: CrowdGame,
   // Four graphics off the CEO's stream elements sheet. They arrived as a port
   // of the client's pack and were listed here as well, so a broadcast on the
   // HOUSE look put the client's green artwork on air. These are the house
