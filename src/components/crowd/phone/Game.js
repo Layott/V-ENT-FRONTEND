@@ -136,7 +136,7 @@ export default function Game({
         <div className={styles.under}>
           <div className={styles.top}>
             <b>{front.name}</b>
-            <span className={styles.end}>{youButton}</span>
+            <span className={styles.end}>{Control && clock}{youButton}</span>
           </div>
           {stream && !done && <p className={styles.meta}>{tt('crowd.play.streamLate', 'The livestream runs a few seconds behind your phone.')}</p>}
           {/* The place, any prize and the winner's form, as on the full screen. */}
@@ -145,10 +145,13 @@ export default function Game({
           {(done || !playing) && <Extras slug={slug} secret={secret} state={state} mine={done ? seen : mine} onMine={onMine} />}
         </div>
         <div className={styles.dock}>
-          <div className={styles.strip}>
-            <MeCanvas state={state} mine={seen} now={now} own={own} className={styles.me} />
-            {clock}
-          </div>
+          {/* The later games need the room for their cards, so nobody stands over them. */}
+          {!Control && (
+            <div className={styles.strip}>
+              <MeCanvas state={state} mine={seen} now={now} own={own} className={styles.me} />
+              {clock}
+            </div>
+          )}
           {Control ? <div className={styles.dockGame}>{control}</div> : tapping ? (
             <div className={styles.dockRow}>
               <Where game={game} mine={mine} rank={rank} />
