@@ -2,7 +2,7 @@
 
 Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one product.
 
-## Unreleased
+## v1.14.0 - 2027-01-02
 
 ### Added
 - Eight more crowd games, behind the same admin switches: predictions, this or that, finish it, find it, match the pairs, bingo, imposter and empty hands. Each has its own form for the host, its own screen on the phone and its own live drawing on the stream.
