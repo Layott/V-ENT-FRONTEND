@@ -124,7 +124,11 @@ export default function PlayClient({ slug, title }) {
   useEffect(() => { loadMine(); }, [loadMine, state?.status, state?.game_id, game?.step, game?.phase]);
   // The host decides on a picture, or gives a side, at any moment.
   const waiting = mine?.picture_state === 'waiting' || Boolean(mine && mine.team == null && state?.teams?.length);
-  useAutoRefresh(loadMine, [slug, secret], { enabled: waiting && !over, interval: 8000, maxInterval: 20000 });
+  // An approved picture can still be taken down, so that is asked too, but seldom.
+  const shown = mine?.picture_state === 'approved';
+  useAutoRefresh(loadMine, [slug, secret], {
+    enabled: (waiting || shown) && !over, interval: waiting ? 8000 : 30000, maxInterval: waiting ? 20000 : 60000,
+  });
 
   const joined = useCallback(async (got, file) => {
     const { secret: given, ...rest } = got;

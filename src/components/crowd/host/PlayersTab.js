@@ -97,7 +97,10 @@ export default function PlayersTab({ slug, token, data }) {
               <button type="button" className={styles.quiet} disabled={busy} onClick={() => act(p.player, { do: 'refuse' })}>{tt('crowd.players.takeDown', 'Take the picture down')}</button>
             )}
             <AskFirst label={tt('crowd.players.remove', 'Remove')} busy={busy}
-              question={tt('crowd.players.removeAsk', 'Remove {name} from the show? They cannot come back with this account.').replace('{name}', p.nickname)}
+              question={(p.account
+                ? tt('crowd.players.removeAsk', 'Remove {name} from the show? They cannot come back with this account.')
+                : tt('crowd.players.removeAskGuest', 'Remove {name} from the show? They joined without an account, so they could join again.')
+              ).replace('{name}', p.nickname)}
               yes={tt('crowd.players.removeYes', 'Yes, remove them')} onYes={() => act(p.player, { do: 'remove' })} />
           </div>
           <Problem text={said(String(p.player))} />
