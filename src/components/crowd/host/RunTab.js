@@ -8,8 +8,10 @@ import { formatNumber } from '@/lib/datetime';
 import { hideBroken, mediaUrl } from '@/lib/mediaUrl';
 import useLiveData from '@/lib/useLiveData';
 import { kindName } from '@/components/crowd/words';
+import { CLOCK } from '@/lib/crowd/more';
 import { SIDES, SPIN, TAPS } from '@/lib/crowd/scene';
 import { useT } from '@/i18n/LanguageProvider';
+import { Chairs, Clues, Held } from './more/Run';
 import Preview from './Preview';
 import Share from './Share';
 import { AskFirst, Problem, statusWord, useAction } from './ui';
@@ -29,7 +31,10 @@ export function nextMove(tt, data, running, waiting) {
       label: tt('crowd.run.toSettings', 'Go to Settings'), tab: 'settings' };
   const shortOfGroups = data.teams.length !== 2
     && data.games.some((g) => g.phase !== 'done' && SIDES.has(g.kind));
-  const play = (game, what) => ({ path: `games/${game.id}/play/`, body: { do: what } });
+  // `next` says which step was looked at, so a second press cannot skip one.
+  const play = (game, what) => ({
+    path: `games/${game.id}/play/`, body: what === 'next' ? { do: what, step: game.step } : { do: what },
+  });
   if (data.status === 'ended' || data.status === 'cancelled') {
     return { say: tt('crowd.run.over', 'This show is over.'), label: statusWord(tt, data.status), off: true };
   }
@@ -49,17 +54,27 @@ export function nextMove(tt, data, running, waiting) {
   if (running) {
     const step = tt('crowd.run.step', '{name}: {n} of {total}').replace('{name}', nameOf(tt, running))
       .replace('{n}', running.step).replace('{total}', running.steps);
+    // Imposter alternates clues and a vote: which this step is, the screen says.
+    const clueStep = running.kind === 'imposter' && data.live.game?.play?.vote === false;
     if (running.phase === 'revealed') {
       if (running.step >= running.steps) {
         return { say: step, label: tt('crowd.run.final', 'Show final result'), ...play(running, 'finish') };
       }
       const label = running.kind === 'penalty' ? tt('crowd.run.nextKick', 'Next kick')
         : running.kind === 'higher_lower' ? tt('crowd.run.nextCard', 'Next card')
-          : tt('crowd.run.nextQuestion', 'Next question');
+          : running.kind === 'imposter' ? tt('crowd.run.nextRound', 'Next round')
+            : tt('crowd.run.nextQuestion', 'Next question');
       return { say: step, label, ...play(running, 'next') };
     }
     if (running.phase === 'ready') return { say: step, label: tt('crowd.run.ready', 'Get ready'), off: true };
-    if (TAPS.has(running.kind)) {
+    if (running.kind === 'predictions') {
+      const say = running.host?.changed
+        ? tt('crowd.run.matchChanged', 'The match was replaced, called off or has no winner. Close the picks, then mark the answer yourself or end it with nobody right.')
+        : step;
+      return { say, ...play(running, 'hold'), label: tt('crowd.run.hold', 'Close the picks') };
+    }
+    if (clueStep) return { say: step, ...play(running, 'next'), label: tt('crowd.run.nextTurn', 'Next turn') };
+    if (TAPS.has(running.kind) || CLOCK.has(running.kind)) {
       return { say: step, ...play(running, 'finish'),
         label: running.phase === 'open' ? tt('crowd.run.endNow', 'End now') : tt('crowd.run.result', 'Show the result') };
     }
@@ -75,11 +90,14 @@ export function nextMove(tt, data, running, waiting) {
     }
     return { say, label: tt('crowd.run.spin', 'Spin'), ...play(waiting, 'next') };
   }
+  if (data.games.some((g) => g.phase === 'held')) {
+    return { say: tt('crowd.run.markBelow', 'Mark the result below.'), label: tt('crowd.run.held', 'Waiting for the result'), off: true };
+  }
   return { say: tt('crowd.run.allDone', 'Every game is finished. Add another or end the show.'),
     label: tt('crowd.run.addGame', 'Add a game'), tab: 'games' };
 }
 
-export default function RunTab({ slug, token, data, apply, openTab }) {
+export default function RunTab({ slug, token, data, apply, refresh, catalogue, openTab }) {
   const tt = useT();
   const { busy, problem, run } = useAction();
   // A double tap must not press the next thing: quiet for a moment after each
@@ -94,15 +112,23 @@ export default function RunTab({ slug, token, data, apply, openTab }) {
     timer.current = setTimeout(() => setQuiet(false), until.current - Date.now());
   };
   useEffect(() => () => clearTimeout(timer.current), []);
-  const running = data.games.find((g) => g.phase !== 'waiting' && g.phase !== 'done');
+  const running = data.games.find((g) => !['waiting', 'done', 'held'].includes(g.phase));
   const waiting = data.games.find((g) => g.phase === 'waiting');
   const move = nextMove(tt, data, running, waiting);
   const send = (path, body) => run(async () => {
     const spins = body.do === 'next' && (running || waiting)?.kind === 'wheel';
-    apply(await crowd(showPath(slug, path), { token, body }));
+    try {
+      apply(await crowd(showPath(slug, path), { token, body }));
+    } catch (err) {
+      // Already pressed, here or on another screen: show where the game is now.
+      if (err.code !== 'CROWD_MOVED_ON') throw err;
+      await refresh();
+    }
     hold(spins ? SPIN * 1000 : 700);
   });
   const live = data.live;
+  const held = data.games.filter((g) => g.phase === 'held');
+  const chairs = !running && waiting && catalogue?.kinds.find((k) => k.kind === waiting.kind)?.chairs;
   const answered = running && live.game?.live?.answered != null ? live.game.live : null;
 
   return (
@@ -122,6 +148,11 @@ export default function RunTab({ slug, token, data, apply, openTab }) {
       <Problem text={problem} />
 
       {data.pictures_waiting > 0 && <Pictures slug={slug} token={token} />}
+      <Held games={held} busy={busy} send={send} />
+      {running?.kind === 'imposter' && <Clues game={running} round={live.game?.play?.round} busy={busy} send={send} />}
+      {chairs && data.status === 'live' && (
+        <Chairs key={waiting.id} slug={slug} token={token} game={waiting} limits={chairs} busy={busy} send={send} />
+      )}
 
       <div className={styles.split}>
         <div className={styles.column}>

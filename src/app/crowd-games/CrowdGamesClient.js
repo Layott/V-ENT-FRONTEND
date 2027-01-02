@@ -32,8 +32,8 @@ export default function CrowdGamesClient({ event, tournament }) {
 
       <Demo />
 
-      <section className={styles.panel} aria-labelledby="crowd-seven">
-        <h2 id="crowd-seven" className={styles.h2}>{tt('crowd.page.games', 'Seven games')}</h2>
+      <section className={styles.panel} aria-labelledby="crowd-list">
+        <h2 id="crowd-list" className={styles.h2}>{tt('crowd.page.list', 'The games')}</h2>
         <dl className={styles.games}>
           {Object.keys(KIND_WORDS).map((kind) => (
             <div key={kind} className={styles.inner}>

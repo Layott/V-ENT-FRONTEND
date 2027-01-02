@@ -25,11 +25,17 @@ export function Place({ state, mine }) {
     const names = (game.result?.winners || []).join(', ');
     head = mine.won ? tt('crowd.play.youPicked', 'You were picked')
       : tt('crowd.play.wasPicked', '{name} was picked').replace('{name}', names);
+  } else if (mine.won && (game.kind === 'bingo' || game.kind === 'card_table')) {
+    // Level winners all won, whatever place each is listed at.
+    head = tt('crowd.play.youWon', 'You won');
   } else if (SIDES.has(game.kind)) {
     const { winner, goals } = game.result || {};
     head = winner == null ? tt('crowdStage.level', 'Level')
       : winner === mine.team ? tt('crowd.play.youWon', 'You won') : tt('crowd.play.youLost', 'You lost');
     if (goals) line = `${state.teams[0]?.name} ${goals[0]}, ${state.teams[1]?.name} ${goals[1]}`;
+  } else if (mine.seat && game.standings?.length && !game.standings.some((row) => row.points > 0)) {
+    // Everybody on nothing is level at first, and nobody came first.
+    head = game.kind === 'bingo' ? tt('crowdStage.noBingo', 'No bingo this time') : tt('crowd.play.nobodyScored', 'Nobody scored this time');
   } else if (mine.seat?.rank) {
     head = tt('crowd.play.youCame', 'You came {place}').replace('{place}', nth(tt, mine.seat.rank));
     line = (state.players > 1 ? tt('crowd.play.outOf', 'Out of {n} players, with {p} points.')

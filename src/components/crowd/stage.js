@@ -12,20 +12,26 @@ import { prizeOffer, prizeWon, twitchNote } from '@/lib/crowd/prizes';
 import { KIND_WORDS, stageWords } from './words';
 
 let loading = null;
-/** The drawing file, once per page. */
+const ready = () => Boolean(window.CrowdStage?.more);
+/** One drawing file, added to the page. */
+const script = (src) => new Promise((resolve, reject) => {
+  const tag = document.createElement('script');
+  const failed = () => { tag.remove(); reject(new Error('stage')); };
+  // A venue's network can hang without ever failing: give up, so it is tried again.
+  const late = setTimeout(failed, 20000);
+  tag.src = src;
+  tag.onload = () => { clearTimeout(late); resolve(); };
+  tag.onerror = () => { clearTimeout(late); failed(); };
+  document.head.appendChild(tag);
+});
+/** The drawing files, once per page: the first seven games, then the rest. */
 export function loadStage() {
   if (typeof window === 'undefined') return new Promise(() => {});
-  if (window.CrowdStage) return Promise.resolve(window.CrowdStage);
-  loading ||= new Promise((resolve, reject) => {
-    const tag = document.createElement('script');
-    const failed = () => { loading = null; tag.remove(); reject(new Error('stage')); };
-    // A venue's network can hang without ever failing: give up, so it is tried again.
-    const late = setTimeout(failed, 20000);
-    tag.src = '/crowd/stage.js';
-    tag.onload = () => { clearTimeout(late); resolve(window.CrowdStage); };
-    tag.onerror = () => { clearTimeout(late); failed(); };
-    document.head.appendChild(tag);
-  });
+  if (ready()) return Promise.resolve(window.CrowdStage);
+  loading ||= (window.CrowdStage ? Promise.resolve() : script('/crowd/stage.js'))
+    .then(() => script('/crowd/more.js'))
+    .then(() => window.CrowdStage)
+    .catch((err) => { loading = null; throw err; });
   return loading;
 }
 

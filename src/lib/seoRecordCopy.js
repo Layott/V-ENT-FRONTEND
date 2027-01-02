@@ -32,7 +32,7 @@ const COPY = {
     'crowdGames.sponsorTitle': 'Sponsor {name}',
     'crowdGames.sponsor': 'Put the prize money aside for a crowd game show on V-ENT.',
     'crowdGames.what': 'Games the people watching your stream or event play on their phones, drawn live on the screen: '
-      + 'trivia, last one standing, tug of war, sprint, penalty shoot-out, higher or lower and a picker wheel.',
+      + 'trivia, tug of war, bingo, predictions, penalty shoot-out and ten more.',
 
     'notFound.event.title': 'Event not found',
     'notFound.event.description': 'This event does not exist, or it is no longer listed.',

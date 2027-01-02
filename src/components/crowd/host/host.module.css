@@ -47,8 +47,9 @@
   font-family: inherit;
   font-size: 0.9rem;
 }
-.input { flex: 1 1 200px; width: 100%; }
-.field > .input, .panel > .field > .input { flex: 0 0 auto; }
+/* Grows only along a row: in a column the same basis would be its height. */
+.input { width: 100%; }
+.row > .input, .answerRow > .input { flex: 1 1 200px; }
 .short { width: 96px; flex: 0 0 96px; }
 .textarea { width: 100%; padding: 10px 12px; line-height: 1.5; resize: vertical; }
 .colour { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 8px; background: none; cursor: pointer; }

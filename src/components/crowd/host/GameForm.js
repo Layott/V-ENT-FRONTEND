@@ -4,6 +4,8 @@
 // also what enforces them.
 import { useState } from 'react';
 import { useT } from '@/i18n/LanguageProvider';
+import MORE_FORMS from './more';
+import { NumberBox, tidy } from './parts';
 import { Chips, Field } from './ui';
 import styles from './host.module.css';
 
@@ -33,13 +35,7 @@ export function pasted(tt, text, limits, room) {
   return { good, bad };
 }
 
-/** Empty answer boxes are left out, and the right one keeps pointing at itself. */
-const tidy = (q) => {
-  const kept = q.options.map((o, i) => [o.trim(), i]).filter(([o]) => o);
-  return { text: q.text, options: kept.map(([o]) => o), answer: kept.findIndex(([, i]) => i === q.answer) };
-};
-
-export default function GameForm({ kind, game, busy, limits, prizes, shares, onSave, onCancel }) {
+export default function GameForm({ kind, game, busy, limits, prizes, shares, slug, token, onSave, onCancel }) {
   const tt = useT();
   const was = game?.config || {};
   const [title, setTitle] = useState(game?.title || '');
@@ -51,21 +47,15 @@ export default function GameForm({ kind, game, busy, limits, prizes, shares, onS
   const [rows, setRows] = useState((game?.prizes || []).map((p) => ({ what: p.what, amount: String((shares ? p.share : p.coins) || '') })));
   const source = config.source || 'list';
 
-  const number = (key, words) => {
-    const { min, max, default: usual } = limits[key] || {};
-    return (
-    <label className={styles.field}>
-      <span className={styles.strong}>{words}</span>
-      <span className={styles.muted}>{tt('crowd.form.range', '{low} to {high}').replace('{low}', min).replace('{high}', max)}</span>
-      <input className={styles.input} type="number" min={min} max={max} placeholder={String(usual ?? '')}
-        value={config[key] ?? ''} onChange={(e) => setConfig({ ...config, [key]: e.target.value })} />
-    </label>
-    );
-  };
+  const number = (name, words) => (
+    <NumberBox name={name} words={words} limits={limits} config={config} setConfig={setConfig} />
+  );
+  const More = MORE_FORMS[kind];
 
   const save = (e) => {
     e.preventDefault();
     const body = { title: title.trim(), config: { ...config } };
+    if (More?.clean) body.config = More.clean(config);
     if (asksQuestions(kind)) body.config.questions = questions.map(tidy);
     if (kind === 'wheel') {
       body.config.source = source;
@@ -155,6 +145,10 @@ export default function GameForm({ kind, game, busy, limits, prizes, shares, onS
             )}
           </Field>
         </>
+      )}
+
+      {More && (
+        <More config={config} setConfig={setConfig} limits={limits} game={game} slug={slug} token={token} />
       )}
 
       {kind === 'tug_of_war' && number('seconds', tt('crowd.form.secondsPull', 'Seconds to pull'))}

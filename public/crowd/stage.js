@@ -387,9 +387,13 @@
     }
 
     // ---- the whole picture --------------------------------------------------------------------
+    /* The eight games drawn in more.js, from the same pieces. */
+    const more = root.CrowdStage.more ? root.CrowdStage.more({ ctx, C, W, H, say, box, poly, font, text, wrap, fitted, rise, around, slam, at, out, inn, both, back, clamp, mix, hash, count, number,
+      person, idle, walk, cheer, flail, shirtOf, slot, shown, confetti, joinPanel, ring, answers, podium, soft, pill }) : {};
     function picture(s, t) {
       backdrop(s.clock);
       if (s.beat === 'lobby') return lobby(s, t);
+      if (more[s.game]) return more[s.game](s, t);
       if (s.game === 'tug') return tug(s, t); if (s.game === 'sprint') return s.beat === 'done' && t > 2.6 ? cut(t - 2.6, () => sprint(s, t), () => podium(s, t - 2.9)) : sprint(s, t); if (s.game === 'wheel') return wheel(s, t);
       if (s.game === 'penalty') return s.beat === 'done' ? teamWin(s, t) : penalty(s, t); if (s.game === 'hilo' && s.beat !== 'done') return hilo(s, t);
       if (s.beat === 'done') return s.game === 'last' ? survivor(s, t) : podium(s, t);

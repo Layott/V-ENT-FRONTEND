@@ -2,7 +2,14 @@
 
 Releases follow vMAJOR.MINOR.PATCH and count the website and the server as one product.
 
-## Unreleased
+## v1.14.0 - 2027-01-02
+
+### Added
+- Eight more crowd games, behind the same admin switches: predictions, this or that, finish it, find it, match the pairs, bingo, imposter and empty hands. Each has its own form for the host, its own screen on the phone and its own live drawing on the stream.
+- A prediction can be held until its result is in, while the show plays other games. The host picks who takes the chairs in imposter and empty hands, and can take down a clue.
+
+### Fixed
+- Crowd games: a question's box in the host's form is one line high again.
 
 ## v1.13.0 - 2027-01-02
 

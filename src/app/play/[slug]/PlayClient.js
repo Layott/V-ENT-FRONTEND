@@ -120,8 +120,14 @@ export default function PlayClient({ slug, title }) {
   useEffect(() => { if (takenOut) loadMine(); }, [takenOut, loadMine]);
 
   const game = state?.game;
+  // What else changes what only this player holds: at the card table another
+  // player's move (take two, a turn that timed out), and a bingo claim being
+  // counted down.
+  const myCards = game?.play?.chairs?.find((c) => c.chair === mine?.play?.chair)?.cards;
+  const changes = game?.kind === 'card_table' ? `${game.play?.turn}:${JSON.stringify(game.play?.last)}:${myCards}`
+    : game?.kind === 'bingo' ? (mine?.play?.wait > 0 ? game.play?.balls.length : game.play?.claimed) : '';
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { loadMine(); }, [loadMine, state?.status, state?.game_id, game?.step, game?.phase]);
+  useEffect(() => { loadMine(); }, [loadMine, state?.status, state?.game_id, game?.step, game?.phase, changes]);
   // The host decides on a picture, or gives a side, at any moment.
   const waiting = mine?.picture_state === 'waiting' || Boolean(mine && mine.team == null && state?.teams?.length);
   // An approved picture can still be taken down, so that is asked too, but seldom.
