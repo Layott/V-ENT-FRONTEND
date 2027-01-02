@@ -25,6 +25,9 @@ export function Place({ state, mine }) {
     const names = (game.result?.winners || []).join(', ');
     head = mine.won ? tt('crowd.play.youPicked', 'You were picked')
       : tt('crowd.play.wasPicked', '{name} was picked').replace('{name}', names);
+  } else if (mine.won && (game.kind === 'bingo' || game.kind === 'card_table')) {
+    // Level winners all won, whatever place each is listed at.
+    head = tt('crowd.play.youWon', 'You won');
   } else if (SIDES.has(game.kind)) {
     const { winner, goals } = game.result || {};
     head = winner == null ? tt('crowdStage.level', 'Level')

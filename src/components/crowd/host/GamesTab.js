@@ -64,8 +64,8 @@ export default function GamesTab({ slug, token, data, apply, catalogue, paid, dr
   };
   const form = (kind, game, done) => (catalogue ? (
     <>
-      <GameForm kind={kind} game={game} busy={busy} limits={kindOf(kind)?.limits || {}}
-        prizes={kindOf(kind)?.chance ? draws : paid} shares={data.money?.funded_by === 'entries'}
+      <GameForm kind={kind} game={game} busy={busy} limits={kindOf(kind)?.limits || {}} slug={slug} token={token}
+        prizes={kindOf(kind)?.no_prize ? false : kindOf(kind)?.chance ? draws : paid} shares={data.money?.funded_by === 'entries'}
         onCancel={done}
         onSave={async (body) => {
           const ok = game
@@ -94,6 +94,7 @@ export default function GamesTab({ slug, token, data, apply, catalogue, paid, dr
                   <span className={styles.goldTag}>{game.prizes.map((p) => prizeName(tt, formatNumber, p)).join(', ')}</span>
                 )}
                 {game.phase === 'done' && <span className={styles.tag}>{tt('crowd.games.finished', 'Finished')}</span>}
+                {game.phase === 'held' && <span className={styles.tag}>{tt('crowd.games.held', 'Waiting for the result')}</span>}
               </div>
               {waiting && !editing.includes(game.id) && (
                 <div className={styles.row}>

@@ -5,6 +5,8 @@
 // The server owns the time. Every beat is counted from `beat_at`, so a stream
 // screen opened late is on the same frame as the one that was open all along.
 
+import { CLOCK, moreScene } from './more.js';
+
 /** How long the wheel turns before the name it stopped on may be said. */
 export const SPIN = 6.5;
 /** A result stays this long, then the screen goes back to inviting people. */
@@ -17,6 +19,8 @@ const ROWS = 5;
 const STAGE_NAME = {
   trivia: 'trivia', last_standing: 'last', tug_of_war: 'tug', sprint: 'sprint',
   penalty: 'penalty', higher_lower: 'hilo', wheel: 'wheel',
+  predictions: 'predictions', this_or_that: 'this_or_that', finish_it: 'finish_it', find_it: 'find_it',
+  pairs: 'pairs', bingo: 'bingo', imposter: 'imposter', card_table: 'card_table',
 };
 export const TAPS = new Set(['tug_of_war', 'sprint']);
 export const SIDES = new Set(['tug_of_war', 'penalty']);
@@ -28,13 +32,14 @@ const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 export const seedOf = (text) => [...String(text || '')]
   .reduce((a, ch) => (a * 31 + ch.charCodeAt(0)) % 9973, 7);
 
-/** Where the game is right now: ready, open, closed, shown, spinning, done, or none. */
+/** Where the game is right now: ready, open, closed, held, shown, spinning, done, or none. */
 export function phaseNow(game, now) {
   if (!game || game.phase === 'waiting') return 'none';
   if (game.phase === 'done') {
     return game.kind === 'wheel' && now < ms(game.beat_at) + SPIN * 1000 ? 'spinning' : 'done';
   }
   if (game.phase === 'revealed') return 'shown';
+  if (game.phase === 'held') return 'held';
   if (now < ms(game.opens_at)) return 'ready';
   return now <= ms(game.closes_at) ? 'open' : 'closed';
 }
@@ -113,8 +118,8 @@ export function sceneOf(state, now, dress) {
   }
 
   const taps = TAPS.has(game.kind);
-  const beat = { ready: 'open', open: 'open', closed: taps ? 'open' : 'closed',
-    shown: 'shown', spinning: 'open', done: 'done' }[phase];
+  const beat = { ready: 'open', open: 'open', closed: taps || CLOCK.has(game.kind) ? 'open' : 'closed',
+    held: 'held', shown: 'shown', spinning: 'open', done: 'done' }[phase];
   const begun = ms(game.beat_at) + (phase === 'done' && game.kind === 'wheel' ? SPIN * 1000 : 0);
   const live = game.live || {};
   const scene = {
@@ -180,6 +185,9 @@ export function sceneOf(state, now, dress) {
   }
   if (game.kind === 'last_standing' && game.standings?.length) scene.winner = who(game.standings[0]);
   if (game.kind === 'wheel') Object.assign(scene, wheelOf(game.result));
+  Object.assign(scene, moreScene(game, { photo, now }));
+  // A round of Imposter is many steps: only a new round cuts the picture.
+  if (scene.p?.n) scene.n = scene.p.n;
   return {
     key: [state.game_id, game.step, beat].join(':'),
     t: Math.max(0, (now - begun) / 1000), scene,
@@ -208,6 +216,7 @@ export function standingOf(state, mine, now) {
   }
   if (out && phase !== 'shown') return 'out';
   if (phase === 'ready') return 'ready';
+  if (phase === 'held') return answer ? 'picked' : 'wait';
   if (TAPS.has(game.kind)) return phase === 'open' ? 'play' : 'wait';
   if (phase === 'open') return answer ? 'picked' : 'play';
   if (phase === 'closed') return answer ? 'picked' : 'wait';

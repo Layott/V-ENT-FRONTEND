@@ -1,0 +1,41 @@
+.thumb { width: 56px; height: 56px; border-radius: 8px; object-fit: cover; }
+
+.file {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 16px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--white) 13%, var(--overlay-gray));
+  font-weight: var(--fw-semi-bold);
+  cursor: pointer;
+}
+
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.file:focus-within,
+.picture:focus-visible,
+.range:focus-visible { outline: 2px solid var(--v-ent-light-gold); outline-offset: 2px; }
+
+.picture {
+  position: relative;
+  align-self: flex-start;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 10px;
+  cursor: crosshair;
+}
+
+.picture img { display: block; max-width: 100%; max-height: 360px; }
+
+.spot {
+  position: absolute;
+  border-radius: 50%;
+  background: var(--v-ent-gold);
+  opacity: 0.6;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.range { width: 100%; min-height: 44px; accent-color: var(--v-ent-gold); }

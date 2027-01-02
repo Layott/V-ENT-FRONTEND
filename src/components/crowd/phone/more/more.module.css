@@ -1,0 +1,268 @@
+/* The controls of the later games. Colours are the show's, set by Shell. */
+
+.problem { composes: problem from '../phone.module.css'; }
+
+.split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: auto;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 110px;
+  padding: 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--cg-step);
+  color: var(--cg-text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.side img {
+  width: 100%;
+  max-height: 22dvh;
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+.side[aria-pressed='true'] { background: var(--cg-second); color: var(--cg-on-second); }
+.side[aria-pressed='true'] * { color: inherit; }
+.side:disabled { cursor: default; }
+
+.gap {
+  display: inline-block;
+  width: 4.5em;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--cg-second);
+}
+
+.filled { color: var(--cg-green); }
+
+.picture {
+  position: relative;
+  align-self: center;
+  max-width: 100%;
+  margin-top: auto;
+  border-radius: 10px;
+  overflow: hidden;
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.picture img {
+  display: block;
+  max-width: 100%;
+  max-height: var(--cg-picture, 46dvh);
+}
+
+.mark,
+.spot {
+  position: absolute;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  background: var(--cg-second);
+}
+
+.mark::after {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--cg-on-second);
+}
+
+.spot { background: var(--cg-green); opacity: 0.55; }
+
+.cards4 {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.cards3 {
+  composes: cards4;
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.down {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  aspect-ratio: 1 / 1.1;
+  padding: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--cg-main);
+  color: var(--cg-on-main);
+  font: inherit;
+  font-size: 24px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.down i { font-style: normal; color: inherit; }
+
+.turning {
+  composes: down;
+  background: var(--cg-step2);
+  color: var(--cg-muted);
+}
+
+.up {
+  composes: down;
+  background: var(--cg-text);
+  color: var(--cg-bg);
+  font-size: 15px;
+  cursor: default;
+}
+
+.up span { color: inherit; }
+.up svg { width: 62%; fill: currentcolor; }
+
+.ball {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--cg-step);
+}
+
+.ball b {
+  min-width: 0;
+  font-size: 30px;
+  overflow-wrap: anywhere;
+}
+
+.bingo {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.square {
+  min-width: 0;
+  min-height: 60px;
+  padding: 4px 2px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--cg-step);
+  color: var(--cg-text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+  touch-action: manipulation;
+}
+
+.square[aria-pressed='true'] { background: var(--cg-second); color: var(--cg-on-second); }
+
+.secret {
+  min-height: 72px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--cg-step2);
+  color: var(--cg-text);
+  font: inherit;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.tableTop {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+}
+
+.card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 68px;
+  height: 98px;
+  padding: 6px;
+  border: 0;
+  border-radius: 10px;
+  background: var(--cg-text);
+  color: var(--cg-bg);
+  font: inherit;
+}
+
+.card svg,
+.playable svg { width: 30px; fill: currentcolor; }
+
+.card b,
+.playable b { color: inherit; font-size: 24px; line-height: 1; }
+
+.card:disabled { opacity: 0.5; }
+
+.playable {
+  composes: card;
+  transform: translateY(-10px);
+  cursor: pointer;
+}
+
+.wild {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.wild svg { width: 24px; }
+
+.hand {
+  display: flex;
+  flex: none;
+  gap: 8px;
+  overflow-x: auto;
+  padding: 12px 2px 6px;
+}
+
+.hand > * { flex: none; }
+
+.shapes {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.shapes svg { width: 22px; margin-right: 8px; fill: currentcolor; }
+
+.count {
+  margin-left: auto;
+  font-size: 14px;
+  font-weight: 500;
+}

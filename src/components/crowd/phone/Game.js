@@ -11,11 +11,15 @@ import { embedOf, leftOf, phaseNow, SIDES, TAPS } from '@/lib/crowd/scene';
 import { MeCanvas, photoOf } from '../stage';
 import { KIND_WORDS, kindName } from '../words';
 import { Picks, Pull, Where } from './Controls';
+import MORE from './more';
 import Extras, { Place, Top } from './Result';
 import useTaps from './useTaps';
 import You from './You';
 import { cardName, verdict } from './words';
 import styles from './phone.module.css';
+
+/** Games asked one question after another. */
+const QUESTIONS = new Set(['this_or_that', 'finish_it', 'find_it']);
 
 /** The phase by the server's clock, re-rendered when it or the second turns. */
 function useBeat(game, now) {
@@ -100,6 +104,13 @@ export default function Game({
     else if (game.cards) ask = tt('crowd.play.higherAsk', 'Is the next card higher or lower?');
     else ask = mine.team === game.kick.side ? tt('crowd.play.shoot', 'You shoot. Pick a side.') : tt('crowd.play.inGoal', 'You are in goal. Which way?');
   }
+  // The eight later games each bring their own control.
+  const Control = playing && !sideless ? MORE[kind] : null;
+  const control = Control && game.play && (
+    <Control key={round} slug={slug} secret={secret} state={state} game={game} mine={seen}
+      play={fresh ? mine.play ?? null : null} phase={phase} left={left} picked={picked}
+      choose={choose} now={now} onReload={onReload} onPlay={(play) => onMine({ ...mine, play })} />
+  );
   const meBox = (className) => (
     <div className={className}><MeCanvas state={state} mine={seen} now={now} own={own} className={styles.me} /></div>
   );
@@ -138,7 +149,7 @@ export default function Game({
             <MeCanvas state={state} mine={seen} now={now} own={own} className={styles.me} />
             {clock}
           </div>
-          {tapping ? (
+          {Control ? <div className={styles.dockGame}>{control}</div> : tapping ? (
             <div className={styles.dockRow}>
               <Where game={game} mine={mine} rank={rank} />
               <Pull game={game} mine={mine} phase={phase} press={press} rank={rank} />
@@ -190,7 +201,9 @@ export default function Game({
     : game.question ? tt('crowdStage.questionOf', 'Question {n} of {total}').replace('{n}', game.step).replace('{total}', game.steps)
       : game.cards ? tt('crowdStage.cardOf', 'Card {n} of {total}').replace('{n}', game.step).replace('{total}', game.steps)
         : game.kick ? tt('crowdStage.kickOf', 'Kick {n} of {total}').replace('{n}', game.step).replace('{total}', game.steps)
-          : kindName(tt, kind);
+          : QUESTIONS.has(kind) && game.steps > 1
+            ? tt('crowdStage.questionOf', 'Question {n} of {total}').replace('{n}', game.step).replace('{total}', game.steps)
+            : kindName(tt, kind);
 
   return (
     <main className={`${tapping || asking ? styles.play : styles.page} ${styles.enter}`} key={`${round}:${done}`}>
@@ -198,7 +211,8 @@ export default function Game({
         <h2 className={tapping ? styles.heading : styles.meta}>{head}</h2>
         <span className={styles.end}>{clock}{youButton}</span>
       </div>
-      {meBox(tapping ? styles.meBox : done ? styles.meEnd : styles.meLow)}
+      {!Control && meBox(tapping ? styles.meBox : done ? styles.meEnd : styles.meLow)}
+      {control}
       {sideless && <p className={styles.said} role="status">{placeFirst}</p>}
 
       {tapping && (

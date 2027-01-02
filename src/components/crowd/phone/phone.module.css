@@ -489,6 +489,17 @@
   top: 2px;
 }
 
+.dockGame {
+  --cg-picture: 24dvh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 48dvh;
+  overflow-y: auto;
+}
+
+.dockGame > * { flex: none; }
+
 .dockRow {
   display: grid;
   grid-template-columns: 1fr 1.25fr;
